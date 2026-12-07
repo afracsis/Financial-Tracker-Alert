@@ -591,13 +591,13 @@
 <!-- 탭 네비게이션 -->
 <div class="tab-nav">
     <button class="tab-btn active" id="tab-btn-signal"    onclick="switchTab('signal');loadSignalDesk();" style="color:#059669;border-color:rgba(5,150,105,0.4);">⚡ Signal Desk</button>
-    <button class="tab-btn"        id="tab-btn-portfolio" onclick="switchTab('portfolio')">Portfolio</button>
+    <button class="tab-btn"        id="tab-btn-portfolio" onclick="switchTab('portfolio')" style="display:none;">Portfolio</button>
     <button class="tab-btn"        id="tab-btn-fedrate"   onclick="switchTab('fedrate')">Fed Rate</button>
     <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')">JPY Swap</button>
     <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
     <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
     <button class="tab-btn"        id="tab-btn-volatility" onclick="switchTab('volatility');loadVolatility();">Volatility</button>
-    <button class="tab-btn"        id="tab-btn-ers"       onclick="switchTab('ers')">ERS</button>
+    <button class="tab-btn"        id="tab-btn-ers"       onclick="switchTab('ers')" style="display:none;">ERS</button>
     <button class="tab-btn"        id="tab-btn-history"   onclick="switchTab('history')">Data History</button>
     {% if current_user.is_authenticated and current_user.is_admin() %}
     <button class="tab-btn" id="tab-btn-admin" onclick="switchTab('admin');loadAdminUsers();"
@@ -1615,7 +1615,8 @@ function toggleAccordion(id) {
 }
 
 // ── 탭 전환 ──────────────────────────────────────────────────
-const ALL_TABS = ['signal', 'portfolio', 'fedrate', 'jpy', 'credit', 'fedop', 'volatility', 'ers', 'history'{% if current_user.is_authenticated and current_user.is_admin() %}, 'admin'{% endif %}];
+const ALL_TABS = ['signal', 'fedrate', 'jpy', 'credit', 'fedop', 'volatility', 'history'{% if current_user.is_authenticated and current_user.is_admin() %}, 'admin'{% endif %}];
+// 'portfolio', 'ers' 탭은 현재 비활성화 (백엔드 코드 유지)
 let historyLoaded     = false;
 let fedRateLoaded     = false;
 let fedOpLoaded       = false;
