@@ -2874,17 +2874,17 @@ async function loadFedOp() {
         }
 
         // ── Reserve Balances 카드 ─────────────────────────────────
-        const res    = d.reserve_balances;
+        const reserveData = d.reserve_balances;
         const resEl  = document.getElementById('fedop-res-val');
         const resSub = document.getElementById('fedop-res-sub');
         if (resEl) {
-            if (res && res.value_mil != null) {
-                const bil     = res.value_mil / 1_000_000;  // 백만$ → 조$
-                const bilDisp = bil >= 1 ? bil.toFixed(2) + '조$' : (res.value_mil / 1000).toFixed(0) + 'B$';
+            if (reserveData && reserveData.value_mil != null) {
+                const bil     = reserveData.value_mil / 1_000_000;
+                const bilDisp = bil >= 1 ? bil.toFixed(2) + '조$' : (reserveData.value_mil / 1000).toFixed(0) + 'B$';
                 resEl.innerHTML = `<span style="color:#68d391;font-size:28px;font-weight:700;">${bilDisp}</span>`;
                 resEl.classList.remove('loading');
-                if (res.change_mil != null) {
-                    const chgB = res.change_mil / 1000;
+                if (reserveData.change_mil != null) {
+                    const chgB = reserveData.change_mil / 1000;
                     const sign = chgB >= 0 ? '+' : '';
                     let chgCol, chgTxt;
                     if (chgB > 30) {
@@ -2896,9 +2896,9 @@ async function loadFedOp() {
                     } else {
                         chgCol = '#a0aec0'; chgTxt = ' — 안정';
                     }
-                    resSub.innerHTML = `주간변화: <span style="color:${chgCol};font-weight:600;">${sign}${chgB.toFixed(0)}B$</span>${chgTxt} · H.4.1 기준일: ${res.date}`;
+                    resSub.innerHTML = `주간변화: <span style="color:${chgCol};font-weight:600;">${sign}${chgB.toFixed(0)}B$</span>${chgTxt} · H.4.1 기준일: ${reserveData.date}`;
                 } else {
-                    resSub.textContent = `H.4.1 기준일: ${res.date}`;
+                    resSub.textContent = `H.4.1 기준일: ${reserveData.date}`;
                 }
             } else {
                 resEl.textContent = '수집 중';
