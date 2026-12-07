@@ -4858,7 +4858,9 @@ _signal.signal(_signal.SIGTERM, _shutdown_handler)
 _signal.signal(_signal.SIGINT,  _shutdown_handler)
 
 # Gunicorn 이 모듈을 import할 때 자동 초기화
-_startup()
+# GENERATE_SNAPSHOT=1 이면 스케줄러/OAuth 없이 데이터 갱신만 수행
+if not os.environ.get('GENERATE_SNAPSHOT'):
+    _startup()
 
 
 # ── 직접 실행 (python app.py) ──────────────────────────────────
