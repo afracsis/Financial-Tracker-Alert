@@ -586,7 +586,7 @@
     <button class="tab-btn active" id="tab-btn-signal"    onclick="switchTab('signal');loadSignalDesk();" style="color:#059669;border-color:rgba(5,150,105,0.4);">⚡ Signal Desk</button>
     <button class="tab-btn"        id="tab-btn-portfolio" onclick="switchTab('portfolio')" style="display:none;">Portfolio</button>
     <button class="tab-btn"        id="tab-btn-fedrate"   onclick="switchTab('fedrate')">Fed Rate</button>
-    <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')">JPY Swap</button>
+    <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')" style="display:none;">JPY Swap</button>
     <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
     <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
     <button class="tab-btn"        id="tab-btn-volatility" onclick="switchTab('volatility');loadVolatility();">Volatility</button>
@@ -1694,15 +1694,20 @@ async function loadData() {
                 `<span class="card-change-badge ${cpCls}">${cpSign}${cp.change_pct}% 전일 대비</span>`;
         }
 
-        // ── AA 카드 렌더링 (수동 입력) ─────────────────────────
+        // ── AA 카드 렌더링 (서버 데이터 없으면 localStorage 사용) ──
         const aa = data.aa;
         if (aa && aa.current) {
             document.getElementById('aa-card-current').textContent = aa.current.value.toFixed(4);
             document.getElementById('aa-card-current').classList.remove('loading');
             document.getElementById('aa-card-date').textContent = '마지막 입력: ' + aa.current.date;
         } else {
-            document.getElementById('aa-card-current').classList.remove('loading');
-            document.getElementById('aa-card-current').textContent = '—';
+            const localRecs = _aaLoadLocal();
+            if (localRecs.length > 0) {
+                _aaApplyToCard(localRecs);
+            } else {
+                document.getElementById('aa-card-current').classList.remove('loading');
+                document.getElementById('aa-card-current').textContent = '—';
+            }
         }
         if (aa && aa.change_pct !== null && aa.change_pct !== undefined) {
             const aaSign = aa.change_pct >= 0 ? '+' : '';
@@ -2165,11 +2170,15 @@ function renderIndicatorStatus(data) {
 
     const TIER_ORDER = { crisis:0, stress:1, watch:2, normal:3 };
 
+    // 시그널 탭에서 숨길 항목 (다른 탭에서 이미 상세히 표시됨)
+    const HIDDEN_INDICATORS = new Set(['rrp','discount_window','skew','move','move_vix_ratio','single_b_oas']);
+
     // Classify: active (cap>0, tier≠normal) | ref (cap===0) | normal by layer
     const active = [], ref = [];
     const normalByLayer = { 1:[], 2:[], 3:[] };
 
     for (const [key, ind] of Object.entries(snap)) {
+        if (HIDDEN_INDICATORS.has(key)) continue;
         if (ind.cap === 0) {
             ref.push([key, ind]);
         } else if (ind.tier !== 'normal') {
@@ -2251,6 +2260,32 @@ function renderIndicatorStatus(data) {
     });
 }
 
+const IND_SOURCE = {
+    buffett:        { src:'FRED (Wilshire/GDP)', freq:'월간', series:'Wilshire 5000 / GDP' },
+    margin_gdp:     { src:'FINRA',               freq:'월간', series:'Margin Debt / GDP' },
+    cape:           { src:'Shiller/FRED',         freq:'월간', series:'Shiller CAPE Ratio' },
+    erp:            { src:'FRED (PE + DGS10)',    freq:'일간', series:'ERP = 1/PE − 10Y' },
+    put_call:       { src:'CBOE',                 freq:'일간', series:'Put/Call Ratio' },
+    vix:            { src:'CBOE (^VIX)',           freq:'일간', series:'VIX Index' },
+    sofr_effr:      { src:'NY Fed',               freq:'일간', series:'SOFR − EFFR' },
+    sofr_term:      { src:'CME/FRED',             freq:'일간', series:'SOFR 90D Avg − ON' },
+    tga:            { src:'FRED (WTREGEN)',        freq:'주간', series:'Treasury General Account' },
+    rrp:            { src:'NY Fed',               freq:'일간', series:'ON Reverse Repo' },
+    discount_window:{ src:'Federal Reserve',      freq:'주간', series:'H.4.1 Discount Window' },
+    cp_effr:        { src:'FRED (RIFSPPNA2P2D)',  freq:'일간', series:'A2/P2 CP − EFFR' },
+    cp_aa_spread:   { src:'FRED + 수동',           freq:'일간', series:'A2/P2 − AA Spread' },
+    hy_oas:         { src:'ICE/FRED (BAMLH0A0)',  freq:'일간', series:'US HY OAS' },
+    ig_oas:         { src:'ICE/FRED (BAMLC0A0)',  freq:'일간', series:'US IG OAS' },
+    single_b_oas:   { src:'ICE/FRED (BAMLH0A2)',  freq:'일간', series:'Single-B OAS' },
+    hyg_daily:      { src:'Yahoo Finance (HYG)',  freq:'일간', series:'HYG ETF' },
+    hyg_5day:       { src:'Yahoo Finance (HYG)',  freq:'일간', series:'HYG 5-day' },
+    lqd_daily:      { src:'Yahoo Finance (LQD)',  freq:'일간', series:'LQD ETF' },
+    move:           { src:'Yahoo Finance (^MOVE)', freq:'일간', series:'MOVE Index' },
+    move_vix_ratio: { src:'CBOE/Yahoo',           freq:'일간', series:'MOVE ÷ VIX' },
+    skew:           { src:'CBOE (^SKEW)',          freq:'일간', series:'CBOE SKEW' },
+    net_credit_ratio:{ src:'Fed H.8 (FRED)',      freq:'주간', series:'순신용 / 총자산' },
+};
+
 function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, ldsInfo) {
     const lm        = SD_LAYER_META[ind.layer] || { label:'?', color:'#a0aec0' };
     const tc        = SD_TIER_COLOR[ind.tier]  || '#a0aec0';
@@ -2327,6 +2362,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
     ${interpTxt ? `<div style="font-size:11px;color:#64748b;line-height:1.55;margin-bottom:6px;">${interpTxt}</div>` : ''}
     ${threshHtml}
     ${ldsHtml}
+    ${(() => { const s = IND_SOURCE[key]; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신</div>` : ''; })()}
     <div id="chart-ind-${key}" style="height:100px;margin-top:10px;"></div>
   </div>
 </details>`;
@@ -2419,15 +2455,45 @@ async function recalculateTmrs() {
     setTimeout(() => { btn.textContent = '↻ 재계산'; btn.disabled = false; }, 2000);
 }
 
-// ── AA 수동 입력 제출 ─────────────────────────────────────────
+// ── AA 수동 입력 (localStorage 저장) ──────────────────────────
+function _aaLoadLocal() {
+    try { return JSON.parse(localStorage.getItem('aa_records') || '[]'); } catch(e) { return []; }
+}
+function _aaSaveLocal(records) {
+    try { localStorage.setItem('aa_records', JSON.stringify(records)); } catch(e) {}
+}
+function _aaApplyToCard(records) {
+    if (!records || records.length === 0) return;
+    const latest = records[records.length - 1];
+    const prev   = records.length >= 2 ? records[records.length - 2] : null;
+    document.getElementById('aa-card-current').textContent = parseFloat(latest.value).toFixed(4);
+    document.getElementById('aa-card-current').classList.remove('loading');
+    document.getElementById('aa-card-date').textContent = '마지막 입력: ' + latest.date + ' (로컬)';
+    if (prev && prev.value) {
+        const chgPct = ((latest.value - prev.value) / prev.value * 100).toFixed(2);
+        const sign = chgPct >= 0 ? '+' : '';
+        const cls  = chgPct > 0 ? 'up' : chgPct < 0 ? 'down' : 'neutral';
+        document.getElementById('aa-card-change-badge').innerHTML =
+            `<span class="card-change-badge ${cls}">${sign}${chgPct}% 전일 대비</span>`;
+    }
+}
 async function submitAaInput() {
-    const date  = document.getElementById('aa-input-date').value.trim();
-    const value = document.getElementById('aa-input-value').value.trim();
-    const msg   = document.getElementById('aa-input-msg');
-    if (!date || !value) { msg.style.color='#fc8181'; msg.textContent='날짜와 금리를 입력하세요'; return; }
-    msg.style.color='#a0aec0'; msg.textContent='저장 중...';
-    msg.style.color='#fc8181';
-    msg.textContent='정적 모드에서는 AA 수동입력이 비활성화되어 있습니다.';
+    const dateVal  = document.getElementById('aa-input-date').value.trim();
+    const valueVal = document.getElementById('aa-input-value').value.trim();
+    const msg      = document.getElementById('aa-input-msg');
+    if (!dateVal || !valueVal) { msg.style.color='#fc8181'; msg.textContent='날짜와 금리를 입력하세요'; return; }
+    const numVal = parseFloat(valueVal);
+    if (isNaN(numVal)) { msg.style.color='#fc8181'; msg.textContent='올바른 숫자를 입력하세요'; return; }
+
+    const records = _aaLoadLocal().filter(r => r.date !== dateVal);
+    records.push({ date: dateVal, value: numVal });
+    records.sort((a, b) => a.date < b.date ? -1 : 1);
+    _aaSaveLocal(records);
+    _aaApplyToCard(records);
+
+    msg.style.color='#68d391';
+    msg.textContent='✓ 저장됨 (브라우저 로컬 저장)';
+    setTimeout(() => { msg.textContent = ''; }, 3000);
 }
 
 // ── Data History 로드 ─────────────────────────────────────────
