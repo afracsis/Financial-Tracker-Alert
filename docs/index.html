@@ -2349,32 +2349,8 @@ async function loadAndRenderChart(key) {
     const el = document.getElementById('chart-ind-' + key);
     if (!el) return;
 
-    try {
-        throw new Error('정적 모드에서는 timeseries 차트를 사용할 수 없습니다.');
-        const pts  = await res.json();
-        if (!pts || pts.length === 0) { el.style.display = 'none'; return; }
-
-        const dates  = pts.map(r => r.date);
-        const values = pts.map(r => r.value);
-        const colors = pts.map(r => SD_TIER_COLOR[r.tier] || '#4299e1');
-
-        Plotly.newPlot(el, [{
-            x: dates, y: values,
-            type: 'scatter', mode: 'lines+markers',
-            line:   { color: '#4299e1', width: 1.5 },
-            marker: { color: colors, size: 5 },
-            hovertemplate: '%{x}: %{y}<extra></extra>',
-        }], {
-            paper_bgcolor: 'transparent',
-            plot_bgcolor:  'transparent',
-            margin:  { l: 38, r: 8, t: 4, b: 28 },
-            xaxis:   { showgrid: false, tickfont: { color: '#64748b', size: 9 }, tickangle: -20 },
-            yaxis:   { showgrid: true, gridcolor: '#e2e8f0', tickfont: { color: '#64748b', size: 9 } },
-            showlegend: false,
-        }, { responsive: true, displayModeBar: false });
-    } catch (_) {
-        el.style.display = 'none';
-    }
+    // 정적 모드에서는 timeseries 차트 미지원
+    el.style.display = 'none';
 }
 
 // ── Fragility Regime Map ★ 동적 배치 ─────────────────────────
@@ -2439,18 +2415,7 @@ function renderTmrsChart(history) {
 async function recalculateTmrs() {
     const btn = event.target;
     btn.textContent = '계산 중...'; btn.disabled = true;
-    try {
-        throw new Error('정적 모드에서는 재계산이 비활성화되어 있습니다.');
-        const json = await res.json();
-        if (json.ok) {
-            await loadSignalDesk();
-            btn.textContent = '✓ 완료';
-        } else {
-            btn.textContent = json.error || '오류';
-        }
-    } catch(e) {
-        btn.textContent = '실패';
-    }
+    btn.textContent = '정적 모드';
     setTimeout(() => { btn.textContent = '↻ 재계산'; btn.disabled = false; }, 2000);
 }
 
@@ -2461,28 +2426,8 @@ async function submitAaInput() {
     const msg   = document.getElementById('aa-input-msg');
     if (!date || !value) { msg.style.color='#fc8181'; msg.textContent='날짜와 금리를 입력하세요'; return; }
     msg.style.color='#a0aec0'; msg.textContent='저장 중...';
-    let res;
-    try {
-        throw new Error('정적 모드에서는 AA 입력이 비활성화되어 있습니다.'); /* {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date, value: parseFloat(value) }),
-        });
-    } catch(e) {
-        msg.style.color='#fc8181'; msg.textContent='연결 실패 — 앱 재시작 필요';
-        return;
-    }
-    // JSON 파싱 분리 — 서버가 HTML 에러 페이지를 반환할 경우 대비
-    let json = {};
-    try { json = await res.json(); } catch(_) {}
-    if (res.ok && json.ok) {
-        msg.style.color='#68d391'; msg.textContent='✓ 저장됨';
-        document.getElementById('aa-input-value').value = '';
-        await loadData();  // 카드 및 차트 즉시 갱신
-    } else {
-        msg.style.color='#fc8181';
-        msg.textContent = json.error || `오류 HTTP ${res.status}`;
-    }
+    msg.style.color='#fc8181';
+    msg.textContent='정적 모드에서는 AA 수동입력이 비활성화되어 있습니다.';
 }
 
 // ── Data History 로드 ─────────────────────────────────────────
