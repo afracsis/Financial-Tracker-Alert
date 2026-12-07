@@ -6,3 +6,4 @@ pytz
 requests
 yfinance
 openpyxl
+authlib
