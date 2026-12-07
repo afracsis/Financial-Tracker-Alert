@@ -1753,9 +1753,16 @@ async function loadData() {
                 `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span>`;
         }
 
+        // CP Records 캐시 → AA localStorage와 spread 계산에 사용
+        const cpRecordsForSpread = cp ? (cp.records || []) : [];
+        _recalcSpreadUI(cpRecordsForSpread);
+
         renderChart(data.records, cp ? cp.records : []);
         renderCpRateChart(cp ? cp.records : [], aa ? aa.records : []);
-        renderSpreadChart(sp ? sp.records : [], sp ? sp.threshold_bp : 50);
+        // renderSpreadChart는 _recalcSpreadUI 내에서 호출되므로, 서버 spread가 있으면 여기서도 호출
+        if (!cpRecordsForSpread.length || !_aaLoadLocal().length) {
+            renderSpreadChart(sp ? sp.records : [], sp ? sp.threshold_bp : 50);
+        }
 
         // ── Stage 1: Single-B OAS 카드 렌더링 ──────────────────
         const sb = data.single_b_oas;
@@ -2362,7 +2369,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
     ${interpTxt ? `<div style="font-size:11px;color:#64748b;line-height:1.55;margin-bottom:6px;">${interpTxt}</div>` : ''}
     ${threshHtml}
     ${ldsHtml}
-    ${(() => { const s = IND_SOURCE[key]; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신</div>` : ''; })()}
+    ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${ind.date}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${ind.date}</div>` : ''); })()}
     <div id="chart-ind-${key}" style="height:100px;margin-top:10px;"></div>
   </div>
 </details>`;
@@ -2455,6 +2462,63 @@ async function recalculateTmrs() {
     setTimeout(() => { btn.textContent = '↻ 재계산'; btn.disabled = false; }, 2000);
 }
 
+// ── CP Records 캐시 (spread 계산용) ──────────────────────────
+let _cachedCpRecords = [];
+
+// ── AA − CP 스프레드 클라이언트 계산 ──────────────────────────
+function _recalcSpreadUI(cpRecords) {
+    if (!cpRecords || cpRecords.length === 0) return;
+    _cachedCpRecords = cpRecords;
+    const aaRecords = _aaLoadLocal();
+    if (aaRecords.length === 0) return;
+
+    const cpDict = {};
+    for (const r of cpRecords) cpDict[r.date] = r.value;
+    const aaDict = {};
+    for (const r of aaRecords) aaDict[r.date] = r.value;
+
+    const common = Object.keys(cpDict).filter(d => d in aaDict).sort().reverse();
+    if (common.length === 0) {
+        document.getElementById('spread-card-date').textContent = 'AA와 A2/P2 겹치는 날짜 없음 — AA 날짜 확인 필요';
+        return;
+    }
+
+    const spreadRecs = common.map(d => ({ date: d, value: Math.round((cpDict[d] - aaDict[d]) * 10000) / 100 }));
+    const spVal  = spreadRecs[0].value;
+    const spPrev = spreadRecs.length >= 2 ? spreadRecs[1].value : null;
+    const spChg  = spPrev !== null ? Math.round((spVal - spPrev) * 100) / 100 : null;
+
+    const spEl = document.getElementById('spread-card-current');
+    if (spEl) {
+        spEl.textContent = spVal.toFixed(1) + ' bp';
+        spEl.classList.remove('loading');
+    }
+    if (spChg !== null) {
+        const sign = spChg >= 0 ? '+' : '';
+        const cls  = spChg > 0 ? 'up' : spChg < 0 ? 'down' : 'neutral';
+        const badgeEl = document.getElementById('spread-card-change-badge');
+        if (badgeEl) badgeEl.innerHTML = `<span class="card-change-badge ${cls}">${sign}${spChg.toFixed(1)}bp 전일 대비</span>`;
+    }
+
+    const spreadCard = document.getElementById('spread-card');
+    const dateEl = document.getElementById('spread-card-date');
+    let threshBadge = '', threshCls = '';
+    if (spVal >= 50) {
+        threshCls = 'danger'; threshBadge = '⚠️ 50bp 임계 초과';
+        if (spreadCard) spreadCard.classList.add('spread-alert');
+    } else if (spVal >= 30) {
+        threshCls = 'warning'; threshBadge = '주의 (30~50bp)';
+        if (spreadCard) spreadCard.classList.remove('spread-alert');
+    } else {
+        threshCls = 'safe'; threshBadge = '정상 (< 30bp)';
+        if (spreadCard) spreadCard.classList.remove('spread-alert');
+    }
+    if (dateEl) dateEl.innerHTML = `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span> <span style="font-size:10px;color:#718096;">기준일: ${spreadRecs[0].date}</span>`;
+
+    // 스프레드 차트 재렌더링
+    renderSpreadChart(spreadRecs, 50);
+}
+
 // ── AA 수동 입력 (localStorage 저장) ──────────────────────────
 function _aaLoadLocal() {
     try { return JSON.parse(localStorage.getItem('aa_records') || '[]'); } catch(e) { return []; }
@@ -2490,6 +2554,7 @@ async function submitAaInput() {
     records.sort((a, b) => a.date < b.date ? -1 : 1);
     _aaSaveLocal(records);
     _aaApplyToCard(records);
+    _recalcSpreadUI(_cachedCpRecords);
 
     msg.style.color='#68d391';
     msg.textContent='✓ 저장됨 (브라우저 로컬 저장)';

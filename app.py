@@ -982,73 +982,80 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     # ── Layer 1: 자금시장 (Deep) — 45pt 상한 ─────────────────────
 
     # 1-a. SOFR-EFFR 스프레드 (bp) — cap 6pt
-    sofr = conn.execute("SELECT rate FROM nyfed_sofr ORDER BY date DESC LIMIT 1").fetchone()
-    effr = conn.execute("SELECT rate FROM nyfed_effr ORDER BY date DESC LIMIT 1").fetchone()
+    sofr = conn.execute("SELECT date, rate FROM nyfed_sofr ORDER BY date DESC LIMIT 1").fetchone()
+    effr = conn.execute("SELECT date, rate FROM nyfed_effr ORDER BY date DESC LIMIT 1").fetchone()
     if sofr and effr:
         v = round((sofr["rate"] - effr["rate"]) * 100, 2)
         inds["sofr_effr"] = dict(
             name="SOFR-EFFR 스프레드", layer=1, cap=6, value=v, unit="bp",
             tier=_tier(v, [(0,"normal"), (3,"watch"), (8,"stress"), (None,"crisis")]),
+            date=sofr["date"],
         )
 
     # 1-b. A2/P2 − AA CP 스프레드 (bp) — cap 6pt
-    cp30 = conn.execute("SELECT value FROM cp_30d ORDER BY date DESC LIMIT 1").fetchone()
-    aa   = conn.execute("SELECT value FROM aa_manual ORDER BY date DESC LIMIT 1").fetchone()
+    cp30 = conn.execute("SELECT date, value FROM cp_30d ORDER BY date DESC LIMIT 1").fetchone()
+    aa   = conn.execute("SELECT date, value FROM aa_manual ORDER BY date DESC LIMIT 1").fetchone()
     if cp30 and aa:
         v = round((cp30["value"] - aa["value"]) * 100, 2)
         inds["cp_aa_spread"] = dict(
             name="CP 스프레드 (A2/P2−AA)", layer=1, cap=6, value=v, unit="bp",
             tier=_tier(v, [(20,"normal"), (35,"watch"), (50,"stress"), (None,"crisis")]),
+            date=cp30["date"],
         )
 
     # 1-c. RRP 잔고 (B$, 낮을수록 위험) — cap 4pt
     # 2025년 기준 QT로 인한 구조적 소진 반영: 임계값 하향 조정
-    rrp = conn.execute("SELECT total_amt_billions FROM nyfed_rrp ORDER BY date DESC LIMIT 1").fetchone()
+    rrp = conn.execute("SELECT date, total_amt_billions FROM nyfed_rrp ORDER BY date DESC LIMIT 1").fetchone()
     if rrp and rrp["total_amt_billions"] is not None:
         v = rrp["total_amt_billions"]
         inds["rrp"] = dict(
             name="RRP 잔고", layer=1, cap=4, value=v, unit="B$",
             tier=_tier(-v, [(-100,"normal"), (-50,"watch"), (-10,"stress"), (None,"crisis")]),
+            date=rrp["date"],
         )
 
     # 1-d. SOFR 텀 프리미엄 (SOFR90DAYAVG − SOFR, bp) — cap 6pt
-    sofr_90 = conn.execute("SELECT value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
+    sofr_90 = conn.execute("SELECT date, value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
     if sofr and sofr_90:
         v = round((sofr_90["value"] - sofr["rate"]) * 100, 2)
         inds["sofr_term"] = dict(
             name="SOFR 텀 프리미엄", layer=1, cap=6, value=v, unit="bp",
             tier=_tier(abs(v), [(5,"normal"), (15,"watch"), (30,"stress"), (None,"crisis")]),
+            date=sofr["date"],
         )
 
     # 1-e. Discount Window 잔액 ($백만) — cap 5pt
-    dw = conn.execute("SELECT value FROM discount_window ORDER BY date DESC LIMIT 1").fetchone()
+    dw = conn.execute("SELECT date, value FROM discount_window ORDER BY date DESC LIMIT 1").fetchone()
     if dw is not None:
         v = dw["value"] if dw["value"] is not None else 0.0
         inds["discount_window"] = dict(
             name="Discount Window", layer=1, cap=5, value=v, unit="$백만",
             tier="normal" if v == 0 else ("watch" if v < 5_000 else ("stress" if v < 50_000 else "crisis")),
+            date=dw["date"],
         )
 
     # 1-f. TGA 주간 변화 ($백만) — cap 4pt (급감=위험, 급증=흡수)
-    tga_rows = conn.execute("SELECT value FROM tga_balance ORDER BY date DESC LIMIT 2").fetchall()
+    tga_rows = conn.execute("SELECT date, value FROM tga_balance ORDER BY date DESC LIMIT 2").fetchall()
     if len(tga_rows) >= 2:
         tga_chg = tga_rows[0]["value"] - tga_rows[1]["value"]  # 양수=증가(흡수), 음수=감소(공급)
         v = round(tga_chg / 1_000, 1)  # $십억 단위
         inds["tga"] = dict(
             name="TGA 주간변화", layer=1, cap=4, value=v, unit="$B",
             tier=_tier(abs(v), [(30,"normal"), (75,"watch"), (150,"stress"), (None,"crisis")]),
+            date=tga_rows[0]["date"],
         )
 
     # ── Layer 2: 신용시장 (Credit) — 30pt 상한 ────────────────────
 
     # 2-a. HY OAS (%) — cap 5pt  [v1.0 카테고리 4.6 원본 복원: 7→5]
     # ADR: 2026-04-14-stage1-layer2-weight-correction.md
-    hy = conn.execute("SELECT value FROM hy_index ORDER BY date DESC LIMIT 1").fetchone()
+    hy = conn.execute("SELECT date, value FROM hy_index ORDER BY date DESC LIMIT 1").fetchone()
     if hy:
         v = hy["value"]
         inds["hy_oas"] = dict(
             name="HY OAS", layer=2, cap=5, value=v, unit="%",
             tier=_tier(v, [(3.0,"normal"), (4.0,"watch"), (5.5,"stress"), (None,"crisis")]),
+            date=hy["date"],
         )
 
     # 2-b. A2/P2 CP − EFFR 스프레드 — cap=0 (점수 기여 보류)  [Stage 1 결정]
@@ -1061,59 +1068,64 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["cp_effr"] = dict(
             name="A2/P2 CP−EFFR", layer=2, cap=0, value=v, unit="pp",
             tier=_tier(v, [(0.30,"normal"), (0.60,"watch"), (1.00,"stress"), (None,"crisis")]),
+            date=cp30["date"],
         )
 
     # 2-c. Single-B OAS (bp) — cap 7pt  [Stage 1 신규]
     # v1.0 카테고리 3.5.1: <350bp normal / 350-450 watch / 450-600 stress / >600 crisis
-    sb_row = conn.execute("SELECT oas_bp FROM single_b_oas ORDER BY date DESC LIMIT 1").fetchone()
+    sb_row = conn.execute("SELECT date, oas_bp FROM single_b_oas ORDER BY date DESC LIMIT 1").fetchone()
     if sb_row and sb_row["oas_bp"]:
         v = sb_row["oas_bp"]
         inds["single_b_oas"] = dict(
             name="Single-B OAS", layer=2, cap=7, value=v, unit="bp",
             tier=_tier(v, [(350,"normal"), (450,"watch"), (600,"stress"), (None,"crisis")]),
+            date=sb_row["date"],
         )
 
     # 2-d. IG OAS (bp) — cap 3pt  [Stage 1 신규]
     # v1.0 카테고리 3.5.1: <100bp normal / 100-130 watch / 130-180 stress / >180 crisis
-    ig_row = conn.execute("SELECT oas_bp FROM ig_oas ORDER BY date DESC LIMIT 1").fetchone()
+    ig_row = conn.execute("SELECT date, oas_bp FROM ig_oas ORDER BY date DESC LIMIT 1").fetchone()
     if ig_row and ig_row["oas_bp"]:
         v = ig_row["oas_bp"]
         inds["ig_oas"] = dict(
             name="IG OAS", layer=2, cap=3, value=v, unit="bp",
             tier=_tier(v, [(100,"normal"), (130,"watch"), (180,"stress"), (None,"crisis")]),
+            date=ig_row["date"],
         )
 
     # 2-e. LQD 일간 변화율 (%) — cap 2pt  [Stage 1 신규]
     # v1.0 카테고리 3.5.2: >-0.5% normal / -0.5~-1% watch / -1~-2% stress / <-2% crisis
     # Direction: inverse (음수가 클수록 stress → 값 부호 반전하여 _tier 적용)
     lqd_row = conn.execute(
-        "SELECT daily_change_pct FROM lqd_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
+        "SELECT date, daily_change_pct FROM lqd_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
     ).fetchone()
     if lqd_row and lqd_row["daily_change_pct"] is not None:
         v = lqd_row["daily_change_pct"]
         inds["lqd_daily"] = dict(
             name="LQD 일간 변화율", layer=2, cap=2, value=v, unit="%",
             tier=_tier(-v, [(0.5,"normal"), (1.0,"watch"), (2.0,"stress"), (None,"crisis")]),
+            date=lqd_row["date"],
         )
 
     # 2-f. HYG 일간 변화율 (%) — cap 4pt  [Stage 2 신규]
     # v1.0 카테고리 3.5.3: >-0.3% normal / -0.3~-0.7% watch / -0.7~-1.5% stress / <-1.5% crisis
     # Direction: inverse (음수가 클수록 stress → 값 부호 반전하여 _tier 적용)
     hyg_row = conn.execute(
-        "SELECT daily_change_pct FROM hyg_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
+        "SELECT date, daily_change_pct FROM hyg_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
     ).fetchone()
     if hyg_row and hyg_row["daily_change_pct"] is not None:
         v = hyg_row["daily_change_pct"]
         inds["hyg_daily"] = dict(
             name="HYG 일간 변화율", layer=2, cap=4, value=v, unit="%",
             tier=_tier(-v, [(0.3,"normal"), (0.7,"watch"), (1.5,"stress"), (None,"crisis")]),
+            date=hyg_row["date"],
         )
 
     # 2-g. HYG 5일 변화율 (%) — cap 3pt  [Stage 2 신규]
     # v1.0 카테고리 3.5.3: <1% normal / 1~2.5% watch / 2.5~5% stress / >5% crisis (절댓값 기준)
     # Direction: inverse (5일간 낙폭이 클수록 stress)
     hyg_5d_rows = conn.execute(
-        "SELECT close_price FROM hyg_prices ORDER BY date DESC LIMIT 6"
+        "SELECT date, close_price FROM hyg_prices ORDER BY date DESC LIMIT 6"
     ).fetchall()
     if len(hyg_5d_rows) >= 6:
         latest_close = hyg_5d_rows[0]["close_price"]
@@ -1123,17 +1135,19 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             inds["hyg_5day"] = dict(
                 name="HYG 5일 변화율", layer=2, cap=3, value=chg_5d, unit="%",
                 tier=_tier(-chg_5d, [(1.0,"normal"), (2.5,"watch"), (5.0,"stress"), (None,"crisis")]),
+                date=hyg_5d_rows[0]["date"],
             )
 
     # ── Layer 3: 주식·변동성 (Surface) — 15pt 상한 ───────────────
 
     # 3-a. MOVE Index — cap 4pt
-    mv = conn.execute("SELECT value FROM move_index ORDER BY date DESC LIMIT 1").fetchone()
+    mv = conn.execute("SELECT date, value FROM move_index ORDER BY date DESC LIMIT 1").fetchone()
     if mv and mv["value"]:
         v = mv["value"]
         inds["move"] = dict(
             name="MOVE Index", layer=3, cap=4, value=v, unit="",
             tier=_tier(v, [(80,"normal"), (100,"watch"), (150,"stress"), (None,"crisis")]),
+            date=mv["date"],
         )
 
     conn.close()
@@ -1144,6 +1158,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     # (VX=F 선물 티커는 yfinance에서 지원 중단됨 → ^VIX 단일 소스)
     _vix_val  = None
     _vix_name = "VIX"
+    _vix_date = None
 
     if trigger != "daily_08" and _yf_available:
         try:
@@ -1153,13 +1168,14 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             def _yf_fetch():
                 hist = yf.Ticker("^VIX").history(period="5d", interval="1d")
                 if not hist.empty:
-                    _result.append((round(float(hist["Close"].iloc[-1]), 2), "VIX 현물"))
+                    _result.append((round(float(hist["Close"].iloc[-1]), 2), "VIX 현물",
+                                    hist.index[-1].strftime("%Y-%m-%d")))
 
             _t = _th.Thread(target=_yf_fetch, daemon=True)
             _t.start()
             _t.join(timeout=10)  # 최대 10초 대기
             if _result:
-                _vix_val, _vix_name = _result[0]
+                _vix_val, _vix_name, _vix_date = _result[0]
                 log.info(f"[VIX] 실시간: {_vix_val}")
             elif _t.is_alive():
                 log.warning("[VIX] yfinance 타임아웃 (10s) — FRED DB 폴백")
@@ -1168,27 +1184,30 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
 
     if _vix_val is None:
         _vc = get_db()
-        _vr = _vc.execute("SELECT value FROM vix_index ORDER BY date DESC LIMIT 1").fetchone()
+        _vr = _vc.execute("SELECT date, value FROM vix_index ORDER BY date DESC LIMIT 1").fetchone()
         _vc.close()
         if _vr:
             _vix_val  = _vr["value"]
             _vix_name = "VIX (FRED)"
+            _vix_date = _vr["date"]
 
     if _vix_val is not None:
         inds["vix"] = dict(
             name=_vix_name, layer=3, cap=4, value=_vix_val, unit="",
             tier=_tier(_vix_val, [(20,"normal"), (25,"watch"), (35,"stress"), (None,"crisis")]),
+            date=_vix_date,
         )
 
     # ── Layer 3-c: CBOE SKEW — cap 4pt ──────────────────────────
     _skew_conn = get_db()
-    _skew_row  = _skew_conn.execute("SELECT value FROM skew_index ORDER BY date DESC LIMIT 1").fetchone()
+    _skew_row  = _skew_conn.execute("SELECT date, value FROM skew_index ORDER BY date DESC LIMIT 1").fetchone()
     _skew_conn.close()
     if _skew_row and _skew_row["value"]:
         v = _skew_row["value"]
         inds["skew"] = dict(
             name="CBOE SKEW", layer=3, cap=4, value=v, unit="",
             tier=_tier(v, [(130,"normal"), (145,"watch"), (160,"stress"), (None,"crisis")]),
+            date=_skew_row["date"],
         )
 
     # ── Layer 3-d: MOVE/VIX 비율 — cap 3pt ───────────────────────
@@ -1199,6 +1218,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             inds["move_vix_ratio"] = dict(
                 name="MOVE/VIX 비율", layer=3, cap=3, value=ratio, unit="",
                 tier=_tier(ratio, [(4,"normal"), (5,"watch"), (6,"stress"), (None,"crisis")]),
+                date=inds["move"]["date"],
             )
 
     # ── Layer 3-e: ERP — cap 3pt ─────────────────────────────────
@@ -1212,6 +1232,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["erp"] = dict(
             name="Equity Risk Premium", layer=3, cap=3, value=round(v, 3), unit="%",
             tier=_tier(-v, [(-3.0, "normal"), (-1.5, "watch"), (0.0, "stress"), (None, "crisis")]),
+            date=_erp_row["date"],
         )
 
     # ── Layer 3-f: Buffett Indicator — cap 2pt ───────────────────
@@ -1227,6 +1248,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             name="Buffett Indicator", layer=3, cap=2, value=round(v, 1), unit="%",
             tier=("normal" if pct < 50 else "watch" if pct < 75 else "stress" if pct < 90 else "crisis"),
             percentile=round(pct, 1),
+            date=_buf_row["date"],
         )
 
     # ── Layer 3-g: Shiller CAPE — cap 2pt ───────────────────────
@@ -1240,6 +1262,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["cape"] = dict(
             name="Shiller CAPE", layer=3, cap=2, value=round(v, 1), unit="",
             tier=_tier(v, [(20, "normal"), (28, "watch"), (36, "stress"), (None, "crisis")]),
+            date=_cape_row["date"],
         )
 
     # ── Layer 3-h: Margin Debt / GDP — cap 2pt ───────────────────
@@ -1253,6 +1276,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["margin_gdp"] = dict(
             name="Margin Debt / GDP", layer=3, cap=2, value=round(v, 2), unit="%",
             tier=_tier(v, [(2.5, "normal"), (3.0, "watch"), (3.8, "stress"), (None, "crisis")]),
+            date=_mg_row["date"],
         )
 
     # ── Layer 3-i: Net Credit Ratio — cap 2pt ────────────────────
@@ -1261,6 +1285,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["net_credit_ratio"] = dict(
             name="Net Credit Ratio", layer=3, cap=2, value=round(v, 3), unit="",
             tier=_tier(-v, [(-0.40, "normal"), (-0.30, "watch"), (-0.20, "stress"), (None, "crisis")]),
+            date=_mg_row["date"],
         )
 
     # ── Layer 3-j: Put/Call Ratio — cap 2pt ──────────────────────
@@ -1274,6 +1299,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         inds["put_call"] = dict(
             name="Put/Call Ratio", layer=3, cap=0, value=round(v, 3), unit="",
             tier=_tier(-v, [(-0.60, "normal"), (-0.50, "watch"), (-0.40, "stress"), (None, "crisis")]),
+            date=_pc_row["date"],
         )
 
     # ── 레이어별 점수 계산 ────────────────────────────────────────
@@ -1320,7 +1346,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     snapshot_j = json.dumps(
         {k: {"value": v["value"], "tier": v["tier"], "name": v["name"],
              "cap": v.get("cap"), "unit": v.get("unit",""), "layer": v.get("layer"),
-             "percentile": v.get("percentile")}
+             "percentile": v.get("percentile"), "date": v.get("date")}
          for k, v in inds.items()},
         ensure_ascii=False,
     )
