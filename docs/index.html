@@ -703,17 +703,21 @@
                     <div style="position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(0,0,0,0.08);"></div>
                     <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(0,0,0,0.08);"></div>
                     <!-- 사분면 라벨 -->
-                    <div style="position:absolute;top:3px;left:3px;font-size:7px;color:#b45309;opacity:0.75;line-height:1;">Bubble</div>
-                    <div style="position:absolute;top:3px;right:3px;font-size:7px;color:#dc2626;opacity:0.75;line-height:1;text-align:right;">Crash</div>
-                    <div style="position:absolute;bottom:13px;left:3px;font-size:7px;color:#16a34a;opacity:0.75;line-height:1;">Long</div>
-                    <div style="position:absolute;bottom:13px;right:3px;font-size:7px;color:#c2410c;opacity:0.75;line-height:1;text-align:right;">Trap</div>
+                    <div style="position:absolute;top:3px;left:3px;font-size:8px;color:#b45309;opacity:0.85;line-height:1;">🦃 조용한 취약</div>
+                    <div style="position:absolute;top:3px;right:3px;font-size:8px;color:#dc2626;opacity:0.85;line-height:1;text-align:right;">균열</div>
+                    <div style="position:absolute;bottom:13px;left:3px;font-size:8px;color:#16a34a;opacity:0.85;line-height:1;">평온</div>
+                    <div style="position:absolute;bottom:13px;right:3px;font-size:8px;color:#c2410c;opacity:0.85;line-height:1;text-align:right;">일시적 긴장</div>
                     <!-- 축 라벨 -->
-                    <div style="position:absolute;bottom:2px;left:3px;font-size:7px;color:#94a3b8;">Easy</div>
-                    <div style="position:absolute;bottom:2px;right:3px;font-size:7px;color:#94a3b8;">Tight</div>
+                    <div style="position:absolute;bottom:2px;left:3px;font-size:7px;color:#94a3b8;">배관 평온 →</div>
+                    <div style="position:absolute;bottom:2px;right:3px;font-size:7px;color:#94a3b8;">배관 긴장</div>
+                    <div style="position:absolute;top:50%;left:2px;font-size:7px;color:#94a3b8;transform:translateY(-50%);">F↑</div>
+                    <!-- 최근 60일 궤적 -->
+                    <svg id="regime-trail" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></svg>
                     <!-- 현재 위치 ★ (JS 동적 배치) -->
                     <div id="regime-dot" style="position:absolute;font-size:13px;line-height:1;transform:translate(-50%,-50%);transition:left 0.8s ease,top 0.8s ease;left:50%;top:50%;color:#64748b;">★</div>
                 </div>
                 <div id="regime-label" style="font-size:10px;font-weight:600;margin-top:4px;color:#64748b;text-align:center;">—</div>
+                <div id="regime-groups" style="font-size:10px;color:#64748b;margin-top:6px;"></div>
             </div>
         </div>
     </div>
@@ -2154,7 +2158,7 @@ function renderSignalDesk(data) {
 
     // Fragility Regime Map
     if (data.regime) {
-        updateRegimeMap(data.regime.l1_norm, (data.regime.y ?? data.regime.val_composite), data.regime.quadrant, data.regime.y_source);
+        updateRegimeMap(data.regime.l1_norm, (data.regime.y ?? data.regime.val_composite), data.regime.quadrant, data.regime.y_source, data.regime.trail, data.fragility);
     }
 
     // ── Indicator Status 재설계 ─────────────────────────────────
@@ -2442,7 +2446,7 @@ async function loadAndRenderChart(key) {
 }
 
 // ── Fragility Regime Map ★ 동적 배치 ─────────────────────────
-function updateRegimeMap(l1Norm, valComposite, quadrant, ySource) {
+function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
     const dot   = document.getElementById('regime-dot');
     const label = document.getElementById('regime-label');
     if (!dot || !label) return;
@@ -2454,16 +2458,59 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource) {
     dot.style.top  = y + '%';
 
     const Q = {
-        crash_risk:       { text: '★ Crash Risk Zone',   color: '#dc2626' },
-        bubble_expansion: { text: '★ Bubble Expansion',  color: '#b45309' },
-        strong_long:      { text: '★ Strong Long Entry', color: '#16a34a' },
-        value_trap:       { text: '★ Value Trap',        color: '#ea580c' },
+        fracture:         { text: '★ 균열 — 쌓인 취약성에 자금 긴장이 붙음', color: '#dc2626' },
+        quiet_fragile:    { text: '★ 🦃 조용한 취약 — 평온 속 취약성 누적',  color: '#b45309' },
+        calm:             { text: '★ 평온 — 충격 흡수 여력 있음',            color: '#16a34a' },
+        transient_stress: { text: '★ 일시적 긴장 — 체력은 버팀',             color: '#ea580c' },
     };
     const q = Q[quadrant] || { text: '—', color: '#64748b' };
     label.textContent = q.text + (ySource === 'fragility'
         ? ` · 배관 ${(l1Norm || 0).toFixed(2)} / F ${(valComposite || 0).toFixed(2)}` : ' · (Y=밸류, F 미산출)');
     label.style.color = q.color;
     dot.style.color   = q.color;
+
+    // 최근 60일 궤적 (오래될수록 흐리게)
+    const svg = document.getElementById('regime-trail');
+    if (svg) {
+        const pts = (trail || []).filter(p => p.y !== null && p.y !== undefined);
+        const P = pts.map(p => [Math.max(3, Math.min(97, p.x * 100)), Math.max(3, Math.min(97, (1 - p.y) * 100))]);
+        let g = '';
+        if (P.length >= 2) {
+            g += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${q.color}" stroke-opacity="0.35" stroke-width="0.8" vector-effect="non-scaling-stroke"/>`;
+            P.slice(0, -1).forEach((p, i) => {
+                const op = (0.15 + 0.6 * i / Math.max(1, P.length - 2)).toFixed(2);
+                g += `<circle cx="${p[0]}" cy="${p[1]}" r="0.9" fill="${q.color}" fill-opacity="${op}"/>`;
+            });
+        }
+        svg.innerHTML = g;
+        if (P.length >= 2) {
+            const a = pts[0], b = pts[pts.length - 1];
+            const dy = b.y - a.y, dx = b.x - a.x;
+            label.textContent += ` · ${pts.length}일 이동: F ${dy >= 0 ? '+' : ''}${dy.toFixed(2)}, 배관 ${dx >= 0 ? '+' : ''}${dx.toFixed(2)}`;
+        }
+    }
+
+    // 묶음별 막대 + 극단(90%ile 초과)·가속(+1σ) 지표 — 평균이 극단을 가리지 않도록
+    const gEl = document.getElementById('regime-groups');
+    if (gEl && frag && frag.groups) {
+        const col = v => v >= 0.75 ? '#dc2626' : v >= 0.5 ? '#f97316' : v >= 0.25 ? '#eab308' : '#22c55e';
+        const bars = Object.entries(frag.groups).map(([n, x]) => {
+            const v = x.score;
+            const w = v === null || v === undefined ? 0 : Math.round(v * 100);
+            return `<div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
+                <span style="width:52px;">${n}</span>
+                <div style="flex:1;background:#e2e8f0;border-radius:3px;height:6px;overflow:hidden;"><div style="height:100%;width:${w}%;background:${v === null || v === undefined ? '#cbd5e1' : col(v)};"></div></div>
+                <span style="width:30px;text-align:right;">${v === null || v === undefined ? '—' : v.toFixed(2)}</span></div>`;
+        }).join('');
+        const items = Object.values(frag.items || {}).filter(i => !i.stale && i.s !== undefined);
+        const ext = items.filter(i => (i.pct_30y ?? 0) >= 90).sort((a, b) => b.pct_30y - a.pct_30y)
+            .map(i => `${i.name} ${i.pct_30y.toFixed(0)}%ile`);
+        const acc = items.filter(i => (i.speed_z ?? 0) >= 1).sort((a, b) => b.speed_z - a.speed_z)
+            .map(i => `${i.name} ${i.speed_z >= 0 ? '+' : ''}${i.speed_z.toFixed(1)}σ`);
+        gEl.innerHTML = bars
+            + `<div style="margin-top:5px;"><strong style="color:#b45309;">극단(30년 90%ile↑)</strong> ${ext.join(' · ') || '없음'}</div>`
+            + `<div style="margin-top:2px;"><strong style="color:#dc2626;">가속(1년 변화 +1σ↑)</strong> ${acc.join(' · ') || '없음'}</div>`;
+    }
 }
 
 function renderTmrsChart(history) {

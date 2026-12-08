@@ -4499,10 +4499,10 @@ def signal_desk_data():
             "y_source":      "fragility" if frag and frag.get("value") is not None else "valuation",
             "val_composite": val_composite["composite"],
             "quadrant": (
-                "crash_risk"       if x_val > 0.5 and y_val > 0.5 else
-                "bubble_expansion" if x_val <= 0.5 and y_val > 0.5 else
-                "strong_long"      if x_val <= 0.5 and y_val <= 0.5 else
-                "value_trap"
+                "fracture"         if x_val > 0.5 and y_val > 0.5 else   # 균열
+                "quiet_fragile"    if x_val <= 0.5 and y_val > 0.5 else  # 🦃 조용한 취약
+                "calm"             if x_val <= 0.5 and y_val <= 0.5 else # 평온
+                "transient_stress"                                       # 일시적 긴장
             ),
             "individual": val_composite["individual"],
         }
