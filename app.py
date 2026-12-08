@@ -76,7 +76,7 @@ FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 # ── 버전 상수 ───────────────────────────────────────────────────
 THRESHOLD_TABLE_VERSION = "v1.2026-04-01"  # Stage 1 패치 bump (기존 v1.2026-04)
-SCORE_VERSION           = "v1.0.1"         # tmrs_scores 레코드 태깅용
+SCORE_VERSION           = "v2.0"            # tmrs_scores 레코드 태깅용
 
 # ── NY Fed API ─────────────────────────────────────────────────
 NYFED_BASE = "https://markets.newyorkfed.org/api"
@@ -138,7 +138,7 @@ INDICATORS = {
             "timezone": "Asia/Seoul",
         },
     },
-    # AA 30D CP는 FRED API 미지원(HTTP 400) → 수동 입력 방식으로 관리 (aa_manual 테이블)
+    # AA 30D CP: refresh_aa_cp() 가 FRED 후보 시리즈 자동 수집 (실패 시 aa_manual 수동 입력 폴백)
 }
 
 
@@ -314,6 +314,17 @@ def init_db():
         )
     """)
     log.info("Phase 2 지표 테이블 준비 완료 (skew_index, discount_window, tga_balance, sofr_90d)")
+
+    # ── TMRS v2 (2026-12-08): IORB, AA CP (FRED 자동) ───────────
+    for _t in ("iorb", "aa_fred"):
+        conn.execute(f"""
+            CREATE TABLE IF NOT EXISTS {_t} (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                date       TEXT    NOT NULL UNIQUE,
+                value      REAL,
+                fetched_at TEXT    NOT NULL
+            )
+        """)
 
     # ── RP / RRP 오퍼레이션 결과 테이블 ─────────────────────────────
     conn.execute("""
@@ -681,22 +692,25 @@ _TIER_META  = {
 # v1.0 통합문서 카테고리 3.4–3.6 요약
 INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "sofr_effr":      "담보(SOFR)·무담보(EFFR) 금리 괴리. 확대 시 단기 자금시장 스트레스 — 은행 간 신뢰 약화 신호.",
+    "sofr_iorb":      "SOFR − 지준부리(IORB). SOFR 가 IORB 위로 올라가면 은행이 지준을 레포로 내보낼 유인이 생길 만큼 레포 자금이 귀한 상태 — 레포 배관 압력.",
+    "srf_dw":         "SRF(상설 레포) 사용액 + Discount Window 주간 증가폭. 상시 잔액이 아니라 '새로 손을 벌리는 양'을 본다 — 은행·딜러의 긴급 조달 수요.",
+    "hyg_dd20":       "HYG 20거래일 고점 대비 낙폭. 일간 노이즈 대신 누적 하락 — HY 시장 유동성 압박의 지속성.",
     "cp_aa_spread":   "A2/P2 CP − AA 금리차. 확대 시 비은행 기업의 단기 조달 비용 급등 — CP 시장 경색.",
-    "rrp":            "Fed RRP 잔고. 소진 시 시스템 유동성 완충재 고갈. QT로 구조적 감소 중 — 유동성 취약성 증가.",
+    "rrp":            "[참고 · cap=0] Fed RRP 잔고. QT 이후 0 근처가 새로운 정상이라 점수에서 제외하고 표시만 한다.",
     "sofr_term":      "SOFR 90일 평균 − 당일 SOFR 괴리. 텀 프리미엄 확대 = 중기 자금 조달 스트레스 선행.",
     "discount_window": "Fed 긴급 창구 이용액. 급증 시 은행 시스템의 구조적 자금 조달 문제 — 최후 수단 사용.",
-    "tga":            "재무부 현금 계좌 주간 변화. 급감 시 부채한도 위기 또는 재정 긴장 신호.",
+    "tga":            "재무부 현금 계좌(TGA) 주간 변화. 증가 = 시중 지준 흡수(점수 반영), 감소 = 유동성 공급(0점).",
     "hy_oas":         "고수익채권 OAS. 상승 시 Credit 시장 전반의 위험 회피 심화 — Funding stress 의 Credit 전이 신호.",
     "cp_effr":        "[보류 중 · cap=0] A2/P2 CP − EFFR 괴리. Stage 2.2 에서 A2/P2-AA 스프레드와 중복성 검토 후 정식 처리 예정.",
     "single_b_oas":   "Single-B 등급 OAS. HY 중 가장 위험한 등급. Credit 위험의 가장 민감한 선행 지표 — 319bp 이하는 정상.",
     "ig_oas":         "투자등급 OAS. 상승 시 우량 기업까지 Credit 스트레스 전이 — 최후 단계의 신호.",
     "lqd_daily":      "LQD 일간 변화율 (투자등급 채권 ETF). 급락 시 기관 투자자의 유동성 확보 매도 — IG 시장 경색.",
-    "hyg_daily":      "HYG 일간 변화율 (HY 채권 ETF). 급락 시 HY 시장의 실시간 유동성 압박 — Credit 위험 실시간 탐지.",
+    "hyg_daily":      "[참고 · cap=0] HYG 일간 변화율. TMRS 점수는 20일 낙폭(hyg_dd20)으로 대체, Lindy Distance 입력으로만 사용.",
     "hyg_5day":       "HYG 5거래일 누적 변화율. 단기 노이즈를 줄인 HY 채권 시장 추세 — hyg_daily 의 확증 지표.",
-    "move":           "채권 내재 변동성. 상승 시 금리 불확실성 증가 — MOVE/VIX 비율과 함께 Inverse Turkey 판별에 사용.",
+    "move":           "채권 내재 변동성 (TMRS v2: Layer 1 배관으로 이동). 국채 담보가치·헤지비용 불안 — 금리발 자금 스트레스의 선행 신호.",
     "vix":            "주식 내재 변동성. 자금·신용 스트레스 대비 낮으면 Inverse Turkey 패턴 (시장 미반응 위험).",
     "skew":           "CBOE SKEW. 상승 시 꼬리 위험(tail risk) 프리미엄 급등 — 블랙스완 헤지 수요 증가.",
-    "move_vix_ratio": "MOVE/VIX 비율. 상승 시 채권 스트레스가 주식 시장 선행 — Inverse Turkey 의 핵심 전조 지표.",
+    "move_vix_ratio": "[참고 · cap=0] MOVE/VIX 비율. 채권 스트레스가 주식보다 앞설 때 상승 — Divergence 보조 지표.",
     # Stage 3.5 Valuation
     "erp":     "Equity Risk Premium = 주식 수익률(1/PE) − 10Y 국채. 낮을수록 주식이 채권 대비 비쌈. 금리 상승기 급락 경보.",
     "buffett": "Buffett Indicator = Wilshire 5000 / GDP × 100. 2015년 이후 percentile 기반 과대평가 척도.",
@@ -711,11 +725,14 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
 INDICATOR_THRESHOLDS: dict[str, list] = {
     # [normal_range, watch_range, stress_range, crisis_range]
     "sofr_effr":      ["< 0bp",     "0 ~ 3bp",    "3 ~ 8bp",     "> 8bp"],
+    "sofr_iorb":      ["≤ 0bp",     "0 ~ 5bp",    "5 ~ 15bp",    "> 15bp"],
+    "srf_dw":         ["< $0.5B",   "$0.5 ~ 5B",  "$5 ~ 20B",    "> $20B"],
+    "hyg_dd20":       ["> -1.0%",   "-1.0 ~ -2.5%","-2.5 ~ -5.0%","< -5.0%"],
     "cp_aa_spread":   ["< 20bp",    "20 ~ 35bp",  "35 ~ 50bp",   "> 50bp"],
     "rrp":            ["> $100B",   "$50 ~ 100B",  "$10 ~ 50B",   "< $10B"],
     "sofr_term":      ["< 5bp",     "5 ~ 15bp",   "15 ~ 30bp",   "> 30bp"],
     "discount_window":["$0",        "< $5,000M",  "< $50,000M",  "> $50,000M"],
-    "tga":            ["< |$30B|",  "|$30 ~ 75B|","| $75 ~ 150B|","> |$150B|"],
+    "tga":            ["증가 < $30B", "증가 $30 ~ 75B","증가 $75 ~ 150B","증가 > $150B"],
     "hy_oas":         ["< 3.0%",   "3.0 ~ 4.0%", "4.0 ~ 5.5%",  "> 5.5%"],
     "cp_effr":        ["< 0.30pp", "0.30 ~ 0.60pp","0.60 ~ 1.00pp","> 1.00pp"],
     "single_b_oas":   ["< 350bp",  "350 ~ 450bp","450 ~ 600bp",  "> 600bp"],
@@ -724,7 +741,7 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "hyg_daily":      ["> -0.3%",  "-0.3 ~ -0.7%","-0.7 ~ -1.5%","< -1.5%"],
     "hyg_5day":       ["< ±1.0%",  "±1.0 ~ 2.5%","±2.5 ~ 5.0%",  "> ±5.0%"],
     "move":           ["< 80",     "80 ~ 100",   "100 ~ 150",    "> 150"],
-    "vix":            ["< 20",     "20 ~ 30",    "30 ~ 45",      "> 45"],
+    "vix":            ["< 20",     "20 ~ 25",    "25 ~ 35",      "> 35"],
     "skew":           ["< 130",    "130 ~ 145",  "145 ~ 160",    "> 160"],
     "move_vix_ratio": ["< 4",      "4 ~ 5",      "5 ~ 6",        "> 6"],
     # Stage 3.5 Valuation
@@ -735,16 +752,6 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "margin_gdp":       ["< 2.5%",   "2.5 ~ 3.0%",  "3.0 ~ 3.8%",   "> 3.8%"],
     "net_credit_ratio": ["> 0.40",   "0.30 ~ 0.40", "0.20 ~ 0.30",  "< 0.20"],
     "put_call":         ["≥ 0.60",   "0.50 ~ 0.60", "0.40 ~ 0.50",  "< 0.40"],
-}
-
-# ── Stage 2.1: Coverage Ratio — v1.0 spec 대비 현재 구현 현황 ────────────
-# spec_indicators: v1.0 완성 목표 지표 수
-# spec_max_score:  해당 레이어 만점 (완성 시 기준)
-LAYER_SPEC: dict = {
-    1:           {"spec_indicators": 12, "spec_max_score": 45},
-    2:           {"spec_indicators":  8, "spec_max_score": 30},  # CP-EFFR 포함 8개, Korea CDS 미구현
-    3:           {"spec_indicators": 13, "spec_max_score": 26},  # Stage 3.7: 13개, put_call cap=0 → 26pt (28-2)
-    "divergence":{"spec_indicators":  5, "spec_max_score": 10},
 }
 
 # ── Stage 3: LDS (Lindy Distance Score) — 탈렙 2026년 3월 논문 기반 ──────────
@@ -782,86 +789,31 @@ LDS_INDICATORS: dict = {
 
 
 def _coverage_from_snapshot(snapshot: dict) -> dict:
-    """snapshot의 cap/layer 필드로 Layer별 Coverage Ratio 계산.
+    """TMRS_SPEC 기준 레이어별 커버리지 (유효 지표 수 / 정의된 지표 수).
 
-    Returns dict with layer keys ('1','2','3','divergence','overall'):
-      active   : cap>0 구현 지표 수
-      inactive : cap=0 구현 지표 수 (참고용, coverage 미반영)
-      spec     : v1.0 목표 지표 수
-      pct      : active/spec × 100
-      cap_sum  : 현재 active 지표들의 cap 합계
-      spec_max : v1.0 만점
+    valid   : 데이터가 있고 stale 이 아닌 지표 수
+    defined : TMRS_SPEC 에 정의된 지표 수
+    stale   : 데이터는 있으나 오래되어 제외된 지표 키
+    missing : 데이터가 없는 지표 키
     """
-    layer_active:   dict[int, int] = {1: 0, 2: 0, 3: 0}
-    layer_inactive: dict[int, int] = {1: 0, 2: 0, 3: 0}
-    layer_cap_sum:  dict[int, int] = {1: 0, 2: 0, 3: 0}
-
-    for ind in snapshot.values():
-        lyr = ind.get("layer")
-        cap = ind.get("cap", 0)
-        if lyr in (1, 2, 3):
-            if cap > 0:
-                layer_active[lyr]  += 1
-                layer_cap_sum[lyr] += cap
-            else:
-                layer_inactive[lyr] += 1
-
     result: dict = {}
-    total_weighted = 0.0
-
-    for layer_key, spec in LAYER_SPEC.items():
-        spec_n   = spec["spec_indicators"]
-        spec_max = spec["spec_max_score"]
-
-        if layer_key == "divergence":
-            # move_vix_ratio → Inverse Turkey 로직이 유일 구현 (Layer 3 태깅)
-            # Stage 2.x에서 전용 divergence 지표 추가 시 갱신 예정
-            active   = 1
-            inactive = 0
-            cap_sum  = 3   # move_vix_ratio cap
-        else:
-            active   = layer_active.get(layer_key, 0)
-            inactive = layer_inactive.get(layer_key, 0)
-            cap_sum  = layer_cap_sum.get(layer_key, 0)
-
-        pct = round(active / spec_n * 100, 1) if spec_n > 0 else 0.0
-        result[str(layer_key)] = {
-            "active":   active,
-            "inactive": inactive,
-            "spec":     spec_n,
-            "pct":      pct,
-            "cap_sum":  cap_sum,
-            "spec_max": spec_max,
+    tot_valid = tot_def = 0
+    for lyr in (1, 2, 3):
+        keys = [k for k, v in TMRS_SPEC.items() if v["layer"] == lyr]
+        valid   = [k for k in keys if k in snapshot and not snapshot[k].get("stale")]
+        stale   = [k for k in keys if k in snapshot and snapshot[k].get("stale")]
+        missing = [k for k in keys if k not in snapshot]
+        result[str(lyr)] = {
+            "valid": len(valid), "defined": len(keys),
+            "pct": round(len(valid) / len(keys) * 100, 1) if keys else 0.0,
+            "cap_valid": sum(TMRS_SPEC[k]["cap"] for k in valid),
+            "cap_defined": sum(TMRS_SPEC[k]["cap"] for k in keys),
+            "stale": stale, "missing": missing,
         }
-        total_weighted += (active / spec_n * spec_max) if spec_n > 0 else 0.0
-
-    spec_max_total = sum(s["spec_max_score"] for s in LAYER_SPEC.values())
-    result["overall"] = round(total_weighted / spec_max_total * 100, 1) if spec_max_total else 0.0
+        tot_valid += len(valid)
+        tot_def   += len(keys)
+    result["overall"] = round(tot_valid / tot_def * 100, 1) if tot_def else 0.0
     return result
-
-
-def _normalized_score(snapshot: dict, raw_total: float) -> dict:
-    """현재 활성(cap>0) 지표들의 cap 합계 기준 정규화 점수 반환.
-
-    normalized = (raw_total / max_achievable) × 100
-    해석 등급은 normalized 기준으로 적용 (정상:20 / 주의:40 / 스트레스:65 임계 동일).
-    """
-    max_achievable = sum(
-        ind.get("cap", 0) for ind in snapshot.values() if ind.get("cap", 0) > 0
-    )
-    if max_achievable <= 0:
-        return {"normalized": 0.0, "max_achievable": 0, "raw": raw_total,
-                "normalized_tier": "normal"}
-    normalized = round(raw_total / max_achievable * 100, 1)
-    n_tier = ("normal" if normalized < 20 else
-              "watch"  if normalized < 40 else
-              "stress" if normalized < 65 else "crisis")
-    return {
-        "normalized":      normalized,
-        "max_achievable":  max_achievable,
-        "raw":             raw_total,
-        "normalized_tier": n_tier,
-    }
 
 
 def lindy_distance_score(current: float, barrier: float, direction: str = "above") -> float:
@@ -974,192 +926,204 @@ def _tier(value: float, bounds: list) -> str:
     return bounds[-1][1]
 
 
+# ════════════════════════════════════════════════════════════════
+# TMRS v2.0 — 2026-12-08 개편
+#  · 지표 점수: 정상 경계 0 → 위기 경계 1 선형 연속 점수
+#  · 레이어 점수 = 가중치 × Σ(cap·s) ÷ Σ(유효 지표 cap)  → 항상 100점 만점
+#  · 결측·stale 지표는 분자·분모에서 함께 제외
+#  · 레이어: L1 자금·금리 배관 45 / L2 신용 30 / L3 시장 반응 15 / Divergence 10
+#  · layer "F" = Fragility(점수 미반영, 별도 축) — PR 6 에서 독립 점수화
+# ════════════════════════════════════════════════════════════════
+
+LAYER_WEIGHTS = {1: 45.0, 2: 30.0, 3: 15.0}
+
+# TMRS 점수에 들어가는 지표 정의 (key → layer, cap). 커버리지 계산 기준.
+TMRS_SPEC: dict = {
+    # L1 자금·금리 배관
+    "sofr_iorb":     {"layer": 1, "cap": 6},
+    "cp_aa_spread":  {"layer": 1, "cap": 6},
+    "srf_dw":        {"layer": 1, "cap": 5},
+    "move":          {"layer": 1, "cap": 5},
+    "tga":           {"layer": 1, "cap": 3},
+    "sofr_term":     {"layer": 1, "cap": 3},
+    # L2 신용
+    "single_b_oas":  {"layer": 2, "cap": 6},
+    "hy_oas":        {"layer": 2, "cap": 4},
+    "hyg_dd20":      {"layer": 2, "cap": 4},
+    "ig_oas":        {"layer": 2, "cap": 3},
+    "lqd_daily":     {"layer": 2, "cap": 2},
+    # L3 시장 반응
+    "vix":           {"layer": 3, "cap": 4},
+    "skew":          {"layer": 3, "cap": 3},
+}
+
+# 데이터 신선도 한도 (달력일 기준)
+_STALE_DAYS = {"D": 7, "W": 14, "M": 100, "Q": 250}
+
+
+def _lin_score(value: float, normal: float, crisis: float) -> float:
+    """정상 경계 → 0, 위기 경계 → 1 선형 보간 (0~1 클리핑). 방향은 normal/crisis 대소로 판단."""
+    if value is None or normal == crisis:
+        return 0.0
+    s = (value - normal) / (crisis - normal)
+    return round(max(0.0, min(1.0, s)), 4)
+
+
+def _is_stale(date_str, freq: str) -> bool:
+    if not date_str:
+        return True
+    try:
+        d = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    age = (now_kst().date() - d).days
+    return age > _STALE_DAYS.get(freq, 7)
+
+
 def _compute_tmrs(trigger: str = "manual") -> dict:
-    """TMRS 점수를 계산하고 DB에 저장한 뒤 결과 dict를 반환합니다."""
+    """TMRS v2 점수를 계산하고 DB에 저장한 뒤 결과 dict를 반환합니다."""
     conn = get_db()
     inds: dict = {}
 
-    # ── Layer 1: 자금시장 (Deep) — 45pt 상한 ─────────────────────
+    def add(key, name, layer, cap, value, unit, tier, score, date, freq="D", **extra):
+        inds[key] = dict(name=name, layer=layer, cap=cap, value=value, unit=unit,
+                         tier=tier, score=score, date=date, freq=freq, **extra)
 
-    # 1-a. SOFR-EFFR 스프레드 (bp) — cap 6pt
+    # ── Layer 1: 자금·금리 배관 ────────────────────────────────────
     sofr = conn.execute("SELECT date, rate FROM nyfed_sofr ORDER BY date DESC LIMIT 1").fetchone()
-    effr = conn.execute("SELECT date, rate FROM nyfed_effr ORDER BY date DESC LIMIT 1").fetchone()
-    if sofr and effr:
-        v = round((sofr["rate"] - effr["rate"]) * 100, 2)
-        inds["sofr_effr"] = dict(
-            name="SOFR-EFFR 스프레드", layer=1, cap=6, value=v, unit="bp",
-            tier=_tier(v, [(0,"normal"), (3,"watch"), (8,"stress"), (None,"crisis")]),
-            date=sofr["date"],
-        )
 
-    # 1-b. A2/P2 − AA CP 스프레드 (bp) — cap 6pt
-    cp30 = conn.execute("SELECT date, value FROM cp_30d ORDER BY date DESC LIMIT 1").fetchone()
-    aa   = conn.execute("SELECT date, value FROM aa_manual ORDER BY date DESC LIMIT 1").fetchone()
-    if cp30 and aa:
-        v = round((cp30["value"] - aa["value"]) * 100, 2)
-        inds["cp_aa_spread"] = dict(
-            name="CP 스프레드 (A2/P2−AA)", layer=1, cap=6, value=v, unit="bp",
-            tier=_tier(v, [(20,"normal"), (35,"watch"), (50,"stress"), (None,"crisis")]),
-            date=cp30["date"],
-        )
+    # 1-a. SOFR − IORB (bp) — 레포 압력. SOFR−EFFR 대체
+    iorb = conn.execute("SELECT date, value FROM iorb ORDER BY date DESC LIMIT 1").fetchone()
+    if sofr and iorb:
+        v = round((sofr["rate"] - iorb["value"]) * 100, 2)
+        add("sofr_iorb", "SOFR − IORB", 1, 6, v, "bp",
+            _tier(v, [(0, "normal"), (5, "watch"), (15, "stress"), (None, "crisis")]),
+            _lin_score(v, 0, 15), sofr["date"])
 
-    # 1-c. RRP 잔고 (B$, 낮을수록 위험) — cap 4pt
-    # 2025년 기준 QT로 인한 구조적 소진 반영: 임계값 하향 조정
-    rrp = conn.execute("SELECT date, total_amt_billions FROM nyfed_rrp ORDER BY date DESC LIMIT 1").fetchone()
-    if rrp and rrp["total_amt_billions"] is not None:
-        v = rrp["total_amt_billions"]
-        inds["rrp"] = dict(
-            name="RRP 잔고", layer=1, cap=4, value=v, unit="B$",
-            tier=_tier(-v, [(-100,"normal"), (-50,"watch"), (-10,"stress"), (None,"crisis")]),
-            date=rrp["date"],
-        )
-
-    # 1-d. SOFR 텀 프리미엄 (SOFR90DAYAVG − SOFR, bp) — cap 6pt
-    sofr_90 = conn.execute("SELECT date, value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
-    if sofr and sofr_90:
-        v = round((sofr_90["value"] - sofr["rate"]) * 100, 2)
-        inds["sofr_term"] = dict(
-            name="SOFR 텀 프리미엄", layer=1, cap=6, value=v, unit="bp",
-            tier=_tier(abs(v), [(5,"normal"), (15,"watch"), (30,"stress"), (None,"crisis")]),
-            date=sofr["date"],
-        )
-
-    # 1-e. Discount Window 잔액 ($백만) — cap 5pt
-    dw = conn.execute("SELECT date, value FROM discount_window ORDER BY date DESC LIMIT 1").fetchone()
-    if dw is not None:
-        v = dw["value"] if dw["value"] is not None else 0.0
-        inds["discount_window"] = dict(
-            name="Discount Window", layer=1, cap=5, value=v, unit="$백만",
-            tier="normal" if v == 0 else ("watch" if v < 5_000 else ("stress" if v < 50_000 else "crisis")),
-            date=dw["date"],
-        )
-
-    # 1-f. TGA 주간 변화 ($백만) — cap 4pt (급감=위험, 급증=흡수)
-    tga_rows = conn.execute("SELECT date, value FROM tga_balance ORDER BY date DESC LIMIT 2").fetchall()
-    if len(tga_rows) >= 2:
-        tga_chg = tga_rows[0]["value"] - tga_rows[1]["value"]  # 양수=증가(흡수), 음수=감소(공급)
-        v = round(tga_chg / 1_000, 1)  # $십억 단위
-        inds["tga"] = dict(
-            name="TGA 주간변화", layer=1, cap=4, value=v, unit="$B",
-            tier=_tier(abs(v), [(30,"normal"), (75,"watch"), (150,"stress"), (None,"crisis")]),
-            date=tga_rows[0]["date"],
-        )
-
-    # ── Layer 2: 신용시장 (Credit) — 30pt 상한 ────────────────────
-
-    # 2-a. HY OAS (%) — cap 5pt  [v1.0 카테고리 4.6 원본 복원: 7→5]
-    # ADR: 2026-04-14-stage1-layer2-weight-correction.md
-    hy = conn.execute("SELECT date, value FROM hy_index ORDER BY date DESC LIMIT 1").fetchone()
-    if hy:
-        v = hy["value"]
-        inds["hy_oas"] = dict(
-            name="HY OAS", layer=2, cap=5, value=v, unit="%",
-            tier=_tier(v, [(3.0,"normal"), (4.0,"watch"), (5.5,"stress"), (None,"crisis")]),
-            date=hy["date"],
-        )
-
-    # 2-b. A2/P2 CP − EFFR 스프레드 — cap=0 (점수 기여 보류)  [Stage 1 결정]
-    # 지표는 snapshot/UI에 표시하되 Layer 2 점수 기여 없음.
-    # 사유: v1.0 Layer 2 가중치 표에 없는 독자 구현 지표.
-    #       Stage 2에서 A2/P2-AA Spread(Layer 1, 6pt)와 redundancy 평가 후 정식 처리.
-    # ADR: 2026-04-14-stage1-cp-effr-weight-zero.md
-    if cp30 and effr:
-        v = round(cp30["value"] - effr["rate"], 4)
-        inds["cp_effr"] = dict(
-            name="A2/P2 CP−EFFR", layer=2, cap=0, value=v, unit="pp",
-            tier=_tier(v, [(0.30,"normal"), (0.60,"watch"), (1.00,"stress"), (None,"crisis")]),
-            date=cp30["date"],
-        )
-
-    # 2-c. Single-B OAS (bp) — cap 7pt  [Stage 1 신규]
-    # v1.0 카테고리 3.5.1: <350bp normal / 350-450 watch / 450-600 stress / >600 crisis
-    sb_row = conn.execute("SELECT date, oas_bp FROM single_b_oas ORDER BY date DESC LIMIT 1").fetchone()
-    if sb_row and sb_row["oas_bp"]:
-        v = sb_row["oas_bp"]
-        inds["single_b_oas"] = dict(
-            name="Single-B OAS", layer=2, cap=7, value=v, unit="bp",
-            tier=_tier(v, [(350,"normal"), (450,"watch"), (600,"stress"), (None,"crisis")]),
-            date=sb_row["date"],
-        )
-
-    # 2-d. IG OAS (bp) — cap 3pt  [Stage 1 신규]
-    # v1.0 카테고리 3.5.1: <100bp normal / 100-130 watch / 130-180 stress / >180 crisis
-    ig_row = conn.execute("SELECT date, oas_bp FROM ig_oas ORDER BY date DESC LIMIT 1").fetchone()
-    if ig_row and ig_row["oas_bp"]:
-        v = ig_row["oas_bp"]
-        inds["ig_oas"] = dict(
-            name="IG OAS", layer=2, cap=3, value=v, unit="bp",
-            tier=_tier(v, [(100,"normal"), (130,"watch"), (180,"stress"), (None,"crisis")]),
-            date=ig_row["date"],
-        )
-
-    # 2-e. LQD 일간 변화율 (%) — cap 2pt  [Stage 1 신규]
-    # v1.0 카테고리 3.5.2: >-0.5% normal / -0.5~-1% watch / -1~-2% stress / <-2% crisis
-    # Direction: inverse (음수가 클수록 stress → 값 부호 반전하여 _tier 적용)
-    lqd_row = conn.execute(
-        "SELECT date, daily_change_pct FROM lqd_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
+    # 1-b. A2/P2 − AA CP 스프레드 (bp) — 같은 날짜끼리 비교. AA: FRED 자동 → 수동 입력 폴백
+    cp_row = conn.execute(
+        "SELECT c.date AS date, c.value AS cp, a.value AS aa FROM cp_30d c "
+        "JOIN aa_fred a ON a.date = c.date ORDER BY c.date DESC LIMIT 1"
     ).fetchone()
-    if lqd_row and lqd_row["daily_change_pct"] is not None:
-        v = lqd_row["daily_change_pct"]
-        inds["lqd_daily"] = dict(
-            name="LQD 일간 변화율", layer=2, cap=2, value=v, unit="%",
-            tier=_tier(-v, [(0.5,"normal"), (1.0,"watch"), (2.0,"stress"), (None,"crisis")]),
-            date=lqd_row["date"],
-        )
+    aa_src = "FRED"
+    if not cp_row:
+        cp_row = conn.execute(
+            "SELECT c.date AS date, c.value AS cp, a.value AS aa FROM cp_30d c "
+            "JOIN aa_manual a ON a.date = c.date ORDER BY c.date DESC LIMIT 1"
+        ).fetchone()
+        aa_src = "수동"
+    if cp_row:
+        v = round((cp_row["cp"] - cp_row["aa"]) * 100, 2)
+        add("cp_aa_spread", "CP 스프레드 (A2/P2−AA)", 1, 6, v, "bp",
+            _tier(v, [(20, "normal"), (35, "watch"), (50, "stress"), (None, "crisis")]),
+            _lin_score(v, 20, 50), cp_row["date"], aa_source=aa_src)
 
-    # 2-f. HYG 일간 변화율 (%) — cap 4pt  [Stage 2 신규]
-    # v1.0 카테고리 3.5.3: >-0.3% normal / -0.3~-0.7% watch / -0.7~-1.5% stress / <-1.5% crisis
-    # Direction: inverse (음수가 클수록 stress → 값 부호 반전하여 _tier 적용)
-    hyg_row = conn.execute(
-        "SELECT date, daily_change_pct FROM hyg_prices WHERE daily_change_pct IS NOT NULL ORDER BY date DESC LIMIT 1"
+    # 1-c. SRF + Discount Window ($B) — 주간 증가폭 + 최근 SRF 사용액
+    dw_rows = conn.execute("SELECT date, value FROM discount_window ORDER BY date DESC LIMIT 2").fetchall()
+    srf = conn.execute(
+        "SELECT op_date, total_accepted_bil FROM fedop_rp ORDER BY op_date DESC LIMIT 1"
     ).fetchone()
-    if hyg_row and hyg_row["daily_change_pct"] is not None:
-        v = hyg_row["daily_change_pct"]
-        inds["hyg_daily"] = dict(
-            name="HYG 일간 변화율", layer=2, cap=4, value=v, unit="%",
-            tier=_tier(-v, [(0.3,"normal"), (0.7,"watch"), (1.5,"stress"), (None,"crisis")]),
-            date=hyg_row["date"],
-        )
+    if len(dw_rows) >= 2:
+        dw_chg = (dw_rows[0]["value"] - dw_rows[1]["value"]) / 1_000  # $백만 → $B
+        srf_b = 0.0
+        if srf and srf["total_accepted_bil"] and not _is_stale(srf["op_date"], "D"):
+            srf_b = float(srf["total_accepted_bil"])
+        v = round(max(0.0, dw_chg) + srf_b, 2)
+        add("srf_dw", "SRF + Discount Window 증가", 1, 5, v, "$B",
+            _tier(v, [(0.5, "normal"), (5, "watch"), (20, "stress"), (None, "crisis")]),
+            _lin_score(v, 0.5, 20), dw_rows[0]["date"], freq="W",
+            dw_level_b=round(dw_rows[0]["value"] / 1_000, 2), dw_chg_b=round(dw_chg, 2),
+            srf_b=round(srf_b, 2))
 
-    # 2-g. HYG 5일 변화율 (%) — cap 3pt  [Stage 2 신규]
-    # v1.0 카테고리 3.5.3: <1% normal / 1~2.5% watch / 2.5~5% stress / >5% crisis (절댓값 기준)
-    # Direction: inverse (5일간 낙폭이 클수록 stress)
-    hyg_5d_rows = conn.execute(
-        "SELECT date, close_price FROM hyg_prices ORDER BY date DESC LIMIT 6"
-    ).fetchall()
-    if len(hyg_5d_rows) >= 6:
-        latest_close = hyg_5d_rows[0]["close_price"]
-        close_5ago   = hyg_5d_rows[5]["close_price"]
-        if close_5ago and close_5ago > 0:
-            chg_5d = round((latest_close / close_5ago - 1) * 100, 4)
-            inds["hyg_5day"] = dict(
-                name="HYG 5일 변화율", layer=2, cap=3, value=chg_5d, unit="%",
-                tier=_tier(-chg_5d, [(1.0,"normal"), (2.5,"watch"), (5.0,"stress"), (None,"crisis")]),
-                date=hyg_5d_rows[0]["date"],
-            )
-
-    # ── Layer 3: 주식·변동성 (Surface) — 15pt 상한 ───────────────
-
-    # 3-a. MOVE Index — cap 4pt
+    # 1-d. MOVE — L3 에서 이동 (채권 변동성 = 담보·금리 배관)
     mv = conn.execute("SELECT date, value FROM move_index ORDER BY date DESC LIMIT 1").fetchone()
     if mv and mv["value"]:
         v = mv["value"]
-        inds["move"] = dict(
-            name="MOVE Index", layer=3, cap=4, value=v, unit="",
-            tier=_tier(v, [(80,"normal"), (100,"watch"), (150,"stress"), (None,"crisis")]),
-            date=mv["date"],
-        )
+        add("move", "MOVE Index", 1, 5, v, "",
+            _tier(v, [(80, "normal"), (100, "watch"), (150, "stress"), (None, "crisis")]),
+            _lin_score(v, 80, 150), mv["date"])
+
+    # 1-e. TGA 주간 증가 ($B) — 증가(지준 흡수)만 점수, 감소(유동성 공급)는 0
+    tga_rows = conn.execute("SELECT date, value FROM tga_balance ORDER BY date DESC LIMIT 2").fetchall()
+    if len(tga_rows) >= 2:
+        v = round((tga_rows[0]["value"] - tga_rows[1]["value"]) / 1_000, 1)
+        drain = max(0.0, v)
+        add("tga", "TGA 주간변화", 1, 3, v, "$B",
+            _tier(drain, [(30, "normal"), (75, "watch"), (150, "stress"), (None, "crisis")]),
+            _lin_score(drain, 30, 150), tga_rows[0]["date"], freq="W")
+
+    # 1-f. SOFR 텀 프리미엄 (SOFR90DAYAVG − SOFR, bp)
+    sofr_90 = conn.execute("SELECT date, value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
+    if sofr and sofr_90:
+        v = round((sofr_90["value"] - sofr["rate"]) * 100, 2)
+        add("sofr_term", "SOFR 텀 프리미엄", 1, 3, v, "bp",
+            _tier(abs(v), [(5, "normal"), (15, "watch"), (30, "stress"), (None, "crisis")]),
+            _lin_score(abs(v), 5, 30), sofr["date"])
+
+    # 참고: RRP 잔고 — 0 근처가 새로운 정상. 표시만 (cap 0)
+    rrp = conn.execute("SELECT date, total_amt_billions FROM nyfed_rrp ORDER BY date DESC LIMIT 1").fetchone()
+    if rrp and rrp["total_amt_billions"] is not None:
+        v = rrp["total_amt_billions"]
+        add("rrp", "RRP 잔고", 1, 0, v, "B$",
+            _tier(-v, [(-100, "normal"), (-50, "watch"), (-10, "stress"), (None, "crisis")]),
+            0.0, rrp["date"])
+
+    # ── Layer 2: 신용 ─────────────────────────────────────────────
+    hy = conn.execute("SELECT date, value FROM hy_index ORDER BY date DESC LIMIT 1").fetchone()
+    if hy:
+        v = hy["value"]
+        add("hy_oas", "HY OAS", 2, 4, v, "%",
+            _tier(v, [(3.0, "normal"), (4.0, "watch"), (5.5, "stress"), (None, "crisis")]),
+            _lin_score(v, 3.0, 5.5), hy["date"])
+
+    sb_row = conn.execute("SELECT date, oas_bp FROM single_b_oas ORDER BY date DESC LIMIT 1").fetchone()
+    if sb_row and sb_row["oas_bp"]:
+        v = sb_row["oas_bp"]
+        add("single_b_oas", "Single-B OAS", 2, 6, v, "bp",
+            _tier(v, [(350, "normal"), (450, "watch"), (600, "stress"), (None, "crisis")]),
+            _lin_score(v, 350, 600), sb_row["date"])
+
+    ig_row = conn.execute("SELECT date, oas_bp FROM ig_oas ORDER BY date DESC LIMIT 1").fetchone()
+    if ig_row and ig_row["oas_bp"]:
+        v = ig_row["oas_bp"]
+        add("ig_oas", "IG OAS", 2, 3, v, "bp",
+            _tier(v, [(100, "normal"), (130, "watch"), (180, "stress"), (None, "crisis")]),
+            _lin_score(v, 100, 180), ig_row["date"])
+
+    lqd_row = conn.execute(
+        "SELECT date, daily_change_pct FROM lqd_prices WHERE daily_change_pct IS NOT NULL "
+        "ORDER BY date DESC LIMIT 1"
+    ).fetchone()
+    if lqd_row and lqd_row["daily_change_pct"] is not None:
+        v = lqd_row["daily_change_pct"]
+        add("lqd_daily", "LQD 일간 변화율", 2, 2, v, "%",
+            _tier(-v, [(0.5, "normal"), (1.0, "watch"), (2.0, "stress"), (None, "crisis")]),
+            _lin_score(-v, 0.5, 2.0), lqd_row["date"])
+
+    # HYG 20일 고점 대비 낙폭 (%) — HYG 일간·5일 대체
+    hyg_rows = conn.execute(
+        "SELECT date, close_price, daily_change_pct FROM hyg_prices ORDER BY date DESC LIMIT 21"
+    ).fetchall()
+    if len(hyg_rows) >= 21:
+        last  = hyg_rows[0]["close_price"]
+        peak  = max(r["close_price"] for r in hyg_rows if r["close_price"])
+        if last and peak:
+            dd = round((last / peak - 1) * 100, 3)   # 0 이하
+            add("hyg_dd20", "HYG 20일 고점 대비 낙폭", 2, 4, dd, "%",
+                _tier(-dd, [(1.0, "normal"), (2.5, "watch"), (5.0, "stress"), (None, "crisis")]),
+                _lin_score(-dd, 1.0, 5.0), hyg_rows[0]["date"])
+    # 참고: HYG 일간 (Lindy Distance 입력용, cap 0) — PR 4 에서 20일 낙폭으로 대체 예정
+    if hyg_rows and hyg_rows[0]["daily_change_pct"] is not None:
+        v = hyg_rows[0]["daily_change_pct"]
+        add("hyg_daily", "HYG 일간 변화율", 2, 0, v, "%",
+            _tier(-v, [(0.3, "normal"), (0.7, "watch"), (1.5, "stress"), (None, "crisis")]),
+            0.0, hyg_rows[0]["date"])
 
     conn.close()
 
-    # ── Layer 3-b: VIX — cap 4pt (이중 소스) ──────────────────────
-    # daily_08 → FRED DB (공식 전일 종가)
-    # 그 외    → yfinance ^VIX 현물 실시간 → FRED 폴백
-    # (VX=F 선물 티커는 yfinance에서 지원 중단됨 → ^VIX 단일 소스)
-    _vix_val  = None
-    _vix_name = "VIX"
-    _vix_date = None
-
+    # ── Layer 3: 시장 반응 ────────────────────────────────────────
+    # VIX — daily_08 → FRED DB, 그 외 yfinance ^VIX → FRED 폴백
+    _vix_val, _vix_name, _vix_date = None, "VIX", None
     if trigger != "daily_08" and _yf_available:
         try:
             import threading as _th
@@ -1173,180 +1137,108 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
 
             _t = _th.Thread(target=_yf_fetch, daemon=True)
             _t.start()
-            _t.join(timeout=10)  # 최대 10초 대기
+            _t.join(timeout=10)
             if _result:
                 _vix_val, _vix_name, _vix_date = _result[0]
-                log.info(f"[VIX] 실시간: {_vix_val}")
             elif _t.is_alive():
                 log.warning("[VIX] yfinance 타임아웃 (10s) — FRED DB 폴백")
         except Exception as _e:
             log.warning(f"[VIX] yfinance 실패 ({_e}) — FRED DB 폴백")
-
     if _vix_val is None:
         _vc = get_db()
         _vr = _vc.execute("SELECT date, value FROM vix_index ORDER BY date DESC LIMIT 1").fetchone()
         _vc.close()
         if _vr:
-            _vix_val  = _vr["value"]
-            _vix_name = "VIX (FRED)"
-            _vix_date = _vr["date"]
-
+            _vix_val, _vix_name, _vix_date = _vr["value"], "VIX (FRED)", _vr["date"]
     if _vix_val is not None:
-        inds["vix"] = dict(
-            name=_vix_name, layer=3, cap=4, value=_vix_val, unit="",
-            tier=_tier(_vix_val, [(20,"normal"), (25,"watch"), (35,"stress"), (None,"crisis")]),
-            date=_vix_date,
-        )
+        add("vix", _vix_name, 3, 4, _vix_val, "",
+            _tier(_vix_val, [(20, "normal"), (25, "watch"), (35, "stress"), (None, "crisis")]),
+            _lin_score(_vix_val, 20, 35), _vix_date)
 
-    # ── Layer 3-c: CBOE SKEW — cap 4pt ──────────────────────────
-    _skew_conn = get_db()
-    _skew_row  = _skew_conn.execute("SELECT date, value FROM skew_index ORDER BY date DESC LIMIT 1").fetchone()
-    _skew_conn.close()
-    if _skew_row and _skew_row["value"]:
-        v = _skew_row["value"]
-        inds["skew"] = dict(
-            name="CBOE SKEW", layer=3, cap=4, value=v, unit="",
-            tier=_tier(v, [(130,"normal"), (145,"watch"), (160,"stress"), (None,"crisis")]),
-            date=_skew_row["date"],
-        )
+    _c = get_db()
+    _skew = _c.execute("SELECT date, value FROM skew_index ORDER BY date DESC LIMIT 1").fetchone()
+    if _skew and _skew["value"]:
+        v = _skew["value"]
+        add("skew", "CBOE SKEW", 3, 3, v, "",
+            _tier(v, [(130, "normal"), (145, "watch"), (160, "stress"), (None, "crisis")]),
+            _lin_score(v, 130, 160), _skew["date"])
 
-    # ── Layer 3-d: MOVE/VIX 비율 — cap 3pt ───────────────────────
-    if _vix_val is not None and "move" in inds:
-        move_val = inds["move"]["value"]
-        if move_val and _vix_val > 0:
-            ratio = round(move_val / _vix_val, 2)
-            inds["move_vix_ratio"] = dict(
-                name="MOVE/VIX 비율", layer=3, cap=3, value=ratio, unit="",
-                tier=_tier(ratio, [(4,"normal"), (5,"watch"), (6,"stress"), (None,"crisis")]),
-                date=inds["move"]["date"],
-            )
+    # 참고: MOVE/VIX 비율 — Divergence 보조 표시 (cap 0)
+    if _vix_val and "move" in inds and inds["move"]["value"]:
+        ratio = round(inds["move"]["value"] / _vix_val, 2)
+        add("move_vix_ratio", "MOVE/VIX 비율", 3, 0, ratio, "",
+            _tier(ratio, [(4, "normal"), (5, "watch"), (6, "stress"), (None, "crisis")]),
+            0.0, inds["move"]["date"])
 
-    # ── Layer 3-e: ERP — cap 3pt ─────────────────────────────────
-    _erp_conn = get_db()
-    _erp_row  = _erp_conn.execute(
-        "SELECT date, spy_pe, treasury_10y, erp_pct FROM valuation_erp ORDER BY date DESC LIMIT 1"
-    ).fetchone()
-    _erp_conn.close()
-    if _erp_row and _erp_row["erp_pct"] is not None:
-        v = _erp_row["erp_pct"]
-        inds["erp"] = dict(
-            name="Equity Risk Premium", layer=3, cap=3, value=round(v, 3), unit="%",
-            tier=_tier(-v, [(-3.0, "normal"), (-1.5, "watch"), (0.0, "stress"), (None, "crisis")]),
-            date=_erp_row["date"],
-        )
-
-    # ── Layer 3-f: Buffett Indicator — cap 2pt ───────────────────
-    _buf_conn = get_db()
-    _buf_row  = _buf_conn.execute(
+    # ── Fragility (layer "F", cap 0 — 점수 미반영, 별도 축) ────────────
+    _buf = _c.execute(
         "SELECT date, buffett_pct, percentile FROM valuation_buffett ORDER BY date DESC LIMIT 1"
     ).fetchone()
-    _buf_conn.close()
-    if _buf_row and _buf_row["buffett_pct"] is not None:
-        v   = _buf_row["buffett_pct"]
-        pct = _buf_row["percentile"] or 50.0
-        inds["buffett"] = dict(
-            name="Buffett Indicator", layer=3, cap=2, value=round(v, 1), unit="%",
-            tier=("normal" if pct < 50 else "watch" if pct < 75 else "stress" if pct < 90 else "crisis"),
-            percentile=round(pct, 1),
-            date=_buf_row["date"],
-        )
-
-    # ── Layer 3-g: Shiller CAPE — cap 2pt ───────────────────────
-    _cape_conn = get_db()
-    _cape_row  = _cape_conn.execute(
-        "SELECT date, cape_ratio FROM valuation_cape ORDER BY date DESC LIMIT 1"
-    ).fetchone()
-    _cape_conn.close()
-    if _cape_row:
-        v = _cape_row["cape_ratio"]
-        inds["cape"] = dict(
-            name="Shiller CAPE", layer=3, cap=2, value=round(v, 1), unit="",
-            tier=_tier(v, [(20, "normal"), (28, "watch"), (36, "stress"), (None, "crisis")]),
-            date=_cape_row["date"],
-        )
-
-    # ── Layer 3-h: Margin Debt / GDP — cap 2pt ───────────────────
-    _mg_conn = get_db()
-    _mg_row = _mg_conn.execute(
+    if _buf and _buf["buffett_pct"] is not None:
+        pct = _buf["percentile"] or 50.0
+        add("buffett", "Buffett Indicator", "F", 0, round(_buf["buffett_pct"], 1), "%",
+            ("normal" if pct < 50 else "watch" if pct < 75 else "stress" if pct < 90 else "crisis"),
+            0.0, _buf["date"], freq="M", percentile=round(pct, 1))
+    _cape = _c.execute("SELECT date, cape_ratio FROM valuation_cape ORDER BY date DESC LIMIT 1").fetchone()
+    if _cape and _cape["cape_ratio"] is not None:
+        v = round(_cape["cape_ratio"], 1)
+        add("cape", "Shiller CAPE", "F", 0, v, "",
+            _tier(v, [(20, "normal"), (28, "watch"), (36, "stress"), (None, "crisis")]),
+            0.0, _cape["date"], freq="M")
+    _mg = _c.execute(
         "SELECT date, margin_gdp_pct, net_credit_ratio FROM leverage_margin_debt ORDER BY date DESC LIMIT 1"
     ).fetchone()
-    _mg_conn.close()
-    if _mg_row and _mg_row["margin_gdp_pct"] is not None:
-        v = _mg_row["margin_gdp_pct"]
-        inds["margin_gdp"] = dict(
-            name="Margin Debt / GDP", layer=3, cap=2, value=round(v, 2), unit="%",
-            tier=_tier(v, [(2.5, "normal"), (3.0, "watch"), (3.8, "stress"), (None, "crisis")]),
-            date=_mg_row["date"],
-        )
+    if _mg and _mg["margin_gdp_pct"] is not None:
+        v = round(_mg["margin_gdp_pct"], 2)
+        add("margin_gdp", "Margin Debt / GDP", "F", 0, v, "%",
+            _tier(v, [(2.5, "normal"), (3.0, "watch"), (3.8, "stress"), (None, "crisis")]),
+            0.0, _mg["date"], freq="M")
+    if _mg and _mg["net_credit_ratio"] is not None:
+        v = round(_mg["net_credit_ratio"], 3)
+        add("net_credit_ratio", "Net Credit Ratio", "F", 0, v, "",
+            _tier(-v, [(-0.40, "normal"), (-0.30, "watch"), (-0.20, "stress"), (None, "crisis")]),
+            0.0, _mg["date"], freq="M")
+    _c.close()
 
-    # ── Layer 3-i: Net Credit Ratio — cap 2pt ────────────────────
-    if _mg_row and _mg_row["net_credit_ratio"] is not None:
-        v = _mg_row["net_credit_ratio"]
-        inds["net_credit_ratio"] = dict(
-            name="Net Credit Ratio", layer=3, cap=2, value=round(v, 3), unit="",
-            tier=_tier(-v, [(-0.40, "normal"), (-0.30, "watch"), (-0.20, "stress"), (None, "crisis")]),
-            date=_mg_row["date"],
-        )
-
-    # ── Layer 3-j: Put/Call Ratio — cap 2pt ──────────────────────
-    _pc_conn = get_db()
-    _pc_row = _pc_conn.execute(
-        "SELECT date, put_call_ratio FROM leverage_put_call ORDER BY date DESC LIMIT 1"
-    ).fetchone()
-    _pc_conn.close()
-    if _pc_row:
-        v = _pc_row["put_call_ratio"]
-        inds["put_call"] = dict(
-            name="Put/Call Ratio", layer=3, cap=0, value=round(v, 3), unit="",
-            tier=_tier(-v, [(-0.60, "normal"), (-0.50, "watch"), (-0.40, "stress"), (None, "crisis")]),
-            date=_pc_row["date"],
-        )
-
-    # ── 레이어별 점수 계산 ────────────────────────────────────────
-    l1 = l2 = l3 = 0.0
+    # ── 신선도 판정 ───────────────────────────────────────────────
     for ind in inds.values():
-        pts = _TIER_SCORE[ind["tier"]] * ind["cap"]
-        if   ind["layer"] == 1: l1 += pts
-        elif ind["layer"] == 2: l2 += pts
-        elif ind["layer"] == 3: l3 += pts
+        ind["stale"] = _is_stale(ind.get("date"), ind.get("freq", "D"))
 
-    l1 = min(round(l1, 2), 45.0)
-    l2 = min(round(l2, 2), 30.0)
-    l3 = min(round(l3, 2), 26.0)  # Stage 3.7: put_call cap=0 → 26pt (28-2)
+    # ── 레이어 점수 (유효 cap 기준 100점 환산) ────────────────────
+    layer_scores: dict = {}
+    for lyr, w in LAYER_WEIGHTS.items():
+        valid = [i for i in inds.values() if i["layer"] == lyr and i["cap"] > 0 and not i["stale"]]
+        cap_sum = sum(i["cap"] for i in valid)
+        raw = sum(i["cap"] * i["score"] for i in valid)
+        layer_scores[lyr] = round(w * raw / cap_sum, 2) if cap_sum > 0 else 0.0
+        for i in valid:
+            i["pts"] = round(w * i["cap"] * i["score"] / cap_sum, 2)
+    l1, l2, l3 = layer_scores[1], layer_scores[2], layer_scores[3]
 
-    # ── Cross-Layer Divergence — 10pt 상한 ───────────────────────
-    l1_sev = l1 / 45
-    l2_sev = l2 / 30
-    l3_sev = l3 / 26 if l3 > 0 else 0.0  # Stage 3.7: put_call cap=0 → /26 (28-2)
-    div = round(min(max(((l1_sev + l2_sev) / 2 - l3_sev) * 10, 0), 10), 2)
-    total = round(l1 + l2 + l3 + div, 1)
-
-    # ── 전체 Tier ─────────────────────────────────────────────────
-    total_tier = _tier(total, [(20,"normal"), (40,"watch"), (65,"stress"), (None,"crisis")])
-
-    # ── Inverse Turkey 판별 ───────────────────────────────────────
-    # v1.0 카테고리 4.11.1: l12_avg >= 0.40 AND l3_norm <= 0.25
-    # ADR: 2026-04-14-stage1-inv-turkey-condition-hotfix.md
+    l1_sev = l1 / LAYER_WEIGHTS[1]
+    l2_sev = l2 / LAYER_WEIGHTS[2]
+    l3_sev = l3 / LAYER_WEIGHTS[3]
     l12_avg = (l1_sev + l2_sev) / 2
+
+    # ── Divergence (10) — 아래(L1·L2)가 표면(L3)보다 나쁠 때만 ─────
+    div = round(min(max((l12_avg - l3_sev) * 10, 0), 10), 2)
+    total = round(l1 + l2 + l3 + div, 1)
+    total_tier = _tier(total, [(20, "normal"), (40, "watch"), (60, "stress"), (None, "crisis")])
+
+    # ── Inverse Turkey (PR 5 에서 3단계 게이지로 개편 예정) ─────────
     inv_turkey = bool(l12_avg >= 0.40 and l3_sev <= 0.25)
 
-    # ── Inverse Turkey Telegram 알람 (Stage 1: 연결 완료) ────────
-    try:
-        telegram_alerts.alert_inverse_turkey(
-            inv_turkey, l1, l2, l3, total, inds
-        )
-    except Exception as _it_exc:
-        log.error(f"[Inverse Turkey] 알람 발송 오류: {_it_exc}")
-
-    # ── 해석 텍스트 생성 ─────────────────────────────────────────
     interp = _tmrs_interpret(total, total_tier, l1, l2, l3, div, inv_turkey, inds)
 
     # ── DB 저장 ───────────────────────────────────────────────────
-    tiers_j    = json.dumps({k: v["tier"] for k, v in inds.items()}, ensure_ascii=False)
+    tiers_j = json.dumps({k: v["tier"] for k, v in inds.items()}, ensure_ascii=False)
     snapshot_j = json.dumps(
         {k: {"value": v["value"], "tier": v["tier"], "name": v["name"],
-             "cap": v.get("cap"), "unit": v.get("unit",""), "layer": v.get("layer"),
-             "percentile": v.get("percentile"), "date": v.get("date")}
+             "cap": v.get("cap"), "unit": v.get("unit", ""), "layer": v.get("layer"),
+             "percentile": v.get("percentile"), "date": v.get("date"),
+             "score": v.get("score"), "pts": v.get("pts"), "stale": v.get("stale"),
+             "freq": v.get("freq"),
+             **{x: v[x] for x in ("aa_source", "dw_level_b", "dw_chg_b", "srf_b") if x in v}}
          for k, v in inds.items()},
         ensure_ascii=False,
     )
@@ -1364,7 +1256,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     )
     c.commit()
     c.close()
-    log.info(f"[TMRS] 계산 완료: {total}점 ({total_tier}) | trigger={trigger}")
+    log.info(f"[TMRS v2] 계산 완료: {total}점 ({total_tier}) | L1 {l1} L2 {l2} L3 {l3} Div {div} | trigger={trigger}")
     return {
         "total_score": total, "total_tier": total_tier,
         "l1_score": l1, "l2_score": l2, "l3_score": l3, "div_score": div,
@@ -1581,6 +1473,12 @@ def start_scheduler() -> BackgroundScheduler:
         id="refresh_sofr_90d",
     )
     log.info("[SOFR 90d] 스케줄 등록: 매일 7,22시 5분 KST")
+
+    # TMRS v2: IORB / AA CP — 매일 07:06 / 22:06 KST
+    scheduler.add_job(refresh_iorb, trigger=CronTrigger(hour="7,22", minute="6", timezone="Asia/Seoul"),
+                      id="refresh_iorb")
+    scheduler.add_job(refresh_aa_cp, trigger=CronTrigger(hour="7,22", minute="6", timezone="Asia/Seoul"),
+                      id="refresh_aa_cp")
 
     # Discount Window + TGA + Reserve Balances: 매주 금요일 07:30 KST (H.4.1 목요일 발표 다음날)
     def _refresh_h41():
@@ -2983,6 +2881,32 @@ def refresh_reserve_balances() -> int:
     return 0
 
 
+# FRED AA 비금융 30일 CP 금리 — 시리즈 후보를 순서대로 시도 (첫 성공 사용)
+AA_CP_SERIES_CANDIDATES = ("DCPN30", "RIFSPPNAAD30NB")
+
+
+def refresh_iorb(limit: int = 60) -> int:
+    """FRED IORB (지준부리, %) 수집 → DB 저장. SOFR − IORB 계산용."""
+    rows = fetch_fred_observations("IORB", limit=limit)
+    if rows:
+        return upsert_observations("iorb", rows)
+    log.warning("[IORB] FRED 응답 없음")
+    return 0
+
+
+def refresh_aa_cp(limit: int = 60) -> int:
+    """FRED AA 비금융 30일 CP 금리 자동 수집 → aa_fred. 실패 시 aa_manual 폴백 유지."""
+    for sid in AA_CP_SERIES_CANDIDATES:
+        rows = fetch_fred_observations(sid, limit=limit)
+        if rows and any(r.get("value") not in (".", "", None) for r in rows):
+            n = upsert_observations("aa_fred", rows)
+            log.info(f"[AA CP] {sid} 사용 — {n}건 신규")
+            return n
+        log.warning(f"[AA CP] {sid} 응답 없음 — 다음 후보 시도")
+    log.warning("[AA CP] 모든 FRED 후보 실패 — 수동 입력(aa_manual) 폴백")
+    return 0
+
+
 def refresh_sofr_90d() -> int:
     """FRED SOFR90DAYAVG (SOFR 90일 평균, %) 수집 → DB 저장."""
     rows = fetch_fred_observations("SOFR90DAYAVG", limit=60)
@@ -3256,6 +3180,12 @@ def refresh_fedop():
     tsy = fetch_fedop_tsy()
     if tsy:
         upsert_fedop_tsy(tsy)
+    # RP(SRF) / RRP 오퍼레이션 결과 — TMRS v2 'SRF + Discount Window' 입력
+    try:
+        rprp = fetch_fedop_rprp()
+        upsert_fedop_rprp(rprp.get("rrp"), rprp.get("rp"))
+    except Exception as exc:
+        log.error(f"[FedOp] RP/RRP 오퍼레이션 수집 오류: {exc}")
     log.info("[FedOp] 갱신 완료")
 
 
@@ -3613,7 +3543,6 @@ def signal_desk_data():
         snapshot = json.loads(latest["snapshot"] or "{}")
         raw_total = latest["total_score"] or 0.0
         coverage  = _coverage_from_snapshot(snapshot)
-        norm      = _normalized_score(snapshot, raw_total)
         lds           = calculate_composite_lds(snapshot)
         telegram_alerts.alert_lindy_collapse(lds)
         val_composite = calculate_valuation_composite(snapshot)
@@ -3647,9 +3576,10 @@ def signal_desk_data():
             "tier_meta":         _TIER_META,
             "interpretations":   INDICATOR_INTERPRETATIONS,
             "thresholds":        INDICATOR_THRESHOLDS,
-            "layer_spec":        {str(k): v for k, v in LAYER_SPEC.items()},
+            "layer_weights":     {str(k): v for k, v in LAYER_WEIGHTS.items()},
+            "tmrs_spec":         TMRS_SPEC,
+            "score_version":     latest["score_version"] if "score_version" in latest.keys() else None,
             "coverage":          coverage,
-            "normalized":        norm,
             "lds":               lds,
             "valuation":         val_composite,
             "regime":            regime,
@@ -4722,6 +4652,16 @@ def _startup_full_refresh() -> None:
             refresh_sofr_90d()
     except Exception as exc:
         log.error(f"[Startup] SOFR 90d 갱신 오류: {exc}")
+
+    # 7b. TMRS v2: IORB / AA CP (FRED 자동)
+    try:
+        refresh_iorb()
+    except Exception as exc:
+        log.error(f"[Startup] IORB 갱신 오류: {exc}")
+    try:
+        refresh_aa_cp()
+    except Exception as exc:
+        log.error(f"[Startup] AA CP 갱신 오류: {exc}")
 
     # 8. Discount Window 초기 로드
     try:
