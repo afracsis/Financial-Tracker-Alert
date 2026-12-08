@@ -601,7 +601,7 @@
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
     <div>
         <div style="font-size:20px;font-weight:700;color:#0f172a;letter-spacing:1px;">⚡ SIGNAL DESK</div>
-        <div style="font-size:11px;color:#64748b;margin-top:3px;">TW Macro Risk Score (TMRS) — Funding → Credit → Equity</div>
+        <div style="font-size:11px;color:#64748b;margin-top:3px;">TW Macro Risk Score (TMRS v2) — 자금·금리 배관 → 신용 → 시장 반응</div>
     </div>
     <div style="display:flex;align-items:center;gap:12px;">
         <div style="font-size:11px;color:#64748b;" id="sd-updated">계산 중...</div>
@@ -623,34 +623,34 @@
             <div id="sd-score" style="font-size:52px;font-weight:700;color:#0f172a;line-height:1;">—</div>
             <div style="display:flex;flex-direction:column;gap:2px;">
                 <div id="sd-tier-badge" style="padding:4px 12px;border-radius:20px;font-size:13px;font-weight:600;">—</div>
-                <div id="sd-raw-score" style="font-size:11px;color:#94a3b8;">원점수 —</div>
+                <div id="sd-raw-score" style="font-size:11px;color:#94a3b8;">100점 만점</div>
             </div>
         </div>
         <!-- Layer 바 + Coverage -->
         <div style="margin-top:20px;display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
-                <div style="width:80px;font-size:11px;color:#64748b;">Layer 1</div>
+                <div style="width:80px;font-size:11px;color:#64748b;">L1 배관</div>
                 <div style="flex:1;background:#e2e8f0;border-radius:4px;height:8px;overflow:hidden;">
                     <div id="sd-bar-l1" style="height:100%;background:#3b82f6;width:0%;transition:width 0.6s;border-radius:4px;"></div>
                 </div>
                 <div id="sd-val-l1" style="width:52px;text-align:right;font-size:11px;color:#64748b;">—/45</div>
-                <div id="sd-cov-l1" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—/12</div>
+                <div id="sd-cov-l1" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-                <div style="width:80px;font-size:11px;color:#64748b;">Layer 2</div>
+                <div style="width:80px;font-size:11px;color:#64748b;">L2 신용</div>
                 <div style="flex:1;background:#e2e8f0;border-radius:4px;height:8px;overflow:hidden;">
                     <div id="sd-bar-l2" style="height:100%;background:#f59e0b;width:0%;transition:width 0.6s;border-radius:4px;"></div>
                 </div>
                 <div id="sd-val-l2" style="width:52px;text-align:right;font-size:11px;color:#64748b;">—/30</div>
-                <div id="sd-cov-l2" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—/8</div>
+                <div id="sd-cov-l2" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-                <div style="width:80px;font-size:11px;color:#64748b;">Layer 3</div>
+                <div style="width:80px;font-size:11px;color:#64748b;">L3 반응</div>
                 <div style="flex:1;background:#e2e8f0;border-radius:4px;height:8px;overflow:hidden;">
                     <div id="sd-bar-l3" style="height:100%;background:#ef4444;width:0%;transition:width 0.6s;border-radius:4px;"></div>
                 </div>
                 <div id="sd-val-l3" style="width:52px;text-align:right;font-size:11px;color:#64748b;">—/15</div>
-                <div id="sd-cov-l3" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—/7</div>
+                <div id="sd-cov-l3" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
                 <div style="width:80px;font-size:11px;color:#64748b;">Divergence</div>
@@ -658,7 +658,7 @@
                     <div id="sd-bar-div" style="height:100%;background:#8b5cf6;width:0%;transition:width 0.6s;border-radius:4px;"></div>
                 </div>
                 <div id="sd-val-div" style="width:52px;text-align:right;font-size:11px;color:#64748b;">—/10</div>
-                <div id="sd-cov-div" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;">—/5</div>
+                <div id="sd-cov-div" style="width:44px;text-align:right;font-size:10px;color:#94a3b8;"></div>
             </div>
         </div>
     </div>
@@ -1997,7 +1997,8 @@ const SD_TIER_KO    = { normal:'정상', watch:'주의', stress:'스트레스', 
 const SD_LAYER_META = {
     1: { label:'L1', color:'#4299e1', name:'Funding'   },
     2: { label:'L2', color:'#9f7aea', name:'Credit'    },
-    3: { label:'L3', color:'#f6ad55', name:'Equity'    },
+    3: { label:'L3', color:'#f6ad55', name:'Market'    },
+    F: { label:'F',  color:'#64748b', name:'Fragility' },
 };
 const _chartRendered = new Set();
 
@@ -2025,27 +2026,25 @@ function renderSignalDesk(data) {
     const TIER_COLOR  = { normal:'#68d391', watch:'#f6ad55', stress:'#fc8181', crisis:'#9b2c2c' };
     const TIER_KO     = { normal:'정상', watch:'주의', stress:'스트레스', crisis:'위기' };
 
-    // ── Normalized Score + Coverage (Stage 2.1) ──────────────────
-    const norm = data.normalized || {};
-    const cov  = data.coverage   || {};
+    // ── TMRS v2: 100점 만점 단일 점수 + 커버리지 ─────────────────
+    const cov  = data.coverage || {};
+    const total = data.total_score ?? 0;
+    const tier  = data.total_tier || 'normal';
 
-    // 메인 점수 표시: normalized 기준
-    const normVal  = norm.normalized  ?? data.total_score;
-    const normTier = norm.normalized_tier || data.total_tier;
-    const maxAch   = norm.max_achievable  ?? 100;
-
-    document.getElementById('sd-score').textContent = (normVal ?? 0).toFixed(1);
+    document.getElementById('sd-score').textContent = total.toFixed(1);
+    const covAll = ['1','2','3'].reduce((a, k) => {
+        const c = cov[k] || {}; return [a[0] + (c.valid || 0), a[1] + (c.defined || 0)];
+    }, [0, 0]);
     document.getElementById('sd-raw-score').textContent =
-        `원점수 ${(data.total_score ?? 0).toFixed(1)} / ${maxAch}pt`;
+        `100점 만점 · 유효 지표 ${covAll[0]}/${covAll[1]}`;
 
-    // 티어 배지: normalized 기준 적용
     const badge = document.getElementById('sd-tier-badge');
-    badge.textContent = TIER_KO[normTier] || normTier;
-    badge.style.background = (TIER_COLOR[normTier] || '#4a5568') + '33';
-    badge.style.color      = TIER_COLOR[normTier] || '#a0aec0';
-    badge.style.border     = '1px solid ' + (TIER_COLOR[normTier] || '#4a5568') + '66';
+    badge.textContent = TIER_KO[tier] || tier;
+    badge.style.background = (TIER_COLOR[tier] || '#4a5568') + '33';
+    badge.style.color      = TIER_COLOR[tier] || '#a0aec0';
+    badge.style.border     = '1px solid ' + (TIER_COLOR[tier] || '#4a5568') + '66';
 
-    // Coverage 배지
+    // Coverage 배지 (유효 지표 비율)
     const covPct   = cov.overall ?? 0;
     const covBadge = document.getElementById('sd-coverage-badge');
     covBadge.textContent = `Coverage ${covPct}%`;
@@ -2057,24 +2056,24 @@ function renderSignalDesk(data) {
         covBadge.style.background = '#f1f5f9'; covBadge.style.color = '#64748b';
     }
 
-    // Layer 바 + Coverage 표시
-    const setBar = (id, val, max, covKey, covSpec) => {
-        const pct = max > 0 ? Math.min(val / max * 100, 100) : 0;
+    // Layer 바 + 유효 지표 수
+    const setBar = (id, val, max, covKey) => {
+        const pct = max > 0 ? Math.min((val ?? 0) / max * 100, 100) : 0;
         document.getElementById('sd-bar-' + id).style.width = pct + '%';
         document.getElementById('sd-val-' + id).textContent = (val ?? 0).toFixed(1) + '/' + max;
         const covEl = document.getElementById('sd-cov-' + id);
-        if (covEl && cov[covKey]) {
+        if (covEl && covKey && cov[covKey]) {
             const c = cov[covKey];
-            const inactive = c.inactive > 0 ? `+${c.inactive}` : '';
-            covEl.textContent = `${c.active}${inactive}/${c.spec}`;
+            covEl.textContent = `${c.valid}/${c.defined}`;
             covEl.style.color = c.pct < 50 ? '#dc2626' : c.pct < 80 ? '#b45309' : '#94a3b8';
-            covEl.title = `Coverage ${c.pct}% (active ${c.active}, 비활성 ${c.inactive}, spec ${c.spec})`;
+            const miss = [...(c.missing || []), ...(c.stale || []).map(k => k + '(stale)')];
+            covEl.title = `유효 ${c.valid}/${c.defined}` + (miss.length ? ` · 제외: ${miss.join(', ')}` : '');
         }
     };
-    setBar('l1',  data.l1_score,  45, '1',           12);
-    setBar('l2',  data.l2_score,  30, '2',            8);
-    setBar('l3',  data.l3_score,  15, '3',            7);
-    setBar('div', data.div_score, 10, 'divergence',   5);
+    setBar('l1',  data.l1_score,  45, '1');
+    setBar('l2',  data.l2_score,  30, '2');
+    setBar('l3',  data.l3_score,  15, '3');
+    setBar('div', data.div_score, 10, null);
 
     // ── Lindy Distance Score (Stage 3) ──────────────────────────
     const lds     = data.lds       || {};
@@ -2139,7 +2138,7 @@ function renderSignalDesk(data) {
         const l1n  = (data.l1_score || 0) / 45;
         const l2n  = (data.l2_score || 0) / 30;
         const l12  = ((l1n + l2n) / 2).toFixed(3);
-        const l3n  = ((data.l3_score || 0) / 22).toFixed(3);
+        const l3n  = ((data.l3_score || 0) / 15).toFixed(3);
         itMetrics.textContent = `l12: ${l12} / l3: ${l3n}`;
     }
 
@@ -2178,7 +2177,8 @@ function renderIndicatorStatus(data) {
     const TIER_ORDER = { crisis:0, stress:1, watch:2, normal:3 };
 
     // 시그널 탭에서 숨길 항목 (다른 탭에서 이미 상세히 표시됨)
-    const HIDDEN_INDICATORS = new Set(['rrp','discount_window','skew','move','move_vix_ratio','single_b_oas']);
+    // TMRS v2: 점수에 기여하는 지표는 모두 표시 (숨김 없음)
+    const HIDDEN_INDICATORS = new Set([]);
 
     // Classify: active (cap>0, tier≠normal) | ref (cap===0) | normal by layer
     const active = [], ref = [];
@@ -2209,7 +2209,7 @@ function renderIndicatorStatus(data) {
 
     // Section 2: 참고 지표 (cap=0)
     if (ref.length > 0) {
-        html += `<div class="ind-section-hdr">📊 참고 지표 (cap=0)</div>`;
+        html += `<div class="ind-section-hdr">📊 참고 · Fragility (점수 미반영)</div>`;
         for (const [key, ind] of ref)
             html += buildIndicatorCard(key, ind, prev, week, interp, thresh, true, ldsInds[key]);
     }
@@ -2218,7 +2218,7 @@ function renderIndicatorStatus(data) {
     const normalTotal = Object.values(normalByLayer).reduce((s, arr) => s + arr.length, 0);
     if (normalTotal > 0) {
         html += `<div class="ind-section-hdr">✓ Normal (${normalTotal})</div>`;
-        const layerNames = { 1:'Layer 1 — Funding', 2:'Layer 2 — Credit', 3:'Layer 3 — Equity' };
+        const layerNames = { 1:'Layer 1 — 자금·금리 배관', 2:'Layer 2 — 신용', 3:'Layer 3 — 시장 반응' };
         for (const [layer, inds] of Object.entries(normalByLayer)) {
             if (inds.length === 0) continue;
             const lm = SD_LAYER_META[layer] || { label:'L?', color:'#a0aec0' };
@@ -2275,12 +2275,15 @@ const IND_SOURCE = {
     put_call:       { src:'CBOE',                 freq:'일간', series:'Put/Call Ratio' },
     vix:            { src:'CBOE (^VIX)',           freq:'일간', series:'VIX Index' },
     sofr_effr:      { src:'NY Fed',               freq:'일간', series:'SOFR − EFFR' },
+    sofr_iorb:      { src:'NY Fed + FRED (IORB)', freq:'일간', series:'SOFR − IORB' },
+    srf_dw:         { src:'NY Fed RP + FRED (WLCFLPCL)', freq:'일간/주간', series:'SRF 사용 + DW 주간 증가' },
+    hyg_dd20:       { src:'Yahoo Finance (HYG)',  freq:'일간', series:'HYG 20일 고점 대비 낙폭' },
     sofr_term:      { src:'CME/FRED',             freq:'일간', series:'SOFR 90D Avg − ON' },
     tga:            { src:'FRED (WTREGEN)',        freq:'주간', series:'Treasury General Account' },
     rrp:            { src:'NY Fed',               freq:'일간', series:'ON Reverse Repo' },
     discount_window:{ src:'Federal Reserve',      freq:'주간', series:'H.4.1 Discount Window' },
     cp_effr:        { src:'FRED (RIFSPPNA2P2D)',  freq:'일간', series:'A2/P2 CP − EFFR' },
-    cp_aa_spread:   { src:'FRED + 수동',           freq:'일간', series:'A2/P2 − AA Spread' },
+    cp_aa_spread:   { src:'FRED (AA 자동, 실패 시 수동)', freq:'일간', series:'A2/P2 − AA Spread' },
     hy_oas:         { src:'ICE/FRED (BAMLH0A0)',  freq:'일간', series:'US HY OAS' },
     ig_oas:         { src:'ICE/FRED (BAMLC0A0)',  freq:'일간', series:'US IG OAS' },
     single_b_oas:   { src:'ICE/FRED (BAMLH0A2)',  freq:'일간', series:'Single-B OAS' },
@@ -2327,7 +2330,9 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
         '</div>';
     }
 
-    const capStr   = ind.cap > 0 ? `${ind.cap}pt` : 'cap=0';
+    const capStr   = ind.cap > 0
+        ? (ind.stale ? `cap ${ind.cap} · ⏸ stale(점수 제외)` : `${(ind.pts ?? 0).toFixed(2)} / cap ${ind.cap} · s=${(ind.score ?? 0).toFixed(2)}`)
+        : 'cap=0';
     const interpTxt= interp[key] || '';
     const openAttr = startOpen ? ' open' : '';
 
@@ -2354,7 +2359,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
   <summary class="ind-summary">
     <span class="layer-badge" style="background:${lm.color}22;color:${lm.color};border:1px solid ${lm.color}44;">${lm.label}</span>
     <span style="font-size:13px;">${tierIcon}</span>
-    <span style="flex:1;font-size:12px;color:#1e293b;">${ind.name}</span>
+    <span style="flex:1;font-size:12px;color:#1e293b;">${ind.name}${ind.stale ? ' <span style="font-size:9px;color:#b45309;border:1px solid #f59e0b66;border-radius:8px;padding:0 5px;">stale</span>' : ''}</span>
     <span style="font-size:12px;font-weight:700;color:${tc};min-width:70px;text-align:right;">${valStr}</span>
     <span style="font-size:10px;color:${tc};min-width:52px;text-align:right;margin-left:4px;">${tierLabel}</span>
   </summary>
@@ -2443,7 +2448,7 @@ function renderTmrsChart(history) {
         type: 'scatter', mode: 'lines', line: { color:'#f6ad55', dash:'dot', width:1 },
         name: 'Watch/Stress', hoverinfo: 'skip',
     }, {
-        x: [dates[0], dates[dates.length-1]], y: [65, 65],
+        x: [dates[0], dates[dates.length-1]], y: [60, 60],
         type: 'scatter', mode: 'lines', line: { color:'#fc8181', dash:'dot', width:1 },
         name: 'Stress/Crisis', hoverinfo: 'skip',
     }], {

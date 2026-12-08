@@ -85,6 +85,66 @@ for filename, endpoint in ENDPOINTS.items():
     except Exception as exc:
         log.error(f"  ✗ {endpoint} 오류: {exc}")
 
+# ── 일별 점수 이력 누적 (TMRS v2) ────────────────────────────────
+# Actions 는 매일 빈 DB 로 시작하므로, 점수 요약을 docs/data/score-history.json 에
+# 날짜별로 쌓아 두고 signal-desk.json 의 history / prev_snapshot / week_snapshot 을 채운다.
+def _update_score_history() -> None:
+    sd_path = OUT_DIR / 'signal-desk.json'
+    hist_path = OUT_DIR / 'score-history.json'
+    if not sd_path.exists():
+        return
+    sd = json.loads(sd_path.read_text(encoding='utf-8') or '{}')
+    if sd.get('total_score') is None:
+        return
+    try:
+        hist = json.loads(hist_path.read_text(encoding='utf-8')) if hist_path.exists() else []
+    except Exception:
+        hist = []
+    day = (sd.get('calculated_at') or '')[:10]
+    snap = sd.get('snapshot') or {}
+    entry = {
+        'date': day,
+        'calculated_at': sd.get('calculated_at'),
+        'score_version': sd.get('score_version'),
+        'total_score': sd.get('total_score'),
+        'total_tier': sd.get('total_tier'),
+        'l1': sd.get('l1_score'), 'l2': sd.get('l2_score'),
+        'l3': sd.get('l3_score'), 'div': sd.get('div_score'),
+        'inverse_turkey': sd.get('inverse_turkey'),
+        'lds': (sd.get('lds') or {}).get('composite'),
+        'snap': {k: {'value': v.get('value'), 'tier': v.get('tier')} for k, v in snap.items()},
+    }
+    hist = [h for h in hist if h.get('date') != day] + [entry]
+    hist.sort(key=lambda h: h.get('date') or '')
+    hist = hist[-800:]
+    hist_path.write_text(json.dumps(hist, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+    # signal-desk.json 보강: 이력 차트 + 전일/7일전 비교
+    from datetime import datetime as _dt, timedelta as _td
+    past = [h for h in hist if h.get('date') and h['date'] < day]
+    if past:
+        sd['prev_snapshot'] = past[-1]['snap']
+        try:
+            target = (_dt.strptime(day, '%Y-%m-%d') - _td(days=7)).strftime('%Y-%m-%d')
+            best = min(past, key=lambda h: abs((_dt.strptime(h['date'], '%Y-%m-%d')
+                                                - _dt.strptime(target, '%Y-%m-%d')).days))
+            sd['week_snapshot'] = best['snap']
+        except Exception:
+            pass
+    sd['history'] = [
+        {'calculated_at': h.get('calculated_at') or h['date'], 'total_score': h.get('total_score'),
+         'total_tier': h.get('total_tier'), 'score_version': h.get('score_version')}
+        for h in reversed(hist[-120:])
+    ]
+    sd_path.write_text(json.dumps(sd, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log.info(f"  ✓ score-history.json ({len(hist)}일 누적)")
+
+
+try:
+    _update_score_history()
+except Exception as exc:
+    log.error(f"  ✗ score-history 갱신 오류: {exc}")
+
 # 메타 파일 저장 (HTML 에서 갱신 시각 표시용)
 with open(OUT_DIR / 'meta.json', 'w', encoding='utf-8') as f:
     json.dump(meta, f)
