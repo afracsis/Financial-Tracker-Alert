@@ -3188,6 +3188,15 @@ def _pick(rec: dict, *keys):
     return None
 
 
+def _fuzzy(rec: dict, *parts, exclude=()):
+    """키 이름에 parts 가 모두 들어 있는 첫 필드 값 (TreasuryDirect 'auctioned' 신형 스키마 대응)."""
+    for k, v in rec.items():
+        kl = k.lower()
+        if all(p in kl for p in parts) and not any(x in kl for x in exclude) and v not in (None, "", "null"):
+            return v
+    return None
+
+
 def _num(v):
     try:
         return float(str(v).replace(",", ""))
@@ -3208,13 +3217,16 @@ def _parse_auction(rec: dict) -> dict | None:
     btc = _num(_pick(rec, "bid_to_cover_ratio", "bidToCoverRatio"))
     if not btc:
         return None   # 아직 결과가 안 나온 예정 입찰
-    pd_ = _num(_pick(rec, "primary_dealer_accepted", "primaryDealerAccepted"))
-    ind = _num(_pick(rec, "indirect_bidder_accepted", "indirectBidderAccepted"))
-    dr  = _num(_pick(rec, "direct_bidder_accepted", "directBidderAccepted"))
+    pd_ = _num(_pick(rec, "primary_dealer_accepted", "primaryDealerAccepted")
+               or _fuzzy(rec, "primarydealer", "competitive", "awarded", exclude=("noncompetitive",)))
+    ind = _num(_pick(rec, "indirect_bidder_accepted", "indirectBidderAccepted")
+               or _fuzzy(rec, "indirectbidder", "competitive", "awarded", exclude=("noncompetitive",)))
+    dr  = _num(_pick(rec, "direct_bidder_accepted", "directBidderAccepted")
+               or _fuzzy(rec, "directbidder", "competitive", "awarded", exclude=("noncompetitive", "indirect")))
     comp = sum(x for x in (pd_, ind, dr) if x)
     if not comp or pd_ is None:
         return None
-    adate = str(_pick(rec, "auction_date", "auctionDate"))[:10]
+    adate = str(_pick(rec, "auction_date", "auctionDate") or _pick(rec, "competitiveAuctionCloseDate"))[:10]
     return {
         "cusip": _pick(rec, "cusip"), "auction_date": adate, "term": term,
         "security_term": _pick(rec, "security_term", "securityTerm"),
@@ -3274,10 +3286,10 @@ def fetch_treasury_auctions(days: int = 800) -> list[dict]:
     td = [a for a in (_parse_auction(r) for r in td_raw) if a]
     if td_raw and not td:
         smp = td_raw[0]
-        td_err.append("parse0 sample: " + json.dumps({k: smp.get(k) for k in list(smp.keys())
-                                                         if any(x in k.lower() for x in
-                                                                ("term", "type", "tips", "float", "cover",
-                                                                 "dealer", "indirect", "direct", "date"))})[:900])
+        td_err.append("parse0 keys: " + ",".join(sorted(smp.keys()))[:2500])
+        td_err.append("parse0 vals: " + json.dumps({k: smp.get(k) for k in smp
+                                                     if any(x in k.lower() for x in
+                                                            ("term", "type", "tips", "dealer", "cover"))})[:900])
 
     merged: dict = {}
     for a in fd + td:   # 같은 (cusip, 입찰일)이면 TreasuryDirect 값이 덮어씀
