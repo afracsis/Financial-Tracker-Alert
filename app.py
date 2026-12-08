@@ -568,6 +568,17 @@ def init_db():
         log.info("tmrs_scores: score_version 컬럼 추가 + 기존 레코드 'v1.0' 태깅 완료")
     if "it_json" not in existing_tmrs_cols:
         conn.execute("ALTER TABLE tmrs_scores ADD COLUMN it_json TEXT")
+    if "frag_json" not in existing_tmrs_cols:
+        conn.execute("ALTER TABLE tmrs_scores ADD COLUMN frag_json TEXT")
+    # Fragility 축(PR 6): 월·분기 FRED 시리즈 공용 저장소
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS fred_series (
+            series_id TEXT NOT NULL,
+            date      TEXT NOT NULL,
+            value     REAL,
+            PRIMARY KEY (series_id, date)
+        )
+    """)
     log.info("tmrs_scores 테이블 준비 완료")
 
     # ── Stage 1: Layer 2 신규 지표 테이블 ───────────────────────
@@ -640,7 +651,7 @@ def init_db():
 
 # ── FRED API ──────────────────────────────────────────────────
 
-def fetch_fred_observations(series_id: str, limit: int = 10) -> list | None:
+def fetch_fred_observations(series_id: str, limit: int = 10, start: str = "2020-01-01") -> list | None:
     """
     FRED API에서 관측값을 가져옵니다.
     :param series_id: FRED 시리즈 코드 (예: BAMLH0A0HYM2)
@@ -658,7 +669,7 @@ def fetch_fred_observations(series_id: str, limit: int = 10) -> list | None:
         "file_type": "json",
         "sort_order": "desc",
         "limit": limit,
-        "observation_start": "2020-01-01",
+        "observation_start": start,
     })
     url = f"{FRED_API_BASE}?{params}"
 
@@ -1120,7 +1131,7 @@ def _tier(value: float, bounds: list) -> str:
 #  · 레이어 점수 = 가중치 × Σ(cap·s) ÷ Σ(유효 지표 cap)  → 항상 100점 만점
 #  · 결측·stale 지표는 분자·분모에서 함께 제외
 #  · 레이어: L1 자금·금리 배관 45 / L2 신용 30 / L3 시장 반응 15 / Divergence 10
-#  · layer "F" = Fragility(점수 미반영, 별도 축) — PR 6 에서 독립 점수화
+#  · layer "F" = Fragility(점수 미반영, 별도 축) — fragility.py 로 독립 점수화(IT 승수·Regime Map)
 # ════════════════════════════════════════════════════════════════
 
 LAYER_WEIGHTS = {1: 45.0, 2: 30.0, 3: 15.0}
@@ -1153,7 +1164,7 @@ TMRS_SPEC: dict = {
 }
 
 # 데이터 신선도 한도 (달력일 기준)
-_STALE_DAYS = {"D": 7, "W": 14, "M": 100, "Q": 250}
+_STALE_DAYS = {"D": 7, "W": 14, "M": 100, "Q": 300}
 
 
 def _lin_score(value: float, normal: float, crisis: float) -> float:
@@ -1184,6 +1195,39 @@ def _is_stale(date_str, freq: str) -> bool:
         return False
     age = (now_kst().date() - d).days
     return age > _STALE_DAYS.get(freq, 7)
+
+
+def _frag_tier(s: float) -> str:
+    """Fragility 지표 등급: 0.25 / 0.50 / 0.75."""
+    return "normal" if s < 0.25 else "watch" if s < 0.50 else "stress" if s < 0.75 else "crisis"
+
+
+def _compute_fragility_axis(conn) -> dict:
+    """fragility.compute_fragility 를 DB 에 연결. 실패해도 TMRS 계산은 계속."""
+    import fragility as _fr
+
+    def _ser(rows):
+        out = []
+        for r in rows:
+            try:
+                out.append((datetime.strptime(str(r[0])[:10], "%Y-%m-%d").date(), float(r[1])))
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    def get_series(sid):
+        return _ser(conn.execute(
+            "SELECT date, value FROM fred_series WHERE series_id=? ORDER BY date", (sid,)).fetchall())
+
+    def get_table_series(table, col):
+        return _ser(conn.execute(
+            f"SELECT date, {col} FROM {table} WHERE {col} IS NOT NULL ORDER BY date").fetchall())
+
+    try:
+        return _fr.compute_fragility(get_series, get_table_series, today=now_kst().date())
+    except Exception as exc:  # noqa: BLE001
+        log.error(f"[Fragility] 계산 오류: {exc}")
+        return {"value": None, "score100": None, "groups": {}, "items": {}, "error": str(exc)[:200]}
 
 
 def _compute_tmrs(trigger: str = "manual") -> dict:
@@ -1481,34 +1525,31 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _tier(ratio, [(4, "normal"), (5, "watch"), (6, "stress"), (None, "crisis")]),
             0.0, inds["move"]["date"])
 
-    # ── Fragility (layer "F", cap 0 — 점수 미반영, 별도 축) ────────────
-    _buf = _c.execute(
-        "SELECT date, buffett_pct, percentile FROM valuation_buffett ORDER BY date DESC LIMIT 1"
-    ).fetchone()
-    if _buf and _buf["buffett_pct"] is not None:
-        pct = _buf["percentile"] or 50.0
-        add("buffett", "Buffett Indicator", "F", 0, round(_buf["buffett_pct"], 1), "%",
-            ("normal" if pct < 50 else "watch" if pct < 75 else "stress" if pct < 90 else "crisis"),
-            0.0, _buf["date"], freq="M", percentile=round(pct, 1))
-    _cape = _c.execute("SELECT date, cape_ratio FROM valuation_cape ORDER BY date DESC LIMIT 1").fetchone()
-    if _cape and _cape["cape_ratio"] is not None:
-        v = round(_cape["cape_ratio"], 1)
-        add("cape", "Shiller CAPE", "F", 0, v, "",
-            _tier(v, [(20, "normal"), (28, "watch"), (36, "stress"), (None, "crisis")]),
-            0.0, _cape["date"], freq="M")
-    _mg = _c.execute(
-        "SELECT date, margin_gdp_pct, net_credit_ratio FROM leverage_margin_debt ORDER BY date DESC LIMIT 1"
-    ).fetchone()
-    if _mg and _mg["margin_gdp_pct"] is not None:
-        v = round(_mg["margin_gdp_pct"], 2)
-        add("margin_gdp", "Margin Debt / GDP", "F", 0, v, "%",
-            _tier(v, [(2.5, "normal"), (3.0, "watch"), (3.8, "stress"), (None, "crisis")]),
-            0.0, _mg["date"], freq="M")
-    if _mg and _mg["net_credit_ratio"] is not None:
-        v = round(_mg["net_credit_ratio"], 3)
-        add("net_credit_ratio", "Net Credit Ratio", "F", 0, v, "",
-            _tier(-v, [(-0.40, "normal"), (-0.30, "watch"), (-0.20, "stress"), (None, "crisis")]),
-            0.0, _mg["date"], freq="M")
+    # ── Fragility 축 (layer "F", cap 0 — TMRS 합계 미반영, IT 승수·Regime Map 용) ──
+    frag = _compute_fragility_axis(_c)
+    for key, it_ in (frag.get("items") or {}).items():
+        if "s" not in it_:
+            continue
+        note = []
+        parts = []
+        u = it_.get("chg_unit", "")
+        for lbl, k in (("직전", "chg_prev"), ("3개월", "chg_3m"), ("1년", "chg_1y")):
+            if k == "chg_3m" and it_.get("freq") == "Q":
+                continue  # 분기 자료는 직전 = 3개월
+            if it_.get(k) is not None:
+                parts.append(f"{lbl} {it_[k]:+.2f}{u}")
+        if parts:
+            note.append("변화: " + " · ".join(parts))
+        sub = []
+        if it_.get("pct_30y") is not None:
+            sub.append(f"30년 백분위 {it_['pct_30y']:.0f}%")
+        if it_.get("speed_z") is not None:
+            sub.append(f"1년 변화 속도 {it_['speed_z']:+.1f}σ")
+        sub.append(f"취약성 점수 {it_['s']:.2f} ({it_['group']})")
+        note.append(" · ".join(sub))
+        add(key, it_["name"], "F", 0, it_["value"], it_.get("unit", ""),
+            _frag_tier(it_["s"]), it_["s"], it_["date"], freq=it_.get("freq", "M"),
+            percentile=it_.get("pct_30y"), note=note)
     _c.close()
 
     # ── 신선도 판정 ───────────────────────────────────────────────
@@ -1532,7 +1573,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     l12_avg = (l1_sev + l2_sev) / 2
 
     # ── Inverse Turkey v2 — 아래(L1·L2) 대비 표면(L3) 의 괴리 게이지 + 3단계 ──
-    it = inverse_turkey_v2(l12_avg, l3_sev, _fragility_level(inds), inds)
+    it = inverse_turkey_v2(l12_avg, l3_sev, frag.get("value"), inds)
     inv_turkey = it["stage"] == "detect"
 
     # ── Divergence (10) = IT 게이지 ÷ 10 — 같은 정보는 한 곳에서만 계산 ─────
@@ -1564,11 +1605,11 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
            (calculated_at, trigger, total_score, total_tier,
             l1_score, l2_score, l3_score, div_score,
             indicator_tiers, inverse_turkey, interpretation, snapshot,
-            score_version, it_json)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            score_version, it_json, frag_json)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (now_kst_str(), trigger, total, total_tier,
          l1, l2, l3, div, tiers_j, int(inv_turkey), interp, snapshot_j,
-         SCORE_VERSION, json.dumps(it, ensure_ascii=False)),
+         SCORE_VERSION, json.dumps(it, ensure_ascii=False), json.dumps(frag, ensure_ascii=False)),
     )
     c.commit()
     c.close()
@@ -1576,19 +1617,13 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     return {
         "total_score": total, "total_tier": total_tier,
         "l1_score": l1, "l2_score": l2, "l3_score": l3, "div_score": div,
-        "indicators": inds, "inverse_turkey": inv_turkey, "it": it,
+        "indicators": inds, "inverse_turkey": inv_turkey, "it": it, "fragility": frag,
         "interpretation": interp, "calculated_at": now_kst_str(),
     }
 
 
 IT_STAGES = ["none", "observe", "alert", "detect"]
 IT_STAGE_KO = {"none": "없음", "observe": "관찰", "alert": "경계", "detect": "감지"}
-
-
-def _fragility_level(inds: dict):
-    """Fragility 0~1. PR 6 에서 Fragility 축이 생기면 그 값을 쓴다. 아직 없으면 None (승수 1.0)."""
-    f = inds.get("_fragility")
-    return f.get("value") if isinstance(f, dict) else None
 
 
 def inverse_turkey_v2(under: float, surface: float, frag, inds: dict) -> dict:
@@ -1840,6 +1875,8 @@ def start_scheduler() -> BackgroundScheduler:
                       id="refresh_ccc_oas")
     scheduler.add_job(refresh_term_premium, trigger=CronTrigger(hour="7", minute="8", timezone="Asia/Seoul"),
                       id="refresh_term_premium")
+    scheduler.add_job(refresh_fragility_fred, trigger=CronTrigger(hour="7", minute="4", timezone="Asia/Seoul"),
+                      id="refresh_fragility_fred")
     scheduler.add_job(refresh_treasury_auctions, trigger=CronTrigger(hour="3,7", minute="9", timezone="Asia/Seoul"),
                       id="refresh_treasury_auctions")
     scheduler.add_job(refresh_ai_credit, trigger=CronTrigger(hour="7", minute="12", timezone="Asia/Seoul"),
@@ -3307,6 +3344,39 @@ def refresh_term_premium() -> int:
     return 0
 
 
+def refresh_fragility_fred() -> int:
+    """Fragility 축 FRED 시리즈 → fred_series. 비어 있으면 1960년부터 전체 이력(BIS 갭은 긴 이력 필요)."""
+    import fragility as _fr
+    conn = get_db()
+    total = 0
+    diag = {}
+    for sid in _fr.FRED_IDS:
+        n0 = conn.execute("SELECT COUNT(*) FROM fred_series WHERE series_id=?", (sid,)).fetchone()[0]
+        rows = (fetch_fred_observations(sid, limit=5000, start="1960-01-01") if n0 == 0
+                else fetch_fred_observations(sid, limit=24, start="2015-01-01"))
+        ins = 0
+        for o in rows or []:
+            v = o.get("value")
+            if v in (None, ".", ""):
+                continue
+            try:
+                conn.execute("INSERT OR REPLACE INTO fred_series (series_id, date, value) VALUES (?,?,?)",
+                             (sid, o["date"], float(v)))
+                ins += 1
+            except (TypeError, ValueError, KeyError):
+                continue
+        conn.commit()
+        r = conn.execute("SELECT COUNT(*) AS n, MIN(date) AS first, MAX(date) AS last FROM fred_series "
+                         "WHERE series_id=?", (sid,)).fetchone()
+        diag[sid] = {"fetched": len(rows) if rows is not None else None, "n": r["n"],
+                     "first": r["first"], "last": r["last"]}
+        total += ins
+    conn.close()
+    FETCH_DIAG["fragility_fred"] = diag
+    log.info(f"[Fragility] FRED {len(diag)}개 시리즈 갱신, {total}건")
+    return total
+
+
 # L3 시장 반응 + 향후 LDS σ 계산용 종가. 비어 있으면 2년 backfill.
 YF_CLOSE_SYMBOLS = ("^VIX", "^VIX3M", "^VVIX", "KRE", "SPY")
 
@@ -4419,13 +4489,19 @@ def signal_desk_data():
         lds           = calculate_composite_lds(snapshot)
         val_composite = calculate_valuation_composite(snapshot)
         l1_score_val  = latest["l1_score"] or 0.0
+        frag = (json.loads(latest["frag_json"]) if "frag_json" in latest.keys() and latest["frag_json"] else None)
+        # Regime Map: X = L1(배관 긴장), Y = Fragility F (없으면 기존 밸류 합성으로 폴백)
+        y_val = frag["value"] if frag and frag.get("value") is not None else val_composite["composite"]
+        x_val = l1_score_val / 45
         regime = {
-            "l1_norm":       round(l1_score_val / 45, 3),
+            "l1_norm":       round(x_val, 3),
+            "y":             y_val,
+            "y_source":      "fragility" if frag and frag.get("value") is not None else "valuation",
             "val_composite": val_composite["composite"],
             "quadrant": (
-                "crash_risk"       if l1_score_val / 45 > 0.5 and val_composite["composite"] > 0.5 else
-                "bubble_expansion" if l1_score_val / 45 <= 0.5 and val_composite["composite"] > 0.5 else
-                "strong_long"      if l1_score_val / 45 <= 0.5 and val_composite["composite"] <= 0.5 else
+                "crash_risk"       if x_val > 0.5 and y_val > 0.5 else
+                "bubble_expansion" if x_val <= 0.5 and y_val > 0.5 else
+                "strong_long"      if x_val <= 0.5 and y_val <= 0.5 else
                 "value_trap"
             ),
             "individual": val_composite["individual"],
@@ -4439,6 +4515,7 @@ def signal_desk_data():
             "div_score":      latest["div_score"],
             "inverse_turkey": bool(latest["inverse_turkey"]),
             "it": (json.loads(latest["it_json"]) if "it_json" in latest.keys() and latest["it_json"] else None),
+            "fragility": frag,
             "interpretation": latest["interpretation"],
             "calculated_at":  latest["calculated_at"],
             "trigger":        latest["trigger"],
@@ -5539,7 +5616,7 @@ def _startup_full_refresh() -> None:
 
     # 7c. TMRS v2 PR 2: CCC OAS / 텀프리미엄 / 국채 입찰 / yfinance 종가
     for _fn in (refresh_ccc_oas, refresh_term_premium, refresh_treasury_auctions, refresh_yf_closes,
-                refresh_ai_credit):
+                refresh_ai_credit, refresh_fragility_fred):
         try:
             _fn()
         except Exception as exc:
