@@ -161,6 +161,12 @@ def _update_score_history() -> None:
                          for h in hist[-120:] if h.get('it_gauge') is not None]
         sd['it'] = it
 
+    # Fragility Regime 궤적: 최근 60일 (X = L1 ÷ 45, Y = F)
+    if isinstance(sd.get('regime'), dict):
+        sd['regime']['trail'] = [
+            {'date': h['date'], 'x': round((h.get('l1') or 0) / 45, 3), 'y': h['frag']}
+            for h in hist[-60:] if h.get('frag') is not None and h.get('l1') is not None]
+
     sd['history'] = [
         {'calculated_at': h.get('calculated_at') or h['date'], 'total_score': h.get('total_score'),
          'total_tier': h.get('total_tier'), 'score_version': h.get('score_version')}
