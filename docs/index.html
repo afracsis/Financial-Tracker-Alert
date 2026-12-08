@@ -2120,28 +2120,36 @@ function renderSignalDesk(data) {
         }
     }
 
-    // Inverse Turkey
+    // Inverse Turkey v2 — 게이지 + 3단계
     const itEl = document.getElementById('sd-inv-turkey');
-    if (data.inverse_turkey) {
-        itEl.style.background = 'rgba(220,38,38,0.06)';
-        itEl.style.color      = '#dc2626';
-        itEl.style.border     = '1px solid rgba(220,38,38,0.25)';
-        itEl.style.borderRadius = '8px';
-        itEl.textContent      = '⚠️ Inverse Turkey 패턴 감지 — 주식시장 미반응, 자금·신용 스트레스 누적 중';
-    } else {
-        itEl.style.background = 'transparent';
-        itEl.style.color      = '#475569';
-        itEl.style.border     = 'none';
-        itEl.textContent      = '🦃 Inverse Turkey: 미감지';
-    }
-    // IT 보조 지표 (l12 / l3)
     const itMetrics = document.getElementById('sd-it-metrics');
-    if (itMetrics) {
-        const l1n  = (data.l1_score || 0) / 45;
-        const l2n  = (data.l2_score || 0) / 30;
-        const l12  = ((l1n + l2n) / 2).toFixed(3);
-        const l3n  = ((data.l3_score || 0) / 15).toFixed(3);
-        itMetrics.textContent = `l12: ${l12} / l3: ${l3n}`;
+    const it = data.it || null;
+    if (it && itEl) {
+        const ST = { none:   { ko:'없음', c:'#475569', bg:'transparent', bd:'none' },
+                     observe:{ ko:'관찰', c:'#b45309', bg:'rgba(234,179,8,0.10)', bd:'1px solid rgba(234,179,8,0.35)' },
+                     alert:  { ko:'경계', c:'#c2410c', bg:'rgba(249,115,22,0.10)', bd:'1px solid rgba(249,115,22,0.35)' },
+                     detect: { ko:'감지', c:'#dc2626', bg:'rgba(220,38,38,0.08)', bd:'1px solid rgba(220,38,38,0.35)' } };
+        const st = ST[it.stage] || ST.none;
+        itEl.style.background = st.bg; itEl.style.color = st.c; itEl.style.border = st.bd; itEl.style.borderRadius = '8px';
+        const days = it.days_in_stage ? ` · ${st.ko} ${it.days_in_stage}일째` : '';
+        const up = it.upgraded ? ' (Fragility로 한 단계↑)' : '';
+        const frag = (it.fragility === null || it.fragility === undefined) ? 'F —' : `F ${it.fragility.toFixed(2)}`;
+        const bar = (v, col) => `<div style="flex:1;background:#e2e8f0;border-radius:3px;height:6px;overflow:hidden;"><div style="height:100%;width:${Math.min(100, Math.round(v*100))}%;background:${col};"></div></div>`;
+        itEl.innerHTML = `<div style="display:flex;align-items:baseline;gap:8px;">
+              <span style="font-size:13px;">🦃</span>
+              <strong style="font-size:18px;">${(it.gauge ?? 0).toFixed(1)}</strong>
+              <span style="font-weight:700;">${st.ko}${up}</span><span style="color:#94a3b8;">${days}</span></div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:6px;"><span style="width:30px;color:#64748b;">아래</span>${bar(it.under, '#f97316')}<span style="width:36px;text-align:right;color:#64748b;">${it.under.toFixed(2)}</span></div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:30px;color:#64748b;">표면</span>${bar(it.surface, '#60a5fa')}<span style="width:36px;text-align:right;color:#64748b;">${it.surface.toFixed(2)}</span></div>`;
+        if (itMetrics) {
+            const top = (it.top || []).map(t => `${t.name} ${t.pts.toFixed(1)}`).join(' · ');
+            const pct = (it.under_pct_1y !== undefined && it.under_pct_1y !== null)
+                ? `아래 점수 1년 중 상위 ${(100 - it.under_pct_1y).toFixed(0)}%` : `1년 백분위: 이력 ${it.under_hist_n || 0}일 (20일 이상부터 표시)`;
+            itMetrics.innerHTML = `${frag} · 승수 ×${(it.multiplier ?? 1).toFixed(2)} · ${pct}<br>아래를 끌어올리는 지표: ${top || '—'}`;
+        }
+    } else if (itEl) {
+        itEl.style.background = 'transparent'; itEl.style.color = '#475569'; itEl.style.border = 'none';
+        itEl.textContent = data.inverse_turkey ? '⚠️ Inverse Turkey 감지' : '🦃 Inverse Turkey: 미감지';
     }
 
     // Fragility Regime Map
