@@ -345,6 +345,22 @@ def init_db():
         )
     """)
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS ai_credit (
+            date        TEXT NOT NULL,
+            symbol      TEXT NOT NULL,
+            dd          REAL,
+            put_iv      REAL,
+            sigma_e     REAL,
+            equity      REAL,
+            debt_point  REAL,
+            put_strike  REAL,
+            put_expiry  TEXT,
+            currency    TEXT,
+            fetched_at  TEXT NOT NULL,
+            PRIMARY KEY (date, symbol)
+        )
+    """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS treasury_auctions (
             cusip          TEXT NOT NULL,
             auction_date   TEXT NOT NULL,
@@ -730,6 +746,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "srf_dw":         "SRF(상설 레포) 사용액 + Discount Window 주간 증가폭. 상시 잔액이 아니라 '새로 손을 벌리는 양'을 본다 — 은행·딜러의 긴급 조달 수요.",
     "term_premium":   "10년 국채 텀프리미엄(Kim-Wright, FRED THREEFYTP10). 장기채를 들고 있는 데 요구하는 보상 — 재정·인플레 불확실성과 국채 수요 약화를 반영. 수준(1%→2%)과 20영업일 상승폭(+0.10→+0.40%p) 중 큰 쪽으로 점수.",
     "auction":        "국채 입찰 수요(2·3·5·7·10·20·30년 이표채). 만기별 최신 입찰의 응찰률 하락, 프라이머리 딜러가 떠안은 비율 증가(Tail 대용)를 같은 만기 직전 6회 평균과 비교. 가장 약한 입찰이 점수, 다음 같은 만기 입찰까지 유지. 값은 0~100 수요 약화 지수.",
+    "ai_credit":      "AI 인프라 차입자(CoreWeave, Nebius, Oracle, SoftBank) 신용위험. CDS 대신 주가·부채로 Merton 부도거리(4σ 정상 → 1σ 위기)와 20% 외가격 풋 IV ÷ 실현변동성(1.0 → 1.6)을 7:3 으로 섞어 회사별 점수, 바스켓은 최약고리와 평균의 반반. 값은 가장 낮은 부도거리. 기사 CDS 는 data/manual/ai_cds.csv 에 넣으면 옆에 비교 표시(점수 미반영).",
     "ccc_oas":        "CCC 이하 등급 OAS. 가장 취약한 차입자의 조달 비용 — 부도 사이클이 가장 먼저 드러나는 곳.",
     "vix_term":       "VIX ÷ VIX3M. 평소엔 1 미만(중기 변동성이 더 비쌈). 1 이상 역전 = 당장의 공포가 중기보다 큼 — 헤지 수요 급증.",
     "vvix":           "VIX 의 변동성. VIX 자체는 낮아도 VVIX 가 오르면 꼬리 헤지 수요가 쌓이는 중.",
@@ -769,6 +786,7 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "srf_dw":         ["< $0.5B",   "$0.5 ~ 5B",  "$5 ~ 20B",    "> $20B"],
     "term_premium":   ["s = 0",     "s < 0.4",    "s 0.4 ~ 1",   "≥ 2.0% 또는 20일 +0.40%p"],
     "auction":        ["평균 이상", "약간 약함",  "응찰률 −7.5% 또는 딜러 +5%p", "응찰률 −15% 또는 딜러 +10%p"],
+    "ai_credit":      ["s = 0 (DD ≥ 4)", "s < 0.4",  "s 0.4 ~ 1",  "DD ≤ 1"],
     "ccc_oas":        ["< 900bp",   "900 ~ 1,100bp","1,100 ~ 1,500bp","> 1,500bp"],
     "vix_term":       ["< 0.90",    "0.90 ~ 1.00","1.00 ~ 1.10", "> 1.10"],
     "vvix":           ["< 90",      "90 ~ 110",   "110 ~ 140",   "> 140"],
@@ -997,6 +1015,7 @@ TMRS_SPEC: dict = {
     # L2 신용
     "single_b_oas":  {"layer": 2, "cap": 6},
     "ccc_oas":       {"layer": 2, "cap": 5},
+    "ai_credit":     {"layer": 2, "cap": 5},
     "hy_oas":        {"layer": 2, "cap": 4},
     "hyg_dd20":      {"layer": 2, "cap": 4},
     "ig_oas":        {"layer": 2, "cap": 3},
@@ -1216,6 +1235,40 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _tier(-v, [(0.3, "normal"), (0.7, "watch"), (1.5, "stress"), (None, "crisis")]),
             0.0, hyg_rows[0]["date"])
 
+    # AI 신용 바스켓 — 회사별 최신 부도거리·풋 IV. 점수 = ½ 최약고리 + ½ 평균
+    ai_rows = conn.execute(
+        "SELECT a.* FROM ai_credit a JOIN (SELECT symbol, MAX(date) d FROM ai_credit GROUP BY symbol) m "
+        "ON a.symbol = m.symbol AND a.date = m.d"
+    ).fetchall()
+    members = []
+    for r in ai_rows:
+        if r["dd"] is None and r["put_iv"] is None:
+            continue
+        s_i = _ai_credit_score(r["dd"], r["put_iv"], r["sigma_e"])
+        members.append(dict(symbol=r["symbol"], name=AI_CREDIT_NAMES.get(r["symbol"], r["symbol"]),
+                            dd=r["dd"], put_iv=r["put_iv"], sigma_e=r["sigma_e"], s=s_i, date=r["date"],
+                            put_strike=r["put_strike"], put_expiry=r["put_expiry"]))
+    if members:
+        s_max = max(m["s"] for m in members)
+        s_avg = sum(m["s"] for m in members) / len(members)
+        s = round(0.5 * s_max + 0.5 * s_avg, 4)
+        dds = [m["dd"] for m in members if m["dd"] is not None]
+        v = min(dds) if dds else None
+        cds = {c["name"]: c for c in load_ai_cds_manual()}
+        notes = []
+        for m in sorted(members, key=lambda m: -m["s"]):
+            line = f"{m['name']}: 부도거리 {m['dd'] if m['dd'] is not None else '—'}"
+            if m["put_iv"]:
+                line += f", 20%↓ 풋 IV {m['put_iv']*100:.0f}% (실현 {m['sigma_e']*100:.0f}%)"
+            line += f" → s={m['s']:.2f}"
+            c = cds.get(m["symbol"])
+            if c:
+                line += f" | 기사 CDS {c.get('tenor','')} {c['cds_bp']:.0f}bp ({c.get('date','')}, {c.get('source','')})"
+            notes.append(line)
+        add("ai_credit", "AI 신용 바스켓 (최저 부도거리)", 2, 5, v, "σ",
+            _tier_from_s(s), s, max(m["date"] for m in members),
+            note=notes, members=members)
+
     conn.close()
 
     # ── Layer 3: 시장 반응 ────────────────────────────────────────
@@ -1371,7 +1424,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
              "score": v.get("score"), "pts": v.get("pts"), "stale": v.get("stale"),
              "freq": v.get("freq"),
              **{x: v[x] for x in ("aa_source", "dw_level_b", "dw_chg_b", "srf_b",
-                                  "note", "chg20", "worst_term", "auctions") if x in v}}
+                                  "note", "chg20", "worst_term", "auctions", "members") if x in v}}
          for k, v in inds.items()},
         ensure_ascii=False,
     )
@@ -1616,6 +1669,8 @@ def start_scheduler() -> BackgroundScheduler:
                       id="refresh_term_premium")
     scheduler.add_job(refresh_treasury_auctions, trigger=CronTrigger(hour="3,7", minute="9", timezone="Asia/Seoul"),
                       id="refresh_treasury_auctions")
+    scheduler.add_job(refresh_ai_credit, trigger=CronTrigger(hour="7", minute="12", timezone="Asia/Seoul"),
+                      id="refresh_ai_credit")
     scheduler.add_job(refresh_yf_closes, trigger=CronTrigger(hour="7,22", minute="10", timezone="Asia/Seoul"),
                       id="refresh_yf_closes")
     scheduler.add_job(refresh_aa_cp, trigger=CronTrigger(hour="7,22", minute="6", timezone="Asia/Seoul"),
@@ -3288,6 +3343,178 @@ def _auction_panel(conn) -> list[dict]:
                           indirect_avg=round(a_in, 2), high_yield=cur["high_yield"], s=round(s, 4),
                           verdict=verdict, memo=memo))
     return panel
+
+
+# ── TMRS v2 PR 3: AI 신용 바스켓 (Merton 부도거리 + 외가격 풋 IV) ──────
+# CDS 는 무료 자동 수집이 안 되므로 주가·재무제표·옵션으로 신용위험을 대신 잰다.
+AI_CREDIT_NAMES = {
+    "CRWV":   "CoreWeave",
+    "NBIS":   "Nebius",
+    "ORCL":   "Oracle",
+    "9984.T": "SoftBank Group",
+}
+AI_CDS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "manual", "ai_cds.csv")
+
+
+def _norm_cdf(x: float) -> float:
+    import math
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def merton_dd(equity: float, debt_point: float, sigma_e: float, mu: float = 0.04, T: float = 1.0) -> float | None:
+    """Bharath-Shumway(2008) 단순 Merton 부도거리.
+
+    V = E + F, σD = 0.05 + 0.25σE, σV = (E/V)σE + (F/V)σD
+    DD = [ln(V/F) + (μ − ½σV²)T] / (σV√T)
+    F(부도점) = 단기부채 + ½ 장기부채 (KMV 관례). μ 는 과거 수익률 대신 4% 고정 — AI 주 급등이 DD 를 부풀리지 않게.
+    """
+    import math
+    if not equity or not debt_point or not sigma_e or equity <= 0 or debt_point <= 0 or sigma_e <= 0:
+        return None
+    V = equity + debt_point
+    sigma_d = 0.05 + 0.25 * sigma_e
+    sigma_v = (equity / V) * sigma_e + (debt_point / V) * sigma_d
+    return round((math.log(V / debt_point) + (mu - 0.5 * sigma_v ** 2) * T) / (sigma_v * math.sqrt(T)), 3)
+
+
+def _bs_row(df, *names):
+    for n in names:
+        if n in df.index:
+            for v in df.loc[n].tolist():
+                if v is not None and v == v:
+                    return float(v)
+    return None
+
+
+def _fetch_ai_credit_one(sym: str) -> dict | None:
+    import math
+    t = yf.Ticker(sym)
+    hist = t.history(period="1y", interval="1d")
+    if hist is None or len(hist) < 60:
+        return None
+    closes = [float(c) for c in hist["Close"].tolist() if c == c]
+    rets = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes)) if closes[i - 1] > 0]
+    mean = sum(rets) / len(rets)
+    sigma_e = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252)
+    price = closes[-1]
+
+    equity = None
+    try:
+        equity = float(t.fast_info["market_cap"])
+    except Exception:
+        pass
+    if not equity:
+        try:
+            equity = float(t.info.get("marketCap") or 0) or None
+        except Exception:
+            equity = None
+
+    bs = None
+    for attr in ("quarterly_balance_sheet", "balance_sheet"):
+        try:
+            df = getattr(t, attr)
+            if df is not None and not df.empty:
+                bs = df
+                break
+        except Exception:
+            continue
+    debt_point = None
+    if bs is not None:
+        cur = _bs_row(bs, "Current Debt And Capital Lease Obligation", "Current Debt")
+        lt = _bs_row(bs, "Long Term Debt And Capital Lease Obligation", "Long Term Debt")
+        tot = _bs_row(bs, "Total Debt")
+        if cur is not None or lt is not None:
+            debt_point = (cur or 0) + 0.5 * (lt or 0)
+        elif tot:
+            debt_point = 0.75 * tot
+    dd = merton_dd(equity, debt_point, sigma_e) if equity and debt_point else None
+
+    # 외가격 풋 IV: 만기 25~90일, 행사가 현재가 80% 근처
+    put_iv = put_strike = put_expiry = None
+    try:
+        today = now_kst().date()
+        exps = [e for e in (t.options or [])
+                if 25 <= (datetime.strptime(e, "%Y-%m-%d").date() - today).days <= 90]
+        if exps:
+            put_expiry = exps[0]
+            puts = t.option_chain(put_expiry).puts
+            puts = puts[(puts["impliedVolatility"] > 0.01) & (puts["strike"] < price)]
+            if not puts.empty:
+                idx = (puts["strike"] - 0.8 * price).abs().idxmin()
+                put_iv = round(float(puts.loc[idx, "impliedVolatility"]), 4)
+                put_strike = float(puts.loc[idx, "strike"])
+    except Exception as exc:
+        log.debug(f"[AI credit] {sym} 옵션 조회 실패: {exc}")
+
+    cur_code = None
+    try:
+        cur_code = t.fast_info["currency"]
+    except Exception:
+        pass
+    return dict(date=hist.index[-1].date().isoformat(), symbol=sym, dd=dd, put_iv=put_iv,
+                sigma_e=round(sigma_e, 4), equity=equity, debt_point=debt_point,
+                put_strike=put_strike, put_expiry=put_expiry, currency=cur_code)
+
+
+def refresh_ai_credit() -> int:
+    if not _yf_available:
+        return 0
+    n = 0
+    for sym in AI_CREDIT_NAMES:
+        try:
+            r = _fetch_ai_credit_one(sym)
+        except Exception as exc:
+            log.error(f"[AI credit] {sym} 오류: {exc}")
+            FETCH_DIAG.setdefault("ai_credit", {})[sym] = f"error: {str(exc)[:120]}"
+            continue
+        if not r:
+            FETCH_DIAG.setdefault("ai_credit", {})[sym] = "no data"
+            continue
+        FETCH_DIAG.setdefault("ai_credit", {})[sym] = {k: r[k] for k in ("date", "dd", "put_iv", "sigma_e")}
+        conn = get_db()
+        conn.execute(
+            "INSERT OR REPLACE INTO ai_credit (date, symbol, dd, put_iv, sigma_e, equity, debt_point, "
+            "put_strike, put_expiry, currency, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (r["date"], sym, r["dd"], r["put_iv"], r["sigma_e"], r["equity"], r["debt_point"],
+             r["put_strike"], r["put_expiry"], r["currency"], now_kst_str()),
+        )
+        conn.commit()
+        conn.close()
+        n += 1
+        log.info(f"[AI credit] {sym}: DD={r['dd']} putIV={r['put_iv']} σE={r['sigma_e']}")
+    return n
+
+
+def load_ai_cds_manual() -> list[dict]:
+    """data/manual/ai_cds.csv — 기사에서 본 CDS. 점수 미반영, 비교 표시용. 이름별 최신 1건."""
+    import csv
+    latest: dict = {}
+    try:
+        with open(AI_CDS_CSV, encoding="utf-8") as f:
+            for row in csv.DictReader(line for line in f if line.strip() and not line.startswith("#")):
+                name = (row.get("name") or "").strip()
+                if not name or not row.get("cds_bp"):
+                    continue
+                try:
+                    row["cds_bp"] = float(row["cds_bp"])
+                except ValueError:
+                    continue
+                if name not in latest or row["date"] > latest[name]["date"]:
+                    latest[name] = {k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()}
+    except FileNotFoundError:
+        pass
+    return list(latest.values())
+
+
+def _ai_credit_score(dd, put_iv, sigma_e) -> float:
+    """회사별 s: 부도거리 4→1 선형 70% + (풋 IV ÷ 실현변동성) 1.0→1.6 선형 30%. IV 없으면 DD 만."""
+    s_dd = _lin_score(dd, 4.0, 1.0) if dd is not None else None
+    s_iv = _lin_score(put_iv / sigma_e, 1.0, 1.6) if (put_iv and sigma_e) else None
+    if s_dd is None:
+        return s_iv or 0.0
+    if s_iv is None:
+        return s_dd
+    return round(0.7 * s_dd + 0.3 * s_iv, 4)
 
 
 def refresh_sofr_90d() -> int:
@@ -5048,7 +5275,8 @@ def _startup_full_refresh() -> None:
         log.error(f"[Startup] AA CP 갱신 오류: {exc}")
 
     # 7c. TMRS v2 PR 2: CCC OAS / 텀프리미엄 / 국채 입찰 / yfinance 종가
-    for _fn in (refresh_ccc_oas, refresh_term_premium, refresh_treasury_auctions, refresh_yf_closes):
+    for _fn in (refresh_ccc_oas, refresh_term_premium, refresh_treasury_auctions, refresh_yf_closes,
+                refresh_ai_credit):
         try:
             _fn()
         except Exception as exc:
