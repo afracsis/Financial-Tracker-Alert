@@ -1138,7 +1138,9 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
 
     # 1-h. 국채 입찰 — 만기별 최신 입찰 중 가장 약한 것. 다음 같은 만기 입찰까지 유지
     panel = _auction_panel(conn)
-    recent = [a for a in panel if not _is_stale(a["date"], "M")]
+    # 만기별 입찰은 월 1회 → 45일 넘은 결과는 다음 입찰 누락으로 보고 제외
+    recent = [a for a in panel
+              if (now_kst().date() - datetime.strptime(a["date"], "%Y-%m-%d").date()).days <= 45]
     if recent:
         worst = max(recent, key=lambda a: (a["s"], a["date"]))
         latest = max(recent, key=lambda a: a["date"])
@@ -3190,25 +3192,30 @@ def fetch_treasury_auctions(days: int = 800) -> list[dict]:
         if len(data) < 500:
             break
         page += 1
-    src = "FiscalData"
-    out = [a for a in (_parse_auction(r) for r in recs) if a]
-    if not out:
-        if recs:
-            log.warning(f"[Auctions] FiscalData {len(recs)}건 해석 실패 — 예시: {json.dumps(recs[0])[:800]}")
-        src, recs = "TreasuryDirect", []
-        for typ in ("Note", "Bond"):
-            body = _http_get("https://www.treasurydirect.gov/TA_WS/securities/search?"
-                             + urllib.parse.urlencode({"type": typ, "startDate": start,
-                                                       "format": "json", "dateFieldName": "auctionDate"}),
-                             timeout=30)
-            try:
-                recs.extend(json.loads(body) if body else [])
-            except ValueError:
-                pass
-        out = [a for a in (_parse_auction(r) for r in recs) if a]
-    log.info(f"[Auctions] {src}: 원자료 {len(recs)}건 → 이표채 결과 {len(out)}건")
-    FETCH_DIAG["auctions"] = {"source": src, "raw": len(recs), "parsed": len(out),
-                              "sample_keys": sorted(recs[0].keys())[:40] if recs else []}
+    fd = [a for a in (_parse_auction(r) for r in recs) if a]
+
+    # TreasuryDirect — 입찰 당일 결과가 올라오는 원천. FiscalData 공표 지연을 메우기 위해 항상 합침
+    td_raw: list = []
+    for typ in ("Note", "Bond"):
+        body = _http_get("https://www.treasurydirect.gov/TA_WS/securities/search?"
+                         + urllib.parse.urlencode({"type": typ, "startDate": start,
+                                                   "format": "json", "dateFieldName": "auctionDate"}),
+                         timeout=30)
+        try:
+            td_raw.extend(json.loads(body) if body else [])
+        except ValueError:
+            pass
+    td = [a for a in (_parse_auction(r) for r in td_raw) if a]
+
+    merged: dict = {}
+    for a in fd + td:   # 같은 (cusip, 입찰일)이면 TreasuryDirect 값이 덮어씀
+        merged[(a["cusip"], a["auction_date"])] = a
+    out = list(merged.values())
+    latest = lambda xs: max((a["auction_date"] for a in xs), default=None)
+    log.info(f"[Auctions] FiscalData {len(fd)}건(최신 {latest(fd)}) + TreasuryDirect {len(td)}건(최신 {latest(td)})")
+    FETCH_DIAG["auctions"] = {"fiscaldata": len(fd), "fiscaldata_latest": latest(fd),
+                              "treasurydirect": len(td), "treasurydirect_raw": len(td_raw),
+                              "treasurydirect_latest": latest(td), "merged": len(out)}
     return out
 
 
