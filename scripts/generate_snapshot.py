@@ -111,6 +111,9 @@ def _update_score_history() -> None:
         'l1': sd.get('l1_score'), 'l2': sd.get('l2_score'),
         'l3': sd.get('l3_score'), 'div': sd.get('div_score'),
         'inverse_turkey': sd.get('inverse_turkey'),
+        'it_gauge': (sd.get('it') or {}).get('gauge'),
+        'it_stage': (sd.get('it') or {}).get('stage'),
+        'it_under': (sd.get('it') or {}).get('under'),
         'lds': (sd.get('lds') or {}).get('composite'),
         'snap': {k: {'value': v.get('value'), 'tier': v.get('tier')} for k, v in snap.items()},
     }
@@ -131,6 +134,32 @@ def _update_score_history() -> None:
             sd['week_snapshot'] = best['snap']
         except Exception:
             pass
+    # Inverse Turkey: 현재 단계 이상이 며칠째인지, 오늘 '아래' 점수가 지난 1년 중 어디인지
+    it = sd.get('it')
+    if isinstance(it, dict):
+        order = ['none', 'observe', 'alert', 'detect']
+        cur = order.index(it.get('stage', 'none')) if it.get('stage') in order else 0
+        days = 0
+        if cur > 0:
+            for h in reversed(hist):
+                st = h.get('it_stage')
+                if st in order and order.index(st) >= cur:
+                    days += 1
+                else:
+                    break
+        it['days_in_stage'] = days
+        try:
+            cutoff = (_dt.strptime(day, '%Y-%m-%d') - _td(days=365)).strftime('%Y-%m-%d')
+            yr = [h['it_under'] for h in hist if h.get('it_under') is not None and h.get('date', '') >= cutoff]
+            if len(yr) >= 20 and it.get('under') is not None:
+                it['under_pct_1y'] = round(sum(1 for u in yr if u <= it['under']) / len(yr) * 100, 1)
+            it['under_hist_n'] = len(yr)
+        except Exception:
+            pass
+        it['history'] = [{'date': h['date'], 'gauge': h.get('it_gauge'), 'stage': h.get('it_stage')}
+                         for h in hist[-120:] if h.get('it_gauge') is not None]
+        sd['it'] = it
+
     sd['history'] = [
         {'calculated_at': h.get('calculated_at') or h['date'], 'total_score': h.get('total_score'),
          'total_tier': h.get('total_tier'), 'score_version': h.get('score_version')}

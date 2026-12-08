@@ -566,6 +566,8 @@ def init_db():
         conn.execute("ALTER TABLE tmrs_scores ADD COLUMN score_version TEXT DEFAULT 'v1.0'")
         conn.execute("UPDATE tmrs_scores SET score_version = 'v1.0' WHERE score_version IS NULL")
         log.info("tmrs_scores: score_version 컬럼 추가 + 기존 레코드 'v1.0' 태깅 완료")
+    if "it_json" not in existing_tmrs_cols:
+        conn.execute("ALTER TABLE tmrs_scores ADD COLUMN it_json TEXT")
     log.info("tmrs_scores 테이블 준비 완료")
 
     # ── Stage 1: Layer 2 신규 지표 테이블 ───────────────────────
@@ -1529,15 +1531,19 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     l3_sev = l3 / LAYER_WEIGHTS[3]
     l12_avg = (l1_sev + l2_sev) / 2
 
-    # ── Divergence (10) — 아래(L1·L2)가 표면(L3)보다 나쁠 때만 ─────
-    div = round(min(max((l12_avg - l3_sev) * 10, 0), 10), 2)
+    # ── Inverse Turkey v2 — 아래(L1·L2) 대비 표면(L3) 의 괴리 게이지 + 3단계 ──
+    it = inverse_turkey_v2(l12_avg, l3_sev, _fragility_level(inds), inds)
+    inv_turkey = it["stage"] == "detect"
+
+    # ── Divergence (10) = IT 게이지 ÷ 10 — 같은 정보는 한 곳에서만 계산 ─────
+    div = round(min(it["gauge"] / 10, 10.0), 2)
     total = round(l1 + l2 + l3 + div, 1)
     total_tier = _tier(total, [(20, "normal"), (40, "watch"), (60, "stress"), (None, "crisis")])
 
-    # ── Inverse Turkey (PR 5 에서 3단계 게이지로 개편 예정) ─────────
-    inv_turkey = bool(l12_avg >= 0.40 and l3_sev <= 0.25)
-
     interp = _tmrs_interpret(total, total_tier, l1, l2, l3, div, inv_turkey, inds)
+    if it["stage"] in ("observe", "alert"):
+        interp = (f"🦃 Inverse Turkey {it['stage_ko']} (게이지 {it['gauge']:.0f}): 아래(자금·신용) {it['under']:.2f} > "
+                  f"표면(시장 반응) {it['surface']:.2f}. ") + interp
 
     # ── DB 저장 ───────────────────────────────────────────────────
     tiers_j = json.dumps({k: v["tier"] for k, v in inds.items()}, ensure_ascii=False)
@@ -1558,11 +1564,11 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
            (calculated_at, trigger, total_score, total_tier,
             l1_score, l2_score, l3_score, div_score,
             indicator_tiers, inverse_turkey, interpretation, snapshot,
-            score_version)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            score_version, it_json)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (now_kst_str(), trigger, total, total_tier,
          l1, l2, l3, div, tiers_j, int(inv_turkey), interp, snapshot_j,
-         SCORE_VERSION),
+         SCORE_VERSION, json.dumps(it, ensure_ascii=False)),
     )
     c.commit()
     c.close()
@@ -1570,8 +1576,50 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     return {
         "total_score": total, "total_tier": total_tier,
         "l1_score": l1, "l2_score": l2, "l3_score": l3, "div_score": div,
-        "indicators": inds, "inverse_turkey": inv_turkey,
+        "indicators": inds, "inverse_turkey": inv_turkey, "it": it,
         "interpretation": interp, "calculated_at": now_kst_str(),
+    }
+
+
+IT_STAGES = ["none", "observe", "alert", "detect"]
+IT_STAGE_KO = {"none": "없음", "observe": "관찰", "alert": "경계", "detect": "감지"}
+
+
+def _fragility_level(inds: dict):
+    """Fragility 0~1. PR 6 에서 Fragility 축이 생기면 그 값을 쓴다. 아직 없으면 None (승수 1.0)."""
+    f = inds.get("_fragility")
+    return f.get("value") if isinstance(f, dict) else None
+
+
+def inverse_turkey_v2(under: float, surface: float, frag, inds: dict) -> dict:
+    """IT 게이지 = max(0, 아래 − 표면) × (0.75 + 0.5F) × 100.  F 없으면 승수 1.0.
+
+    단계: 관찰  아래 ≥ 0.20 & 아래 > 표면
+          경계  아래 ≥ 0.30 & 표면 ≤ 0.35
+          감지  아래 ≥ 0.40 & 표면 ≤ 0.25
+          Fragility ≥ 0.70 이면 한 단계 상향(감지가 상한).
+    """
+    mult = 1.0 if frag is None else 0.75 + 0.5 * frag
+    gauge = round(max(0.0, under - surface) * mult * 100, 1)
+    idx = 0
+    if under >= 0.20 and under > surface:
+        idx = 1
+    if under >= 0.30 and surface <= 0.35:
+        idx = 2
+    if under >= 0.40 and surface <= 0.25:
+        idx = 3
+    upgraded = False
+    if frag is not None and frag >= 0.70 and 0 < idx < 3:
+        idx += 1
+        upgraded = True
+    top = sorted(((k, v) for k, v in inds.items()
+                  if v.get("layer") in (1, 2) and (v.get("pts") or 0) > 0),
+                 key=lambda kv: -kv[1]["pts"])[:3]
+    return {
+        "gauge": gauge, "under": round(under, 4), "surface": round(surface, 4),
+        "fragility": frag, "multiplier": round(mult, 3),
+        "stage": IT_STAGES[idx], "stage_ko": IT_STAGE_KO[IT_STAGES[idx]], "upgraded": upgraded,
+        "top": [{"key": k, "name": v["name"], "pts": v["pts"], "layer": v["layer"]} for k, v in top],
     }
 
 
@@ -1586,7 +1634,8 @@ def _tmrs_interpret(total, tier, l1, l2, l3, div, inv_turkey, inds) -> str:
     dom = max([("자금시장(Layer 1)", l1_sev),
                ("신용시장(Layer 2)", l2_sev),
                ("주식·변동성(Layer 3)", l3_sev)], key=lambda x: x[1])
-    stressed = [v["name"] for v in inds.values() if v["tier"] in ("stress", "crisis")]
+    stressed = [v["name"] for v in inds.values()
+                if v["tier"] in ("stress", "crisis") and (v.get("cap") or 0) > 0 and not v.get("stale")]
 
     if inv_turkey:
         return (
@@ -4389,6 +4438,7 @@ def signal_desk_data():
             "l3_score":       latest["l3_score"],
             "div_score":      latest["div_score"],
             "inverse_turkey": bool(latest["inverse_turkey"]),
+            "it": (json.loads(latest["it_json"]) if "it_json" in latest.keys() and latest["it_json"] else None),
             "interpretation": latest["interpretation"],
             "calculated_at":  latest["calculated_at"],
             "trigger":        latest["trigger"],
