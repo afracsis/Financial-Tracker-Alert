@@ -114,6 +114,7 @@ def _update_score_history() -> None:
         'it_gauge': (sd.get('it') or {}).get('gauge'),
         'it_stage': (sd.get('it') or {}).get('stage'),
         'it_under': (sd.get('it') or {}).get('under'),
+        'frag': (sd.get('fragility') or {}).get('value'),
         'lds': (sd.get('lds') or {}).get('composite'),
         'snap': {k: {'value': v.get('value'), 'tier': v.get('tier')} for k, v in snap.items()},
     }
