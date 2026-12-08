@@ -32,8 +32,7 @@ FRAG_SPEC: dict = {
     "credit_gap":       {"name": "민간 신용/GDP 갭 (BIS)",    "group": "부채 잔고", "src": ("gap", "QUSPAM770A"),                     "unit": "%p", "dir": 1,  "mode": "gap",         "chg": "pp", "freq": "Q"},
     "card_delinq":      {"name": "카드 연체율",               "group": "가계신용", "src": ("fred", "DRCCLACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_chargeoff":   {"name": "카드 상각률",               "group": "가계신용", "src": ("fred", "CORCCACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
-    "revolving":        {"name": "리볼빙 잔고",               "group": "가계신용", "src": ("fred", "REVOLSL"),                        "unit": "$B", "dir": 1,  "mode": "speed",       "chg": "pct", "freq": "M"},
-    "auto_loans":       {"name": "자동차 대출 잔고",           "group": "가계신용", "src": ("fred", "MVLOAS"),                         "unit": "$B", "dir": 1,  "mode": "speed",       "chg": "pct", "freq": "M"},
+    "revolving":        {"name": "리볼빙 잔고",               "group": "가계신용", "src": ("fred", "REVOLSL"),                        "unit": "$B", "div": 1000.0, "dir": 1,  "mode": "speed",       "chg": "pct", "freq": "M"},
     "new_car_sales":    {"name": "신차 판매 (연율, 백만대)",   "group": "가계신용", "src": ("fred", "TOTALSA"),                        "unit": "M",  "dir": -1, "mode": "speed",       "chg": "pct", "freq": "M"},
     "used_car_cpi":     {"name": "CPI 중고차",               "group": "가계신용", "src": ("fred", "CUSR0000SETA02"),                 "unit": "",   "dir": -1, "mode": "speed",       "chg": "pct", "freq": "M"},
 }
@@ -41,7 +40,8 @@ FRAG_SPEC: dict = {
 FRED_IDS = sorted({sid for v in FRAG_SPEC.values() for sid in v["src"][1:] if isinstance(sid, str)
                    and v["src"][0] in ("fred", "ratio", "gap")})
 
-STALE_DAYS = {"M": 100, "Q": 250}
+# 분기 자료 날짜는 분기 시작일 + 발표 시차(Z.1 약 2.5개월) → 다음 발표 직전 최대 ~270일
+STALE_DAYS = {"M": 100, "Q": 300}
 
 
 def _d(s: str) -> date:
@@ -180,6 +180,8 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
         try:
             if src[0] == "fred":
                 ser = get_series(src[1])
+                if spec.get("div"):  # 표시 단위 보정 (백만 달러 → 십억 달러)
+                    ser = [(d, v / spec["div"]) for d, v in ser]
             elif src[0] == "ratio":
                 ser = ratio_series(get_series(src[1]), get_series(src[2]), src[3])
             elif src[0] == "gap":

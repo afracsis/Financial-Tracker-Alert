@@ -1164,7 +1164,7 @@ TMRS_SPEC: dict = {
 }
 
 # 데이터 신선도 한도 (달력일 기준)
-_STALE_DAYS = {"D": 7, "W": 14, "M": 100, "Q": 250}
+_STALE_DAYS = {"D": 7, "W": 14, "M": 100, "Q": 300}
 
 
 def _lin_score(value: float, normal: float, crisis: float) -> float:
