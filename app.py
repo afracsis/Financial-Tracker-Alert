@@ -349,6 +349,7 @@ def init_db():
             date        TEXT NOT NULL,
             symbol      TEXT NOT NULL,
             dd          REAL,
+            dd_pct      REAL,
             put_iv      REAL,
             sigma_e     REAL,
             equity      REAL,
@@ -746,7 +747,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "srf_dw":         "SRF(상설 레포) 사용액 + Discount Window 주간 증가폭. 상시 잔액이 아니라 '새로 손을 벌리는 양'을 본다 — 은행·딜러의 긴급 조달 수요.",
     "term_premium":   "10년 국채 텀프리미엄(Kim-Wright, FRED THREEFYTP10). 장기채를 들고 있는 데 요구하는 보상 — 재정·인플레 불확실성과 국채 수요 약화를 반영. 수준(1%→2%)과 20영업일 상승폭(+0.10→+0.40%p) 중 큰 쪽으로 점수.",
     "auction":        "국채 입찰 수요(2·3·5·7·10·20·30년 이표채). 만기별 최신 입찰의 응찰률 하락, 프라이머리 딜러가 떠안은 비율 증가(Tail 대용)를 같은 만기 직전 6회 평균과 비교. 가장 약한 입찰이 점수, 다음 같은 만기 입찰까지 유지. 값은 0~100 수요 약화 지수.",
-    "ai_credit":      "AI 인프라 차입자(CoreWeave, Nebius, Oracle, SoftBank) 신용위험. CDS 대신 주가·부채로 Merton 부도거리(4σ 정상 → 1σ 위기)와 20% 외가격 풋 IV ÷ 실현변동성(1.0 → 1.6)을 7:3 으로 섞어 회사별 점수, 바스켓은 최약고리와 평균의 반반. 값은 가장 낮은 부도거리. 기사 CDS 는 data/manual/ai_cds.csv 에 넣으면 옆에 비교 표시(점수 미반영).",
+    "ai_credit":      "AI 인프라 차입자(CoreWeave, Nebius, Oracle, SoftBank) 신용위험. CDS 대신 주가·부채로 Merton 부도거리의 자기 과거 2년 백분위(중앙값 정상 → 하위 5% 위기)와 20% 외가격 풋 IV ÷ 실현변동성(1.0 → 1.6)을 7:3 으로 섞어 회사별 점수, 바스켓은 최약고리와 평균의 반반. 값은 가장 낮은 부도거리. 기사 CDS 는 data/manual/ai_cds.csv 에 넣으면 옆에 비교 표시(점수 미반영).",
     "ccc_oas":        "CCC 이하 등급 OAS. 가장 취약한 차입자의 조달 비용 — 부도 사이클이 가장 먼저 드러나는 곳.",
     "vix_term":       "VIX ÷ VIX3M. 평소엔 1 미만(중기 변동성이 더 비쌈). 1 이상 역전 = 당장의 공포가 중기보다 큼 — 헤지 수요 급증.",
     "vvix":           "VIX 의 변동성. VIX 자체는 낮아도 VVIX 가 오르면 꼬리 헤지 수요가 쌓이는 중.",
@@ -786,7 +787,7 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "srf_dw":         ["< $0.5B",   "$0.5 ~ 5B",  "$5 ~ 20B",    "> $20B"],
     "term_premium":   ["s = 0",     "s < 0.4",    "s 0.4 ~ 1",   "≥ 2.0% 또는 20일 +0.40%p"],
     "auction":        ["평균 이상", "약간 약함",  "응찰률 −7.5% 또는 딜러 +5%p", "응찰률 −15% 또는 딜러 +10%p"],
-    "ai_credit":      ["s = 0 (DD ≥ 4)", "s < 0.4",  "s 0.4 ~ 1",  "DD ≤ 1"],
+    "ai_credit":      ["DD 백분위 ≥ 50", "s < 0.4",  "s 0.4 ~ 1",  "DD 하위 5%"],
     "ccc_oas":        ["< 900bp",   "900 ~ 1,100bp","1,100 ~ 1,500bp","> 1,500bp"],
     "vix_term":       ["< 0.90",    "0.90 ~ 1.00","1.00 ~ 1.10", "> 1.10"],
     "vvix":           ["< 90",      "90 ~ 110",   "110 ~ 140",   "> 140"],
@@ -1244,9 +1245,9 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     for r in ai_rows:
         if r["dd"] is None and r["put_iv"] is None:
             continue
-        s_i = _ai_credit_score(r["dd"], r["put_iv"], r["sigma_e"])
+        s_i = _ai_credit_score(r["dd_pct"], r["put_iv"], r["sigma_e"])
         members.append(dict(symbol=r["symbol"], name=AI_CREDIT_NAMES.get(r["symbol"], r["symbol"]),
-                            dd=r["dd"], put_iv=r["put_iv"], sigma_e=r["sigma_e"], s=s_i, date=r["date"],
+                            dd=r["dd"], dd_pct=r["dd_pct"], put_iv=r["put_iv"], sigma_e=r["sigma_e"], s=s_i, date=r["date"],
                             put_strike=r["put_strike"], put_expiry=r["put_expiry"]))
     if members:
         s_max = max(m["s"] for m in members)
@@ -1257,7 +1258,9 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         cds = {c["name"]: c for c in load_ai_cds_manual()}
         notes = []
         for m in sorted(members, key=lambda m: -m["s"]):
-            line = f"{m['name']}: 부도거리 {m['dd'] if m['dd'] is not None else '—'}"
+            line = f"{m['name']}: 부도거리 {m['dd'] if m['dd'] is not None else '—'}σ"
+            if m["dd_pct"] is not None:
+                line += f" (자기 과거 {m['dd_pct']:.0f}%ile)"
             if m["put_iv"]:
                 line += f", 20%↓ 풋 IV {m['put_iv']*100:.0f}% (실현 {m['sigma_e']*100:.0f}%)"
             line += f" → s={m['s']:.2f}"
@@ -3269,6 +3272,12 @@ def fetch_treasury_auctions(days: int = 800) -> list[dict]:
         except Exception as e:
             td_err.append(f"{url.split('/TA_WS/')[1][:40]}: {str(e)[:120]}")
     td = [a for a in (_parse_auction(r) for r in td_raw) if a]
+    if td_raw and not td:
+        smp = td_raw[0]
+        td_err.append("parse0 sample: " + json.dumps({k: smp.get(k) for k in list(smp.keys())
+                                                         if any(x in k.lower() for x in
+                                                                ("term", "type", "tips", "float", "cover",
+                                                                 "dealer", "indirect", "direct", "date"))})[:900])
 
     merged: dict = {}
     for a in fd + td:   # 같은 (cusip, 입찰일)이면 TreasuryDirect 값이 덮어씀
@@ -3377,6 +3386,33 @@ def merton_dd(equity: float, debt_point: float, sigma_e: float, mu: float = 0.04
     return round((math.log(V / debt_point) + (mu - 0.5 * sigma_v ** 2) * T) / (sigma_v * math.sqrt(T)), 3)
 
 
+def _bs_put(S, K, T, r, sig):
+    import math
+    d1 = (math.log(S / K) + (r + 0.5 * sig * sig) * T) / (sig * math.sqrt(T))
+    d2 = d1 - sig * math.sqrt(T)
+    return K * math.exp(-r * T) * _norm_cdf(-d2) - S * _norm_cdf(-d1)
+
+
+def implied_vol_put(price, S, K, T, r=0.04) -> float | None:
+    """풋 가격 → Black-Scholes IV (이분법). yfinance 의 impliedVolatility 는 장외 시간에 0.125 같은
+    자리표시값을 주는 경우가 있어 호가 중간값으로 직접 계산한다."""
+    if not price or price <= 0 or T <= 0:
+        return None
+    intrinsic = max(K * __import__("math").exp(-r * T) - S, 0.0)
+    if price <= intrinsic + 1e-9:
+        return None
+    lo, hi = 0.01, 5.0
+    if _bs_put(S, K, T, r, hi) < price:
+        return None
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if _bs_put(S, K, T, r, mid) > price:
+            hi = mid
+        else:
+            lo = mid
+    return round((lo + hi) / 2, 4)
+
+
 def _bs_row(df, *names):
     for n in names:
         if n in df.index:
@@ -3389,13 +3425,18 @@ def _bs_row(df, *names):
 def _fetch_ai_credit_one(sym: str) -> dict | None:
     import math
     t = yf.Ticker(sym)
-    hist = t.history(period="1y", interval="1d")
-    if hist is None or len(hist) < 60:
+    hist = t.history(period="3y", interval="1d")
+    if hist is None or len(hist) < 120:
         return None
     closes = [float(c) for c in hist["Close"].tolist() if c == c]
-    rets = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes)) if closes[i - 1] > 0]
-    mean = sum(rets) / len(rets)
-    sigma_e = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(252)
+    all_rets = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes)) if closes[i - 1] > 0]
+
+    def _sig(rs):
+        m = sum(rs) / len(rs)
+        return math.sqrt(sum((x - m) ** 2 for x in rs) / (len(rs) - 1)) * math.sqrt(252)
+
+    win = min(252, len(all_rets))
+    sigma_e = _sig(all_rets[-win:])
     price = closes[-1]
 
     equity = None
@@ -3429,7 +3470,21 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
             debt_point = 0.75 * tot
     dd = merton_dd(equity, debt_point, sigma_e) if equity and debt_point else None
 
-    # 외가격 풋 IV: 만기 25~90일, 행사가 현재가 80% 근처
+    # 자기 과거 대비 위치: 같은 부채·주식수로 과거 주가와 롤링 σ 를 넣어 DD 이력을 만들고
+    # 현재 DD 의 백분위를 구한다. AI 주는 변동성이 커서 절대 DD 가 늘 낮으므로 '변화'를 본다.
+    dd_pct = None
+    if dd is not None and price > 0 and len(all_rets) >= 160:
+        shares = equity / price
+        w = min(252, len(all_rets) - 60)
+        hist_dd = []
+        for i in range(w, len(all_rets) + 1):
+            d_i = merton_dd(shares * closes[i], debt_point, _sig(all_rets[i - w:i]))
+            if d_i is not None:
+                hist_dd.append(d_i)
+        if len(hist_dd) >= 60:
+            dd_pct = round(sum(1 for x in hist_dd if x <= dd) / len(hist_dd) * 100, 1)
+
+    # 외가격 풋 IV: 만기 25~90일, 행사가 현재가 80% 근처. 호가 중간값으로 IV 직접 계산
     put_iv = put_strike = put_expiry = None
     try:
         today = now_kst().date()
@@ -3437,12 +3492,21 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
                 if 25 <= (datetime.strptime(e, "%Y-%m-%d").date() - today).days <= 90]
         if exps:
             put_expiry = exps[0]
+            T = (datetime.strptime(put_expiry, "%Y-%m-%d").date() - today).days / 365.0
             puts = t.option_chain(put_expiry).puts
-            puts = puts[(puts["impliedVolatility"] > 0.01) & (puts["strike"] < price)]
-            if not puts.empty:
-                idx = (puts["strike"] - 0.8 * price).abs().idxmin()
-                put_iv = round(float(puts.loc[idx, "impliedVolatility"]), 4)
-                put_strike = float(puts.loc[idx, "strike"])
+            puts = puts[(puts["strike"] < price) & (puts["strike"] > 0.6 * price)]
+            best = None
+            for _, row in puts.iterrows():
+                bid, ask, last = row.get("bid") or 0, row.get("ask") or 0, row.get("lastPrice") or 0
+                px = (bid + ask) / 2 if bid > 0 and ask > 0 else last
+                if not px or px <= 0:
+                    continue
+                gap = abs(row["strike"] - 0.8 * price)
+                if best is None or gap < best[0]:
+                    best = (gap, float(row["strike"]), float(px))
+            if best:
+                put_strike = best[1]
+                put_iv = implied_vol_put(best[2], price, put_strike, T)
     except Exception as exc:
         log.debug(f"[AI credit] {sym} 옵션 조회 실패: {exc}")
 
@@ -3451,7 +3515,7 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
         cur_code = t.fast_info["currency"]
     except Exception:
         pass
-    return dict(date=hist.index[-1].date().isoformat(), symbol=sym, dd=dd, put_iv=put_iv,
+    return dict(date=hist.index[-1].date().isoformat(), symbol=sym, dd=dd, dd_pct=dd_pct, put_iv=put_iv,
                 sigma_e=round(sigma_e, 4), equity=equity, debt_point=debt_point,
                 put_strike=put_strike, put_expiry=put_expiry, currency=cur_code)
 
@@ -3470,12 +3534,14 @@ def refresh_ai_credit() -> int:
         if not r:
             FETCH_DIAG.setdefault("ai_credit", {})[sym] = "no data"
             continue
-        FETCH_DIAG.setdefault("ai_credit", {})[sym] = {k: r[k] for k in ("date", "dd", "put_iv", "sigma_e")}
+        FETCH_DIAG.setdefault("ai_credit", {})[sym] = {k: r[k] for k in ("date", "dd", "dd_pct", "put_iv",
+                                                                         "put_strike", "sigma_e", "debt_point",
+                                                                         "equity")}
         conn = get_db()
         conn.execute(
-            "INSERT OR REPLACE INTO ai_credit (date, symbol, dd, put_iv, sigma_e, equity, debt_point, "
-            "put_strike, put_expiry, currency, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (r["date"], sym, r["dd"], r["put_iv"], r["sigma_e"], r["equity"], r["debt_point"],
+            "INSERT OR REPLACE INTO ai_credit (date, symbol, dd, dd_pct, put_iv, sigma_e, equity, debt_point, "
+            "put_strike, put_expiry, currency, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (r["date"], sym, r["dd"], r["dd_pct"], r["put_iv"], r["sigma_e"], r["equity"], r["debt_point"],
              r["put_strike"], r["put_expiry"], r["currency"], now_kst_str()),
         )
         conn.commit()
@@ -3506,9 +3572,10 @@ def load_ai_cds_manual() -> list[dict]:
     return list(latest.values())
 
 
-def _ai_credit_score(dd, put_iv, sigma_e) -> float:
-    """회사별 s: 부도거리 4→1 선형 70% + (풋 IV ÷ 실현변동성) 1.0→1.6 선형 30%. IV 없으면 DD 만."""
-    s_dd = _lin_score(dd, 4.0, 1.0) if dd is not None else None
+def _ai_credit_score(dd_pct, put_iv, sigma_e) -> float:
+    """회사별 s: 부도거리의 자기 과거 백분위 50→5 선형 70% + (풋 IV ÷ 실현변동성) 1.0→1.6 선형 30%.
+    IV 없으면 DD 만. 절대 DD 는 표시만 (고변동 AI 주는 평소에도 1~3σ)."""
+    s_dd = _lin_score(dd_pct, 50.0, 5.0) if dd_pct is not None else None
     s_iv = _lin_score(put_iv / sigma_e, 1.0, 1.6) if (put_iv and sigma_e) else None
     if s_dd is None:
         return s_iv or 0.0
