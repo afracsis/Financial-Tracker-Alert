@@ -1,5 +1,9 @@
 # Financial Tracker — Scoring Logic
 
+> **⚠ 2026-12-08 구현 기준 변경**: 점수 산식·지표 구성·임계값의 현재 기준은
+> [`docs/decisions/2026-12-08-tmrs-v2-redesign.md`](docs/decisions/2026-12-08-tmrs-v2-redesign.md) (TMRS v2 · Lindy Distance v2 · Inverse Turkey v2 · Fragility 축)입니다.
+> 이 문서의 철학(3-Layer 시장 구조, Power Law, 사전 포착)은 유지되며, Category 3~4 의 수치·가중치는 위 ADR 이 우선합니다.
+
 > **Reference Document for Scoring Book Dashboard**  
 > 본 문서는 Financial Tracker 앱 내 Scoring Book 대시보드의 logic backbone 입니다. 시장 시그널 탐지를 1차 목적으로 하며, 자산 배분과 포지션 관리는 의도적으로 본 시스템 범위 밖입니다.
 

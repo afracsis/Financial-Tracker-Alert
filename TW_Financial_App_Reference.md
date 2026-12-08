@@ -123,6 +123,10 @@ Long End (1Y~10Y) — 구조적 USD shortage 구간
 
 ## 3. Risk Scoring Engine — TMRS (TW Macro Risk Score)
 
+> **2026-12-08 대체됨**: 이 절(4-Layer 40/30/20/10)은 초기 구상입니다. 현재 구현은 TMRS v2
+> (L1 배관 45 / L2 신용 30 / L3 시장 반응 15 / Divergence 10, 연속 점수, 유효 cap 기준 100점 환산)와
+> 별도 Fragility 축, Lindy Distance v2, Inverse Turkey v2 입니다. 기준 문서: `docs/decisions/2026-12-08-tmrs-v2-redesign.md`.
+
 ### 3.1 설계 철학
 
 기존 시중 risk scoreboard의 결함:
@@ -452,6 +456,7 @@ financial_app/
 ## 9. 변경 이력
 
 - 2026-04-08: 초판 작성. Fed Data, Market Data, TMRS, Portfolio, Event Response 5개 모듈 정리.
+- 2026-12-08: TMRS v2 · LDS v2 · Inverse Turkey v2 · Fragility 축으로 재설계 (PR #27~#33). 3절은 `docs/decisions/2026-12-08-tmrs-v2-redesign.md` 로 대체.
 
 ---
 

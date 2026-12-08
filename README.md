@@ -1,8 +1,12 @@
 # Financial Market Tracker — 전체 소스 코드
 
 ## 프로젝트 개요
-한국어 금융 시장 대시보드 (Flask + SQLite + Gunicorn)
-배포 URL: https://financial-tracker-alert.replit.app
+한국어 금융 시장 대시보드 (Flask + SQLite)
+
+> **운영 체제 (2026-12-08~)**: Replit 배포는 쓰지 않습니다. GitHub Actions 가 매일 07:15 KST 에
+> `scripts/generate_snapshot.py` 로 `docs/data/*.json` 을 만들고 GitHub Pages(`docs/`)로 봅니다.
+> 텔레그램 알람은 쓰지 않습니다. 점수 체계(TMRS v2 · LDS v2 · Inverse Turkey v2 · Fragility)는
+> [`docs/decisions/2026-12-08-tmrs-v2-redesign.md`](docs/decisions/2026-12-08-tmrs-v2-redesign.md) 가 기준 문서입니다. 아래 파일 구조·알람 절은 과거 기록입니다.
 
 ## 파일 구조
 ```
