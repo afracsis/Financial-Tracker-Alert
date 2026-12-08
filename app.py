@@ -316,7 +316,7 @@ def init_db():
     log.info("Phase 2 지표 테이블 준비 완료 (skew_index, discount_window, tga_balance, sofr_90d)")
 
     # ── TMRS v2 (2026-12-08): IORB, AA CP (FRED 자동) ───────────
-    for _t in ("iorb", "aa_fred"):
+    for _t in ("iorb", "aa_fred", "term_premium"):
         conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {_t} (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -325,6 +325,40 @@ def init_db():
                 fetched_at TEXT    NOT NULL
             )
         """)
+
+    # ── TMRS v2 PR 2: CCC OAS / yfinance 종가 / 국채 입찰 ─────────
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ccc_oas (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            date       TEXT    NOT NULL UNIQUE,
+            oas_bp     REAL    NOT NULL,
+            fetched_at TEXT    NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS yf_close (
+            symbol     TEXT NOT NULL,
+            date       TEXT NOT NULL,
+            close      REAL NOT NULL,
+            fetched_at TEXT NOT NULL,
+            PRIMARY KEY (symbol, date)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS treasury_auctions (
+            cusip          TEXT NOT NULL,
+            auction_date   TEXT NOT NULL,
+            term           TEXT NOT NULL,
+            security_term  TEXT,
+            bid_to_cover   REAL,
+            dealer_pct     REAL,
+            indirect_pct   REAL,
+            direct_pct     REAL,
+            high_yield     REAL,
+            fetched_at     TEXT NOT NULL,
+            PRIMARY KEY (cusip, auction_date)
+        )
+    """)
 
     # ── RP / RRP 오퍼레이션 결과 테이블 ─────────────────────────────
     conn.execute("""
@@ -694,6 +728,12 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "sofr_effr":      "담보(SOFR)·무담보(EFFR) 금리 괴리. 확대 시 단기 자금시장 스트레스 — 은행 간 신뢰 약화 신호.",
     "sofr_iorb":      "SOFR − 지준부리(IORB). SOFR 가 IORB 위로 올라가면 은행이 지준을 레포로 내보낼 유인이 생길 만큼 레포 자금이 귀한 상태 — 레포 배관 압력.",
     "srf_dw":         "SRF(상설 레포) 사용액 + Discount Window 주간 증가폭. 상시 잔액이 아니라 '새로 손을 벌리는 양'을 본다 — 은행·딜러의 긴급 조달 수요.",
+    "term_premium":   "10년 국채 텀프리미엄(Kim-Wright, FRED THREEFYTP10). 장기채를 들고 있는 데 요구하는 보상 — 재정·인플레 불확실성과 국채 수요 약화를 반영. 수준(1%→2%)과 20영업일 상승폭(+0.10→+0.40%p) 중 큰 쪽으로 점수.",
+    "auction":        "국채 입찰 수요(2·3·5·7·10·20·30년 이표채). 만기별 최신 입찰의 응찰률 하락, 프라이머리 딜러가 떠안은 비율 증가(Tail 대용)를 같은 만기 직전 6회 평균과 비교. 가장 약한 입찰이 점수, 다음 같은 만기 입찰까지 유지. 값은 0~100 수요 약화 지수.",
+    "ccc_oas":        "CCC 이하 등급 OAS. 가장 취약한 차입자의 조달 비용 — 부도 사이클이 가장 먼저 드러나는 곳.",
+    "vix_term":       "VIX ÷ VIX3M. 평소엔 1 미만(중기 변동성이 더 비쌈). 1 이상 역전 = 당장의 공포가 중기보다 큼 — 헤지 수요 급증.",
+    "vvix":           "VIX 의 변동성. VIX 자체는 낮아도 VVIX 가 오르면 꼬리 헤지 수요가 쌓이는 중.",
+    "kre_spy":        "지역은행 ETF(KRE)의 S&P500 대비 20영업일 상대수익률. 예금 이탈·상업용 부동산 부실 등 은행 자금 압력이 주식시장에 반영되는 창.",
     "hyg_dd20":       "HYG 20거래일 고점 대비 낙폭. 일간 노이즈 대신 누적 하락 — HY 시장 유동성 압박의 지속성.",
     "cp_aa_spread":   "A2/P2 CP − AA 금리차. 확대 시 비은행 기업의 단기 조달 비용 급등 — CP 시장 경색.",
     "rrp":            "[참고 · cap=0] Fed RRP 잔고. QT 이후 0 근처가 새로운 정상이라 점수에서 제외하고 표시만 한다.",
@@ -727,6 +767,12 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "sofr_effr":      ["< 0bp",     "0 ~ 3bp",    "3 ~ 8bp",     "> 8bp"],
     "sofr_iorb":      ["≤ 0bp",     "0 ~ 5bp",    "5 ~ 15bp",    "> 15bp"],
     "srf_dw":         ["< $0.5B",   "$0.5 ~ 5B",  "$5 ~ 20B",    "> $20B"],
+    "term_premium":   ["s = 0",     "s < 0.4",    "s 0.4 ~ 1",   "≥ 2.0% 또는 20일 +0.40%p"],
+    "auction":        ["평균 이상", "약간 약함",  "응찰률 −7.5% 또는 딜러 +5%p", "응찰률 −15% 또는 딜러 +10%p"],
+    "ccc_oas":        ["< 900bp",   "900 ~ 1,100bp","1,100 ~ 1,500bp","> 1,500bp"],
+    "vix_term":       ["< 0.90",    "0.90 ~ 1.00","1.00 ~ 1.10", "> 1.10"],
+    "vvix":           ["< 90",      "90 ~ 110",   "110 ~ 140",   "> 140"],
+    "kre_spy":        ["> -3%",     "-3 ~ -7%",   "-7 ~ -15%",   "< -15%"],
     "hyg_dd20":       ["> -1.0%",   "-1.0 ~ -2.5%","-2.5 ~ -5.0%","< -5.0%"],
     "cp_aa_spread":   ["< 20bp",    "20 ~ 35bp",  "35 ~ 50bp",   "> 50bp"],
     "rrp":            ["> $100B",   "$50 ~ 100B",  "$10 ~ 50B",   "< $10B"],
@@ -946,15 +992,21 @@ TMRS_SPEC: dict = {
     "move":          {"layer": 1, "cap": 5},
     "tga":           {"layer": 1, "cap": 3},
     "sofr_term":     {"layer": 1, "cap": 3},
+    "auction":       {"layer": 1, "cap": 4},
+    "term_premium":  {"layer": 1, "cap": 4},
     # L2 신용
     "single_b_oas":  {"layer": 2, "cap": 6},
+    "ccc_oas":       {"layer": 2, "cap": 5},
     "hy_oas":        {"layer": 2, "cap": 4},
     "hyg_dd20":      {"layer": 2, "cap": 4},
     "ig_oas":        {"layer": 2, "cap": 3},
     "lqd_daily":     {"layer": 2, "cap": 2},
     # L3 시장 반응
     "vix":           {"layer": 3, "cap": 4},
+    "vix_term":      {"layer": 3, "cap": 4},
+    "vvix":          {"layer": 3, "cap": 3},
     "skew":          {"layer": 3, "cap": 3},
+    "kre_spy":       {"layer": 3, "cap": 3},
 }
 
 # 데이터 신선도 한도 (달력일 기준)
@@ -967,6 +1019,17 @@ def _lin_score(value: float, normal: float, crisis: float) -> float:
         return 0.0
     s = (value - normal) / (crisis - normal)
     return round(max(0.0, min(1.0, s)), 4)
+
+
+def _tier_from_s(s: float) -> str:
+    """복합 지표용 색 등급: s=0 정상, 0~0.4 주의, 0.4~1 스트레스, 1 위기."""
+    if s <= 0:
+        return "normal"
+    if s < 0.4:
+        return "watch"
+    if s < 1.0:
+        return "stress"
+    return "crisis"
 
 
 def _is_stale(date_str, freq: str) -> bool:
@@ -1060,6 +1123,31 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _tier(abs(v), [(5, "normal"), (15, "watch"), (30, "stress"), (None, "crisis")]),
             _lin_score(abs(v), 5, 30), sofr["date"])
 
+    # 1-g. 10Y 텀프리미엄 (Kim-Wright, %) — 수준 + 20영업일 변화
+    tp_rows = conn.execute("SELECT date, value FROM term_premium ORDER BY date DESC LIMIT 21").fetchall()
+    if tp_rows:
+        lvl = tp_rows[0]["value"]
+        chg = round(lvl - tp_rows[-1]["value"], 3) if len(tp_rows) >= 21 else None
+        s_l = _lin_score(lvl, 1.0, 2.0)
+        s_c = _lin_score(chg, 0.10, 0.40) if chg is not None else 0.0
+        s = max(s_l, s_c)
+        add("term_premium", "10Y 텀프리미엄", 1, 4, round(lvl, 3), "%",
+            _tier_from_s(s), s, tp_rows[0]["date"], freq="W", chg20=chg,
+            note=[f"수준 {lvl:.2f}% (s={s_l:.2f}) · 20영업일 변화 "
+                  + (f"{chg:+.2f}%p (s={s_c:.2f})" if chg is not None else "—")])
+
+    # 1-h. 국채 입찰 — 만기별 최신 입찰 중 가장 약한 것. 다음 같은 만기 입찰까지 유지
+    panel = _auction_panel(conn)
+    recent = [a for a in panel if not _is_stale(a["date"], "M")]
+    if recent:
+        worst = max(recent, key=lambda a: (a["s"], a["date"]))
+        latest = max(recent, key=lambda a: a["date"])
+        add("auction", "국채 입찰 수요", 1, 4, round(worst["s"] * 100, 1), "",
+            _tier_from_s(worst["s"]), worst["s"], latest["date"], freq="M",
+            worst_term=worst["term"],
+            note=[a["memo"] for a in sorted(recent, key=lambda a: a["date"], reverse=True)],
+            auctions=recent)
+
     # 참고: RRP 잔고 — 0 근처가 새로운 정상. 표시만 (cap 0)
     rrp = conn.execute("SELECT date, total_amt_billions FROM nyfed_rrp ORDER BY date DESC LIMIT 1").fetchone()
     if rrp and rrp["total_amt_billions"] is not None:
@@ -1082,6 +1170,13 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         add("single_b_oas", "Single-B OAS", 2, 6, v, "bp",
             _tier(v, [(350, "normal"), (450, "watch"), (600, "stress"), (None, "crisis")]),
             _lin_score(v, 350, 600), sb_row["date"])
+
+    ccc_row = conn.execute("SELECT date, oas_bp FROM ccc_oas ORDER BY date DESC LIMIT 1").fetchone()
+    if ccc_row and ccc_row["oas_bp"]:
+        v = ccc_row["oas_bp"]
+        add("ccc_oas", "CCC OAS", 2, 5, v, "bp",
+            _tier(v, [(900, "normal"), (1100, "watch"), (1500, "stress"), (None, "crisis")]),
+            _lin_score(v, 900, 1500), ccc_row["date"])
 
     ig_row = conn.execute("SELECT date, oas_bp FROM ig_oas ORDER BY date DESC LIMIT 1").fetchone()
     if ig_row and ig_row["oas_bp"]:
@@ -1163,6 +1258,41 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _tier(v, [(130, "normal"), (145, "watch"), (160, "stress"), (None, "crisis")]),
             _lin_score(v, 130, 160), _skew["date"])
 
+    def _closes(sym, n):
+        return _c.execute("SELECT date, close FROM yf_close WHERE symbol=? ORDER BY date DESC LIMIT ?",
+                          (sym, n)).fetchall()
+
+    # VIX ÷ VIX3M — 1 이상이면 기간구조 역전 (단기 공포 > 중기)
+    vx = {r["date"]: r["close"] for r in _closes("^VIX", 10)}
+    v3 = _closes("^VIX3M", 10)
+    common = [r for r in v3 if r["date"] in vx and r["close"]]
+    if common:
+        d0 = common[0]["date"]
+        v = round(vx[d0] / common[0]["close"], 3)
+        add("vix_term", "VIX ÷ VIX3M", 3, 4, v, "",
+            _tier(v, [(0.90, "normal"), (1.00, "watch"), (1.10, "stress"), (None, "crisis")]),
+            _lin_score(v, 0.90, 1.10), d0,
+            note=[f"VIX {vx[d0]:.2f} / VIX3M {common[0]['close']:.2f}" + (" · 역전" if v >= 1 else "")])
+
+    vv = _closes("^VVIX", 1)
+    if vv:
+        v = round(vv[0]["close"], 2)
+        add("vvix", "VVIX", 3, 3, v, "",
+            _tier(v, [(90, "normal"), (110, "watch"), (140, "stress"), (None, "crisis")]),
+            _lin_score(v, 90, 140), vv[0]["date"])
+
+    # KRE ÷ SPY 20영업일 상대수익률 — 지역은행(예금·CRE) 압력
+    spy = {r["date"]: r["close"] for r in _closes("SPY", 40)}
+    kre = [r for r in _closes("KRE", 40) if r["date"] in spy and spy[r["date"]]]
+    if len(kre) >= 21:
+        r0 = kre[0]["close"] / spy[kre[0]["date"]]
+        r20 = kre[20]["close"] / spy[kre[20]["date"]]
+        v = round((r0 / r20 - 1) * 100, 2)
+        add("kre_spy", "KRE ÷ SPY (20일)", 3, 3, v, "%",
+            _tier(-v, [(3, "normal"), (7, "watch"), (15, "stress"), (None, "crisis")]),
+            _lin_score(-v, 3, 15), kre[0]["date"],
+            note=[f"지역은행 ETF가 S&P500 대비 20영업일간 {v:+.2f}%"])
+
     # 참고: MOVE/VIX 비율 — Divergence 보조 표시 (cap 0)
     if _vix_val and "move" in inds and inds["move"]["value"]:
         ratio = round(inds["move"]["value"] / _vix_val, 2)
@@ -1238,7 +1368,8 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
              "percentile": v.get("percentile"), "date": v.get("date"),
              "score": v.get("score"), "pts": v.get("pts"), "stale": v.get("stale"),
              "freq": v.get("freq"),
-             **{x: v[x] for x in ("aa_source", "dw_level_b", "dw_chg_b", "srf_b") if x in v}}
+             **{x: v[x] for x in ("aa_source", "dw_level_b", "dw_chg_b", "srf_b",
+                                  "note", "chg20", "worst_term", "auctions") if x in v}}
          for k, v in inds.items()},
         ensure_ascii=False,
     )
@@ -1477,6 +1608,14 @@ def start_scheduler() -> BackgroundScheduler:
     # TMRS v2: IORB / AA CP — 매일 07:06 / 22:06 KST
     scheduler.add_job(refresh_iorb, trigger=CronTrigger(hour="7,22", minute="6", timezone="Asia/Seoul"),
                       id="refresh_iorb")
+    scheduler.add_job(refresh_ccc_oas, trigger=CronTrigger(hour="7,22", minute="7", timezone="Asia/Seoul"),
+                      id="refresh_ccc_oas")
+    scheduler.add_job(refresh_term_premium, trigger=CronTrigger(hour="7", minute="8", timezone="Asia/Seoul"),
+                      id="refresh_term_premium")
+    scheduler.add_job(refresh_treasury_auctions, trigger=CronTrigger(hour="3,7", minute="9", timezone="Asia/Seoul"),
+                      id="refresh_treasury_auctions")
+    scheduler.add_job(refresh_yf_closes, trigger=CronTrigger(hour="7,22", minute="10", timezone="Asia/Seoul"),
+                      id="refresh_yf_closes")
     scheduler.add_job(refresh_aa_cp, trigger=CronTrigger(hour="7,22", minute="6", timezone="Asia/Seoul"),
                       id="refresh_aa_cp")
 
@@ -2907,6 +3046,234 @@ def refresh_aa_cp(limit: int = 60) -> int:
     return 0
 
 
+# ── TMRS v2 PR 2: 신규 시장 데이터 ───────────────────────────────
+
+def refresh_ccc_oas() -> int:
+    """FRED BAMLH0A3HYC (CCC 이하 US HY OAS, %) → ccc_oas (bp)."""
+    conn = get_db()
+    count = conn.execute("SELECT COUNT(*) FROM ccc_oas").fetchone()[0]
+    conn.close()
+    rows = fetch_fred_observations("BAMLH0A3HYC", limit=1000 if count == 0 else 10)
+    if rows:
+        return _upsert_oas_table("ccc_oas", rows)
+    log.warning("[CCC OAS] FRED 응답 없음")
+    return 0
+
+
+def refresh_term_premium() -> int:
+    """FRED THREEFYTP10 (Kim-Wright 10년 텀프리미엄, %) → term_premium."""
+    conn = get_db()
+    count = conn.execute("SELECT COUNT(*) FROM term_premium").fetchone()[0]
+    conn.close()
+    rows = fetch_fred_observations("THREEFYTP10", limit=1000 if count == 0 else 40)
+    if rows:
+        return upsert_observations("term_premium", rows)
+    log.warning("[Term Premium] FRED THREEFYTP10 응답 없음")
+    return 0
+
+
+# L3 시장 반응 + 향후 LDS σ 계산용 종가. 비어 있으면 2년 backfill.
+YF_CLOSE_SYMBOLS = ("^VIX", "^VIX3M", "^VVIX", "KRE", "SPY")
+
+
+def refresh_yf_closes(symbols=YF_CLOSE_SYMBOLS) -> int:
+    """yfinance 일별 종가 → yf_close (symbol, date). 최근 값은 덮어써서 장중 값 교정."""
+    if not _yf_available:
+        log.warning("[yf_close] yfinance 미설치")
+        return 0
+    total = 0
+    for sym in symbols:
+        try:
+            conn = get_db()
+            n = conn.execute("SELECT COUNT(*) FROM yf_close WHERE symbol=?", (sym,)).fetchone()[0]
+            conn.close()
+            hist = yf.Ticker(sym).history(period="2y" if n == 0 else "1mo", interval="1d")
+            if hist is None or hist.empty:
+                log.warning(f"[yf_close] {sym} 응답 없음")
+                continue
+            conn = get_db()
+            for ts, row in hist.iterrows():
+                c = row.get("Close")
+                if c is None or c != c:   # NaN
+                    continue
+                conn.execute(
+                    "INSERT OR REPLACE INTO yf_close (symbol, date, close, fetched_at) VALUES (?,?,?,?)",
+                    (sym, ts.date().isoformat(), round(float(c), 4), now_kst_str()),
+                )
+                total += 1
+            conn.commit()
+            conn.close()
+            log.info(f"[yf_close] {sym}: {len(hist)}건 (최신 {hist.index[-1].date()})")
+            FETCH_DIAG.setdefault("yf_close", {})[sym] = str(hist.index[-1].date())
+        except Exception as exc:
+            log.error(f"[yf_close] {sym} 수집 오류: {exc}")
+    return total
+
+
+# 수집 진단 (signal-desk.json 의 fetch_diag 로 노출 — Actions 로그 없이 검증용)
+FETCH_DIAG: dict = {}
+
+# 국채 입찰 — 이표채(명목) 만기만. TIPS·FRN 제외. 재발행은 원 만기로 묶음.
+AUCTION_TERMS = ("2-Year", "3-Year", "5-Year", "7-Year", "10-Year", "20-Year", "30-Year")
+_FISCALDATA_AUCTIONS = ("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+                        "v1/accounting/od/auctions_query")
+
+
+def _pick(rec: dict, *keys):
+    """FiscalData(snake_case)·TreasuryDirect(camelCase) 필드명 차이를 흡수."""
+    for k in keys:
+        v = rec.get(k)
+        if v not in (None, "", "null", "N/A"):
+            return v
+    return None
+
+
+def _num(v):
+    try:
+        return float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_auction(rec: dict) -> dict | None:
+    if str(_pick(rec, "inflation_index_security", "tips") or "").lower() in ("yes", "y", "true"):
+        return None
+    if str(_pick(rec, "floating_rate", "floatingRate") or "").lower() in ("yes", "y", "true"):
+        return None
+    if str(_pick(rec, "security_type", "securityType") or "") not in ("Note", "Bond"):
+        return None
+    term = _pick(rec, "original_security_term", "originalSecurityTerm", "security_term", "securityTerm")
+    if term not in AUCTION_TERMS:
+        return None
+    btc = _num(_pick(rec, "bid_to_cover_ratio", "bidToCoverRatio"))
+    if not btc:
+        return None   # 아직 결과가 안 나온 예정 입찰
+    pd_ = _num(_pick(rec, "primary_dealer_accepted", "primaryDealerAccepted"))
+    ind = _num(_pick(rec, "indirect_bidder_accepted", "indirectBidderAccepted"))
+    dr  = _num(_pick(rec, "direct_bidder_accepted", "directBidderAccepted"))
+    comp = sum(x for x in (pd_, ind, dr) if x)
+    if not comp or pd_ is None:
+        return None
+    adate = str(_pick(rec, "auction_date", "auctionDate"))[:10]
+    return {
+        "cusip": _pick(rec, "cusip"), "auction_date": adate, "term": term,
+        "security_term": _pick(rec, "security_term", "securityTerm"),
+        "bid_to_cover": round(btc, 3),
+        "dealer_pct": round(pd_ / comp * 100, 2),
+        "indirect_pct": round((ind or 0) / comp * 100, 2),
+        "direct_pct": round((dr or 0) / comp * 100, 2),
+        "high_yield": _num(_pick(rec, "high_yield", "highYield")),
+    }
+
+
+def fetch_treasury_auctions(days: int = 800) -> list[dict]:
+    """Treasury FiscalData 입찰 결과 (기본 ~2년). 실패 시 TreasuryDirect API 폴백."""
+    start = (now_kst().date() - timedelta(days=days)).isoformat()
+    recs: list = []
+    page = 1
+    while page <= 10:
+        q = urllib.parse.urlencode({
+            "filter": f"auction_date:gte:{start},security_type:in:(Note,Bond)",
+            "sort": "-auction_date", "page[size]": "500", "page[number]": str(page),
+        }, safe=":,()[]")
+        body = _http_get(f"{_FISCALDATA_AUCTIONS}?{q}", timeout=30)
+        if not body:
+            break
+        try:
+            j = json.loads(body)
+        except ValueError:
+            break
+        data = j.get("data") or []
+        recs.extend(data)
+        if page == 1 and data:
+            log.info(f"[Auctions] FiscalData 필드 예: {sorted(data[0].keys())[:60]}")
+        if len(data) < 500:
+            break
+        page += 1
+    src = "FiscalData"
+    out = [a for a in (_parse_auction(r) for r in recs) if a]
+    if not out:
+        if recs:
+            log.warning(f"[Auctions] FiscalData {len(recs)}건 해석 실패 — 예시: {json.dumps(recs[0])[:800]}")
+        src, recs = "TreasuryDirect", []
+        for typ in ("Note", "Bond"):
+            body = _http_get("https://www.treasurydirect.gov/TA_WS/securities/search?"
+                             + urllib.parse.urlencode({"type": typ, "startDate": start,
+                                                       "format": "json", "dateFieldName": "auctionDate"}),
+                             timeout=30)
+            try:
+                recs.extend(json.loads(body) if body else [])
+            except ValueError:
+                pass
+        out = [a for a in (_parse_auction(r) for r in recs) if a]
+    log.info(f"[Auctions] {src}: 원자료 {len(recs)}건 → 이표채 결과 {len(out)}건")
+    FETCH_DIAG["auctions"] = {"source": src, "raw": len(recs), "parsed": len(out),
+                              "sample_keys": sorted(recs[0].keys())[:40] if recs else []}
+    return out
+
+
+def refresh_treasury_auctions() -> int:
+    conn = get_db()
+    n = conn.execute("SELECT COUNT(*) FROM treasury_auctions").fetchone()[0]
+    conn.close()
+    rows = fetch_treasury_auctions(800 if n == 0 else 60)
+    if not rows:
+        log.warning("[Auctions] 입찰 결과 없음")
+        return 0
+    conn = get_db()
+    for a in rows:
+        conn.execute(
+            "INSERT OR REPLACE INTO treasury_auctions (cusip, auction_date, term, security_term, "
+            "bid_to_cover, dealer_pct, indirect_pct, direct_pct, high_yield, fetched_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (a["cusip"] or "", a["auction_date"], a["term"], a["security_term"], a["bid_to_cover"],
+             a["dealer_pct"], a["indirect_pct"], a["direct_pct"], a["high_yield"], now_kst_str()),
+        )
+    conn.commit()
+    conn.close()
+    return len(rows)
+
+
+def _auction_panel(conn) -> list[dict]:
+    """만기별 최신 입찰을 직전 6회 평균과 비교해 점수·메모 생성.
+
+    s = max( 응찰률 하락률 0%→15% , 딜러 비율 증가 0→+10%p ) 선형.
+    딜러가 떠안은 비율 = Tail 대용 (WI 금리 무료 데이터 없음).
+    """
+    panel = []
+    for term in AUCTION_TERMS:
+        rows = conn.execute(
+            "SELECT * FROM treasury_auctions WHERE term=? ORDER BY auction_date DESC LIMIT 7", (term,)
+        ).fetchall()
+        if len(rows) < 4:
+            continue
+        cur, prev = rows[0], rows[1:]
+        avg = lambda k: sum(r[k] for r in prev if r[k] is not None) / max(1, sum(1 for r in prev if r[k] is not None))
+        a_btc, a_dl, a_in = avg("bid_to_cover"), avg("dealer_pct"), avg("indirect_pct")
+        btc_drop = (a_btc - cur["bid_to_cover"]) / a_btc * 100 if a_btc else 0.0
+        dl_up = cur["dealer_pct"] - a_dl
+        s = max(_lin_score(btc_drop, 0, 15), _lin_score(dl_up, 0, 10))
+        if s >= 0.5:
+            verdict = "수요 약함"
+        elif s >= 0.15:
+            verdict = "다소 약함"
+        elif btc_drop < 0 and dl_up < 0:
+            verdict = "수요 양호"
+        else:
+            verdict = "평이"
+        arrow = lambda x, a: "↑" if x > a else "↓" if x < a else "="
+        lbl = term.replace("-Year", "Y")
+        md = cur["auction_date"][5:].replace("-", "/")
+        memo = (f"{lbl} {md}: 응찰률 {cur['bid_to_cover']:.2f} (평균 {a_btc:.2f}) {arrow(cur['bid_to_cover'], a_btc)}, "
+                f"딜러 {cur['dealer_pct']:.0f}% (평균 {a_dl:.0f}%) {arrow(cur['dealer_pct'], a_dl)}, "
+                f"Indirect {cur['indirect_pct']:.0f}% (평균 {a_in:.0f}%) {arrow(cur['indirect_pct'], a_in)} → {verdict}")
+        panel.append(dict(term=lbl, date=cur["auction_date"], btc=cur["bid_to_cover"], btc_avg=round(a_btc, 3),
+                          dealer=cur["dealer_pct"], dealer_avg=round(a_dl, 2), indirect=cur["indirect_pct"],
+                          indirect_avg=round(a_in, 2), high_yield=cur["high_yield"], s=round(s, 4),
+                          verdict=verdict, memo=memo))
+    return panel
+
+
 def refresh_sofr_90d() -> int:
     """FRED SOFR90DAYAVG (SOFR 90일 평균, %) 수집 → DB 저장."""
     rows = fetch_fred_observations("SOFR90DAYAVG", limit=60)
@@ -3578,6 +3945,7 @@ def signal_desk_data():
             "thresholds":        INDICATOR_THRESHOLDS,
             "layer_weights":     {str(k): v for k, v in LAYER_WEIGHTS.items()},
             "tmrs_spec":         TMRS_SPEC,
+            "fetch_diag":        FETCH_DIAG,
             "score_version":     latest["score_version"] if "score_version" in latest.keys() else None,
             "coverage":          coverage,
             "lds":               lds,
@@ -4662,6 +5030,13 @@ def _startup_full_refresh() -> None:
         refresh_aa_cp()
     except Exception as exc:
         log.error(f"[Startup] AA CP 갱신 오류: {exc}")
+
+    # 7c. TMRS v2 PR 2: CCC OAS / 텀프리미엄 / 국채 입찰 / yfinance 종가
+    for _fn in (refresh_ccc_oas, refresh_term_premium, refresh_treasury_auctions, refresh_yf_closes):
+        try:
+            _fn()
+        except Exception as exc:
+            log.error(f"[Startup] {_fn.__name__} 오류: {exc}")
 
     # 8. Discount Window 초기 로드
     try:

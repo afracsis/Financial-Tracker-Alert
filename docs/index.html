@@ -2294,6 +2294,12 @@ const IND_SOURCE = {
     move_vix_ratio: { src:'CBOE/Yahoo',           freq:'일간', series:'MOVE ÷ VIX' },
     skew:           { src:'CBOE (^SKEW)',          freq:'일간', series:'CBOE SKEW' },
     net_credit_ratio:{ src:'Fed H.8 (FRED)',      freq:'주간', series:'순신용 / 총자산' },
+    term_premium:   { src:'FRED (THREEFYTP10, Kim-Wright)', freq:'일간(주 1회 공표)', series:'10Y Term Premium' },
+    auction:        { src:'Treasury FiscalData (auctions_query)', freq:'입찰 시', series:'이표채 입찰 결과' },
+    ccc_oas:        { src:'ICE/FRED (BAMLH0A3HYC)', freq:'일간', series:'CCC & Lower OAS' },
+    vix_term:       { src:'Yahoo Finance (^VIX, ^VIX3M)', freq:'일간', series:'VIX ÷ VIX3M' },
+    vvix:           { src:'Yahoo Finance (^VVIX)', freq:'일간', series:'VVIX' },
+    kre_spy:        { src:'Yahoo Finance (KRE, SPY)', freq:'일간', series:'KRE ÷ SPY 20일' },
 };
 
 function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, ldsInfo) {
@@ -2372,6 +2378,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
       <span style="color:#94a3b8;margin-left:auto;">${capStr}</span>
     </div>
     ${interpTxt ? `<div style="font-size:11px;color:#64748b;line-height:1.55;margin-bottom:6px;">${interpTxt}</div>` : ''}
+    ${Array.isArray(ind.note) && ind.note.length ? `<div style="font-size:11px;color:#334155;line-height:1.6;margin-bottom:6px;padding:6px 8px;background:#f1f5f9;border-radius:6px;">${ind.note.map(n => `<div>· ${String(n).replace(/</g,'&lt;')}</div>`).join('')}</div>` : ''}
     ${threshHtml}
     ${ldsHtml}
     ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${ind.date}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${ind.date}</div>` : ''); })()}
