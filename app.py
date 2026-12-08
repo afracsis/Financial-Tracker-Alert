@@ -1634,7 +1634,8 @@ def _tmrs_interpret(total, tier, l1, l2, l3, div, inv_turkey, inds) -> str:
     dom = max([("자금시장(Layer 1)", l1_sev),
                ("신용시장(Layer 2)", l2_sev),
                ("주식·변동성(Layer 3)", l3_sev)], key=lambda x: x[1])
-    stressed = [v["name"] for v in inds.values() if v["tier"] in ("stress", "crisis")]
+    stressed = [v["name"] for v in inds.values()
+                if v["tier"] in ("stress", "crisis") and (v.get("cap") or 0) > 0 and not v.get("stale")]
 
     if inv_turkey:
         return (
