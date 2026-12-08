@@ -350,6 +350,10 @@ def init_db():
             symbol      TEXT NOT NULL,
             dd          REAL,
             dd_pct      REAL,
+            dd_p5       REAL,
+            dd_sig_d    REAL,
+            mi_m        INTEGER,
+            mi_n        INTEGER,
             put_iv      REAL,
             sigma_e     REAL,
             equity      REAL,
@@ -819,38 +823,7 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "put_call":         ["≥ 0.60",   "0.50 ~ 0.60", "0.40 ~ 0.50",  "< 0.40"],
 }
 
-# ── Stage 3: LDS (Lindy Distance Score) — 탈렙 2026년 3월 논문 기반 ──────────
-# Credit 지표의 Crisis 임계값 = 흡수 장벽. 현재값과 장벽 거리를 0~1 정규화.
-LDS_INDICATORS: dict = {
-    "single_b_oas": {
-        "name":      "Single-B OAS",
-        "barrier":   600,      # bp — Crisis 임계
-        "direction": "above",  # 600bp 이상이면 흡수
-        "weight":    7,        # TMRS cap 비례
-        "unit":      "bp",
-    },
-    "cp_aa_spread": {
-        "name":      "CP Spread (A2/P2-AA)",
-        "barrier":   50,       # bp — Crisis 임계
-        "direction": "above",
-        "weight":    6,
-        "unit":      "bp",
-    },
-    "hy_oas": {
-        "name":      "HY OAS",
-        "barrier":   5.5,      # % — Crisis 임계 (v1.0 원문 복원)
-        "direction": "above",
-        "weight":    5,
-        "unit":      "%",
-    },
-    "hyg_daily": {
-        "name":      "HYG 일간 변화",
-        "barrier":   -1.5,     # % — Crisis 임계
-        "direction": "below",  # -1.5% 이하면 흡수
-        "weight":    4,
-        "unit":      "%",
-    },
-}
+# LDS v2 는 아래 LDS_V2_SPEC / calculate_composite_lds 참고.
 
 
 def _coverage_from_snapshot(snapshot: dict) -> dict:
@@ -881,67 +854,215 @@ def _coverage_from_snapshot(snapshot: dict) -> dict:
     return result
 
 
-def lindy_distance_score(current: float, barrier: float, direction: str = "above") -> float:
-    """흡수 장벽으로부터의 거리를 0~1 로 정규화.
+# ── LDS v2 (2026-12-08 합의) ────────────────────────────────────────
+#  σ거리 = (장벽 − 현재) / (σ × √20),  σ = max(최근 20일 일변화 σ, 장기 중앙값 σ)
+#  LDS_i = min(σ거리 / 4, 1) (0 미만은 0) · 가중평균 + 최약고리 등급 하향
+#  20일 도달확률 3종: 정규 2(1−Φ(d)), 팻테일 t3(분산 1), 최대무지 Beta(m+1, n−m) 중앙값·95% 상한
+LDS_V2_SPEC: dict = {
+    "single_b_oas": {"name": "Single-B OAS",          "barrier": 600.0,  "dir": "above", "w": 6, "unit": "bp"},
+    "cp_aa_spread": {"name": "CP 스프레드",            "barrier": 50.0,   "dir": "above", "w": 6, "unit": "bp"},
+    "ccc_oas":      {"name": "CCC OAS",               "barrier": 1500.0, "dir": "above", "w": 5, "unit": "bp"},
+    "hy_oas":       {"name": "HY OAS",                "barrier": 7.0,    "dir": "above", "w": 4, "unit": "%"},
+    "ai_credit":    {"name": "AI 신용 (최약 부도거리)", "barrier": None,   "dir": "below", "w": 4, "unit": "σ"},
+    "hyg_dd20":     {"name": "HYG 20일 낙폭",          "barrier": -5.0,   "dir": "below", "w": 3, "unit": "%"},
+}
+LDS_HORIZON = 20
 
-    0.0 = 장벽 도달/돌파 (흡수, 위험)
-    1.0 = 장벽 원거리 (안전)
 
-    direction='above': 값이 barrier 위로 돌파하면 흡수 (OAS 계열)
-    direction='below': 값이 barrier 아래로 돌파하면 흡수 (HYG daily 등)
-    """
-    if direction == "above":
-        distance = (barrier - current) / barrier if barrier != 0 else 0.0
-    else:
-        distance = (current - barrier) / abs(barrier) if barrier != 0 else 0.0
-    return max(0.0, min(1.0, distance))
+def _lds_series(conn, key: str) -> list[float]:
+    """지표별 일별 값 (오래된 → 최신)."""
+    if key in ("single_b_oas", "ccc_oas"):
+        rows = conn.execute(f"SELECT oas_bp v FROM {key} ORDER BY date").fetchall()
+        return [r["v"] for r in rows if r["v"] is not None]
+    if key == "hy_oas":
+        return [r["value"] for r in conn.execute("SELECT value FROM hy_index ORDER BY date").fetchall()
+                if r["value"] is not None]
+    if key == "cp_aa_spread":
+        rows = conn.execute("SELECT (c.value - a.value) * 100 v FROM cp_30d c JOIN aa_fred a ON a.date = c.date "
+                            "ORDER BY c.date").fetchall()
+        if len(rows) < 30:
+            rows = conn.execute("SELECT (c.value - a.value) * 100 v FROM cp_30d c JOIN aa_manual a "
+                                "ON a.date = c.date ORDER BY c.date").fetchall()
+        return [r["v"] for r in rows if r["v"] is not None]
+    if key == "hyg_dd20":
+        closes = [r["close_price"] for r in conn.execute(
+            "SELECT close_price FROM hyg_prices WHERE close_price IS NOT NULL ORDER BY date").fetchall()]
+        return [(closes[i] / max(closes[i - 20:i + 1]) - 1) * 100 for i in range(20, len(closes))]
+    return []
+
+
+def _daily_sigma(xs: list[float]) -> tuple[float | None, float | None]:
+    """(최근 20일 일변화 σ, 롤링 20일 σ 의 장기 중앙값)."""
+    import statistics
+    d = [xs[i] - xs[i - 1] for i in range(1, len(xs))]
+    if len(d) < 21:
+        return None, None
+    recent = statistics.pstdev(d[-20:])
+    rolls = [statistics.pstdev(d[i - 20:i]) for i in range(20, len(d) + 1, 5)]
+    return recent, (statistics.median(rolls) if rolls else None)
+
+
+def _t3_sf(x: float) -> float:
+    """분산 1 로 맞춘 Student-t(자유도 3) 의 상측 꼬리 P(X > x)."""
+    import math
+    t = x * math.sqrt(3.0)              # 분산 3 인 t3 로 환산
+    u = t / math.sqrt(3.0)
+    cdf = 0.5 + (u / (1 + u * u) + math.atan(u)) / math.pi
+    return max(0.0, 1.0 - cdf)
+
+
+def _betacf(a, b, x):
+    import math
+    MAXIT, EPS, FPMIN = 200, 3e-12, 1e-300
+    qab, qap, qam = a + b, a + 1, a - 1
+    c, d = 1.0, 1 - qab * x / qap
+    d = 1 / (d if abs(d) > FPMIN else FPMIN)
+    h = d
+    for m in range(1, MAXIT + 1):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1 + aa * d; d = FPMIN if abs(d) < FPMIN else d
+        c = 1 + aa / c; c = FPMIN if abs(c) < FPMIN else c
+        d = 1 / d; h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1 + aa * d; d = FPMIN if abs(d) < FPMIN else d
+        c = 1 + aa / c; c = FPMIN if abs(c) < FPMIN else c
+        d = 1 / d; de = d * c; h *= de
+        if abs(de - 1) < EPS:
+            break
+    return h
+
+
+def _betainc(a, b, x):
+    import math
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    bt = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x))
+    if x < (a + 1) / (a + b + 2):
+        return bt * _betacf(a, b, x) / a
+    return 1 - bt * _betacf(b, a, 1 - x) / b
+
+
+def beta_quantile(q: float, a: float, b: float) -> float:
+    lo, hi = 0.0, 1.0
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if _betainc(a, b, mid) < q:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def _max_ignorance(xs: list[float], dist: float, sign: int) -> tuple[int, int]:
+    """겹치지 않는 20일 구간 중 시작점 대비 장벽 방향으로 dist 이상 움직인 구간 수 (m, n)."""
+    m = n = 0
+    H = LDS_HORIZON
+    for s in range(0, len(xs) - H, H):
+        base = xs[s]
+        worst = max(sign * (x - base) for x in xs[s + 1:s + H + 1])
+        n += 1
+        if worst >= dist:
+            m += 1
+    return m, n
+
+
+def _hit_probs(sigma_d: float, m: int | None, n: int | None) -> dict:
+    import math
+    p_norm = min(1.0, 2 * (1 - _norm_cdf(sigma_d))) if sigma_d > 0 else 1.0
+    p_t3 = min(1.0, 2 * _t3_sf(sigma_d)) if sigma_d > 0 else 1.0
+    out = {"p_normal": round(p_norm, 4), "p_t3": round(p_t3, 4), "p_mi_med": None, "p_mi_hi": None,
+           "mi_m": m, "mi_n": n}
+    if n and n >= 10:
+        out["p_mi_med"] = round(beta_quantile(0.5, m + 1, n - m), 4)
+        out["p_mi_hi"] = round(beta_quantile(0.95, m + 1, n - m), 4)
+    # ⚠ 판정은 실측 '중앙값'까지만 사용. 이력이 2~4년(20일 구간 30~60개)이라 0회 관측이어도
+    # 95% 상한이 5~10% 로 나와 ⚠ 가 상시 켜지기 때문. 상한은 화면에 함께 표시.
+    ps = [p for p in (out["p_normal"], out["p_t3"], out["p_mi_med"]) if p is not None]
+    out["warn"] = bool(ps and max(ps) > 0.05)
+    return out
+
+
+def _lds_one(xs: list[float], barrier: float, direction: str) -> dict | None:
+    import math
+    if len(xs) < 41:
+        return None
+    sig_r, sig_l = _daily_sigma(xs)
+    sig = max(s for s in (sig_r, sig_l) if s is not None) if (sig_r or sig_l) else None
+    if not sig:
+        return None
+    x = xs[-1]
+    sign = 1 if direction == "above" else -1
+    dist = sign * (barrier - x)                       # 장벽까지 남은 거리 (원 단위)
+    sigma_d = dist / (sig * math.sqrt(LDS_HORIZON))
+    m, n = _max_ignorance(xs, dist, sign) if dist > 0 else (None, None)
+    r = dict(value=round(x, 4), barrier=barrier, sigma_d=round(sigma_d, 3),
+             lds=round(max(0.0, min(sigma_d / 4, 1.0)), 3),
+             sigma_daily=round(sig, 5), sigma_recent=round(sig_r, 5) if sig_r else None,
+             sigma_long=round(sig_l, 5) if sig_l else None)
+    r.update(_hit_probs(sigma_d, m, n))
+    return r
+
+
+_LDS_TIERS = ["lindy", "pre_lindy", "hazard_rising", "absorption_imminent"]
 
 
 def calculate_composite_lds(snapshot: dict) -> dict:
-    """4개 Credit 지표의 cap 비례 가중 평균 LDS.
-
-    Returns:
-        composite       : float 0~1
-        individual      : {key: {value, lds, barrier, name, unit}}
-        tier            : 'lindy' | 'pre_lindy' | 'hazard_rising' | 'absorption_imminent'
-        alert           : bool (composite < 0.15 → Lindy Collapse)
-    """
+    """LDS v2: 지표별 σ거리 → LDS_i, 가중평균, 최약고리(LDS_i ≤ 0.25)가 있으면 등급 한 단계 하향."""
     individual: dict = {}
-    weighted_sum  = 0.0
-    total_weight  = 0
+    conn = get_db()
+    try:
+        for key, cfg in LDS_V2_SPEC.items():
+            if key == "ai_credit":
+                rows = conn.execute(
+                    "SELECT a.* FROM ai_credit a JOIN (SELECT symbol, MAX(date) d FROM ai_credit GROUP BY symbol) m "
+                    "ON a.symbol = m.symbol AND a.date = m.d").fetchall()
+                best = None
+                for r in rows:
+                    if r["dd"] is None or r["dd_p5"] is None or not r["dd_sig_d"]:
+                        continue
+                    import math
+                    dist = r["dd"] - r["dd_p5"]
+                    sd = dist / (r["dd_sig_d"] * math.sqrt(LDS_HORIZON))
+                    cand = dict(value=r["dd"], barrier=round(r["dd_p5"], 3), sigma_d=round(sd, 3),
+                                lds=round(max(0.0, min(sd / 4, 1.0)), 3), sigma_daily=r["dd_sig_d"],
+                                company=AI_CREDIT_NAMES.get(r["symbol"], r["symbol"]))
+                    cand.update(_hit_probs(sd, r["mi_m"], r["mi_n"]))
+                    if best is None or sd < best["sigma_d"]:
+                        best = cand
+                if best:
+                    best.update(name=cfg["name"] + f" · {best['company']}", unit=cfg["unit"], weight=cfg["w"])
+                    individual[key] = best
+                continue
+            xs = _lds_series(conn, key)
+            ind = snapshot.get(key) or {}
+            if ind.get("value") is not None and xs and abs(xs[-1] - ind["value"]) > 1e-9:
+                xs = xs + [ind["value"]]               # 스냅샷 값이 더 최신이면 이어 붙임
+            r = _lds_one(xs, cfg["barrier"], cfg["dir"])
+            if r:
+                r.update(name=cfg["name"], unit=cfg["unit"], weight=cfg["w"])
+                individual[key] = r
+    finally:
+        conn.close()
 
-    for key, cfg in LDS_INDICATORS.items():
-        ind = snapshot.get(key, {})
-        val = ind.get("value")
-        if val is None:
-            continue
-        lds = lindy_distance_score(val, cfg["barrier"], cfg["direction"])
-        individual[key] = {
-            "value":   val,
-            "lds":     round(lds, 3),
-            "barrier": cfg["barrier"],
-            "name":    cfg["name"],
-            "unit":    cfg["unit"],
-        }
-        weighted_sum += lds * cfg["weight"]
-        total_weight += cfg["weight"]
-
-    composite = round(weighted_sum / total_weight, 3) if total_weight > 0 else 0.0
-
-    if composite > 0.50:
-        tier = "lindy"
-    elif composite > 0.25:
-        tier = "pre_lindy"
-    elif composite > 0.10:
-        tier = "hazard_rising"
-    else:
-        tier = "absorption_imminent"
-
+    tw = sum(v["weight"] for v in individual.values())
+    composite = round(sum(v["lds"] * v["weight"] for v in individual.values()) / tw, 3) if tw else 0.0
+    idx = 0 if composite > 0.50 else 1 if composite > 0.25 else 2 if composite > 0.10 else 3
+    weakest = min(individual.items(), key=lambda kv: kv[1]["lds"]) if individual else None
+    downgraded = bool(weakest and weakest[1]["lds"] <= 0.25 and idx < 3)
+    if downgraded:
+        idx += 1
     return {
+        "version":    "v2",
         "composite":  composite,
         "individual": individual,
-        "tier":       tier,
-        "alert":      composite < 0.15,
+        "tier":       _LDS_TIERS[idx],
+        "downgraded": downgraded,
+        "weakest":    weakest[0] if weakest else None,
+        "warn_any":   any(v.get("warn") for v in individual.values()),
+        "alert":      _LDS_TIERS[idx] == "absorption_imminent",
     }
 
 
@@ -3094,7 +3215,12 @@ def refresh_iorb(limit: int = 60) -> int:
 
 
 def refresh_aa_cp(limit: int = 60) -> int:
-    """FRED AA 비금융 30일 CP 금리 자동 수집 → aa_fred. 실패 시 aa_manual 폴백 유지."""
+    """FRED AA 비금융 30일 CP 금리 자동 수집 → aa_fred. 실패 시 aa_manual 폴백 유지.
+    비어 있으면 LDS σ 계산용으로 이력 1000건 로드."""
+    conn = get_db()
+    if conn.execute("SELECT COUNT(*) FROM aa_fred").fetchone()[0] == 0:
+        limit = 1000
+    conn.close()
     for sid in AA_CP_SERIES_CANDIDATES:
         rows = fetch_fred_observations(sid, limit=limit)
         if rows and any(r.get("value") not in (".", "", None) for r in rows):
@@ -3484,7 +3610,7 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
 
     # 자기 과거 대비 위치: 같은 부채·주식수로 과거 주가와 롤링 σ 를 넣어 DD 이력을 만들고
     # 현재 DD 의 백분위를 구한다. AI 주는 변동성이 커서 절대 DD 가 늘 낮으므로 '변화'를 본다.
-    dd_pct = None
+    dd_pct = dd_p5 = dd_sig_d = mi_m = mi_n = None
     if dd is not None and price > 0 and len(all_rets) >= 160:
         shares = equity / price
         w = min(252, len(all_rets) - 60)
@@ -3495,6 +3621,13 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
                 hist_dd.append(d_i)
         if len(hist_dd) >= 60:
             dd_pct = round(sum(1 for x in hist_dd if x <= dd) / len(hist_dd) * 100, 1)
+            # LDS v2 용: 장벽 = 자기 과거 하위 5% DD, σ = max(최근 20일, 장기 중앙값) 일변화 σ
+            srt = sorted(hist_dd)
+            dd_p5 = srt[max(0, int(len(srt) * 0.05) - 1)]
+            sr, sl = _daily_sigma(hist_dd + [dd])
+            dd_sig_d = max(x for x in (sr, sl) if x) if (sr or sl) else None
+            if dd > dd_p5:
+                mi_m, mi_n = _max_ignorance(hist_dd + [dd], dd - dd_p5, -1)
 
     # 외가격 풋 IV: 만기 25~90일, 행사가 현재가 80% 근처. 호가 중간값으로 IV 직접 계산
     put_iv = put_strike = put_expiry = None
@@ -3527,7 +3660,8 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
         cur_code = t.fast_info["currency"]
     except Exception:
         pass
-    return dict(date=hist.index[-1].date().isoformat(), symbol=sym, dd=dd, dd_pct=dd_pct, put_iv=put_iv,
+    return dict(date=hist.index[-1].date().isoformat(), symbol=sym, dd=dd, dd_pct=dd_pct, dd_p5=dd_p5, dd_sig_d=dd_sig_d,
+                mi_m=mi_m, mi_n=mi_n, put_iv=put_iv,
                 sigma_e=round(sigma_e, 4), equity=equity, debt_point=debt_point,
                 put_strike=put_strike, put_expiry=put_expiry, currency=cur_code)
 
@@ -3551,9 +3685,10 @@ def refresh_ai_credit() -> int:
                                                                          "equity")}
         conn = get_db()
         conn.execute(
-            "INSERT OR REPLACE INTO ai_credit (date, symbol, dd, dd_pct, put_iv, sigma_e, equity, debt_point, "
-            "put_strike, put_expiry, currency, fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (r["date"], sym, r["dd"], r["dd_pct"], r["put_iv"], r["sigma_e"], r["equity"], r["debt_point"],
+            "INSERT OR REPLACE INTO ai_credit (date, symbol, dd, dd_pct, dd_p5, dd_sig_d, mi_m, mi_n, put_iv, "
+            "sigma_e, equity, debt_point, put_strike, put_expiry, currency, fetched_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (r["date"], sym, r["dd"], r["dd_pct"], r["dd_p5"], r["dd_sig_d"], r["mi_m"], r["mi_n"], r["put_iv"], r["sigma_e"], r["equity"], r["debt_point"],
              r["put_strike"], r["put_expiry"], r["currency"], now_kst_str()),
         )
         conn.commit()
@@ -4233,7 +4368,6 @@ def signal_desk_data():
         raw_total = latest["total_score"] or 0.0
         coverage  = _coverage_from_snapshot(snapshot)
         lds           = calculate_composite_lds(snapshot)
-        telegram_alerts.alert_lindy_collapse(lds)
         val_composite = calculate_valuation_composite(snapshot)
         l1_score_val  = latest["l1_score"] or 0.0
         regime = {

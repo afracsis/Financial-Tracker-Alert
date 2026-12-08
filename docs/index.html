@@ -2082,10 +2082,11 @@ function renderSignalDesk(data) {
     const ldsInds = lds.individual || {};
 
     if (ldsComp !== null) {
-        const ldsEmoji  = ldsComp > 0.50 ? '🟢' : ldsComp > 0.25 ? '🟡' : ldsComp > 0.10 ? '🟠' : '🔴';
+        const _ti = { lindy:0, pre_lindy:1, hazard_rising:2, absorption_imminent:3 }[ldsTier] ?? 0;
+        const ldsEmoji  = ['🟢','🟡','🟠','🔴'][_ti] + (lds.warn_any ? '⚠' : '');
         const ldsTierKo = { lindy:'안전', pre_lindy:'경계', hazard_rising:'위험↑', absorption_imminent:'흡수임박' };
-        const ldsBgCol  = ldsComp > 0.50 ? '#dcfce7' : ldsComp > 0.25 ? '#fef3c7' : ldsComp > 0.10 ? '#fed7aa' : '#fee2e2';
-        const ldsTxtCol = ldsComp > 0.50 ? '#16a34a' : ldsComp > 0.25 ? '#b45309' : ldsComp > 0.10 ? '#c2410c' : '#dc2626';
+        const ldsBgCol  = ['#dcfce7','#fef3c7','#fed7aa','#fee2e2'][_ti];
+        const ldsTxtCol = ['#16a34a','#b45309','#c2410c','#dc2626'][_ti];
 
         const ldsEmojiEl = document.getElementById('sd-lds-emoji');
         const ldsValEl   = document.getElementById('sd-lds-composite');
@@ -2093,13 +2094,13 @@ function renderSignalDesk(data) {
         if (ldsEmojiEl) ldsEmojiEl.textContent = ldsEmoji;
         if (ldsValEl)   ldsValEl.textContent   = ldsComp.toFixed(3);
         if (ldsTierEl) {
-            ldsTierEl.textContent       = ldsTierKo[ldsTier] || ldsTier;
+            ldsTierEl.textContent       = (ldsTierKo[ldsTier] || ldsTier) + (lds.downgraded ? ' (최약고리↓)' : '');
             ldsTierEl.style.background  = ldsBgCol;
             ldsTierEl.style.color       = ldsTxtCol;
         }
 
         // 개별 지표 진행 바 (LDS 낮은 것 = 위험한 것 먼저)
-        const LDS_SHORT = { single_b_oas:'S-B OAS', cp_aa_spread:'CP Sprd', hy_oas:'HY OAS', hyg_daily:'HYG Day' };
+        const LDS_SHORT = { single_b_oas:'S-B OAS', cp_aa_spread:'CP Sprd', ccc_oas:'CCC OAS', hy_oas:'HY OAS', ai_credit:'AI 신용', hyg_dd20:'HYG DD20' };
         const barsEl = document.getElementById('sd-lds-bars');
         if (barsEl && Object.keys(ldsInds).length > 0) {
             const sorted = Object.entries(ldsInds).sort((a, b) => a[1].lds - b[1].lds);
@@ -2113,6 +2114,7 @@ function renderSignalDesk(data) {
                         <div style="height:100%;background:${color};width:${pct}%;border-radius:3px;transition:width 0.6s;"></div>
                     </div>
                     <div style="width:30px;text-align:right;font-size:10px;color:#64748b;">${info.lds.toFixed(2)}</div>
+                    <div style="width:44px;text-align:right;font-size:10px;color:#94a3b8;" title="σ거리">${(info.sigma_d ?? 0).toFixed(2)}σ${info.warn ? '⚠' : ''}</div>
                 </div>`;
             }).join('');
         }
@@ -2350,11 +2352,13 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
         const pct = Math.round(lv * 100);
         const ldsColor = pct < 25 ? '#ef4444' : pct < 50 ? '#f97316' : pct < 75 ? '#eab308' : '#22c55e';
         const ldsEmoji = pct < 10 ? '🔴' : pct < 25 ? '🟠' : pct < 50 ? '🟡' : '🟢';
-        const remain = ldsInfo.barrier - ldsInfo.value;
-        const remainStr = Math.abs(remain).toFixed(remain >= 0 ? (Math.abs(remain) >= 10 ? 1 : 2) : 2);
-        const remainDir = remain >= 0 ? '여유' : '돌파';
+        const pf = p => (p === null || p === undefined) ? '—' : (p * 100 < 0.1 ? '<0.1' : (p * 100).toFixed(1)) + '%';
+        const mi = ldsInfo.p_mi_hi !== null && ldsInfo.p_mi_hi !== undefined
+            ? `실측 ${pf(ldsInfo.p_mi_med)} (95% 상한 ${pf(ldsInfo.p_mi_hi)}, ${ldsInfo.mi_m}/${ldsInfo.mi_n}구간)` : '실측 데이터 부족';
+        const probLine = `20일 내 장벽 도달확률 · 정규 ${pf(ldsInfo.p_normal)} · 팻테일 t3 ${pf(ldsInfo.p_t3)} · ${mi}${ldsInfo.warn ? ' ⚠' : ''}`;
         ldsHtml = `<div style="margin-top:8px;padding:6px 8px;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;">
-            <div style="font-size:10px;color:#64748b;margin-bottom:4px;">${ldsEmoji} Lindy Distance: <strong style="color:${ldsColor};">${lv.toFixed(3)}</strong> — 장벽 ${ldsInfo.barrier}${ldsInfo.unit}까지 ${remainStr}${ldsInfo.unit} ${remainDir}</div>
+            <div style="font-size:10px;color:#64748b;margin-bottom:4px;">${ldsEmoji} Lindy Distance: <strong style="color:${ldsColor};">${lv.toFixed(3)}</strong> — 장벽 ${ldsInfo.barrier}${ldsInfo.unit}까지 σ거리 ${(ldsInfo.sigma_d ?? 0).toFixed(2)}${ldsInfo.company ? ' (' + ldsInfo.company + ')' : ''}</div>
+            <div style="font-size:10px;color:${ldsInfo.warn ? '#b45309' : '#94a3b8'};margin-bottom:4px;">${probLine}</div>
             <div style="background:#e2e8f0;border-radius:3px;height:5px;overflow:hidden;">
                 <div style="height:100%;background:${ldsColor};width:${pct}%;border-radius:3px;"></div>
             </div>
