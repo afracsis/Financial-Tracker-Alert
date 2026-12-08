@@ -3196,15 +3196,23 @@ def fetch_treasury_auctions(days: int = 800) -> list[dict]:
 
     # TreasuryDirect — 입찰 당일 결과가 올라오는 원천. FiscalData 공표 지연을 메우기 위해 항상 합침
     td_raw: list = []
-    for typ in ("Note", "Bond"):
-        body = _http_get("https://www.treasurydirect.gov/TA_WS/securities/search?"
-                         + urllib.parse.urlencode({"type": typ, "startDate": start,
-                                                   "format": "json", "dateFieldName": "auctionDate"}),
-                         timeout=30)
+    td_err: list = []
+    td_urls = ["https://www.treasurydirect.gov/TA_WS/securities/auctioned?"
+               + urllib.parse.urlencode({"format": "json", "type": t, "days": "120"}) for t in ("Note", "Bond")]
+    td_urls += ["https://www.treasurydirect.gov/TA_WS/securities/search?"
+                + urllib.parse.urlencode({"type": t, "startDate": start, "format": "json",
+                                          "dateFieldName": "auctionDate"}) for t in ("Note", "Bond")]
+    for url in td_urls:
         try:
-            td_raw.extend(json.loads(body) if body else [])
-        except ValueError:
-            pass
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/120 Safari/537.36", "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+            data = json.loads(body)
+            td_raw.extend(data if isinstance(data, list) else [])
+        except Exception as e:
+            td_err.append(f"{url.split('/TA_WS/')[1][:40]}: {str(e)[:120]}")
     td = [a for a in (_parse_auction(r) for r in td_raw) if a]
 
     merged: dict = {}
@@ -3215,7 +3223,8 @@ def fetch_treasury_auctions(days: int = 800) -> list[dict]:
     log.info(f"[Auctions] FiscalData {len(fd)}건(최신 {latest(fd)}) + TreasuryDirect {len(td)}건(최신 {latest(td)})")
     FETCH_DIAG["auctions"] = {"fiscaldata": len(fd), "fiscaldata_latest": latest(fd),
                               "treasurydirect": len(td), "treasurydirect_raw": len(td_raw),
-                              "treasurydirect_latest": latest(td), "merged": len(out)}
+                              "treasurydirect_latest": latest(td), "treasurydirect_errors": td_err,
+                              "merged": len(out)}
     return out
 
 
