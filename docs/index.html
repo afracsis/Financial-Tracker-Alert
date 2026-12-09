@@ -609,8 +609,12 @@
     </div>
 </div>
 
-<!-- ── 메인 스코어 카드 ─────────────────────────────────────── -->
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+<!-- ── 메인 스코어 카드: 2×2 (TMRS | Lindy / Inverse Turkey | Fragility) ── -->
+<style>
+.sd-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+@media (max-width: 900px) { .sd-grid { grid-template-columns:1fr; } }
+</style>
+<div class="sd-grid">
 
     <!-- TMRS 카드 -->
     <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
@@ -663,11 +667,9 @@
         </div>
     </div>
 
-    <!-- LDS + Inverse Turkey 카드 -->
+    <!-- Lindy Distance 카드 -->
     <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-        <!-- 상단: Lindy Distance Score -->
-        <div style="margin-bottom:14px;">
-            <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:10px;">LINDY DISTANCE</div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:10px;">LINDY DISTANCE <span style="font-weight:400;letter-spacing:0;text-transform:none;">· 작을수록 장벽에 가까움</span></div>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                 <span id="sd-lds-emoji" style="font-size:20px;">—</span>
                 <span id="sd-lds-composite" style="font-size:28px;font-weight:700;color:#0f172a;">—</span>
@@ -676,24 +678,29 @@
             <div id="sd-lds-bars" style="display:flex;flex-direction:column;gap:7px;">
                 <!-- JS 렌더 -->
             </div>
-        </div>
-        <!-- 구분선 -->
-        <div style="border-top:1px solid #e2e8f0;margin-bottom:12px;"></div>
-        <!-- 하단: Inverse Turkey (좌) + Fragility Regime Map (우) -->
-        <div style="display:flex;gap:12px;align-items:flex-start;">
-            <!-- 좌 50%: Inverse Turkey -->
-            <div style="flex:1;min-width:0;">
-                <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">INVERSE TURKEY</div>
+    </div>
+
+    <!-- Inverse Turkey 카드 -->
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:10px;">INVERSE TURKEY <span style="font-weight:400;letter-spacing:0;text-transform:none;">· 아래 &gt; 표면이면 경계</span></div>
                 <div id="sd-inv-turkey" style="border-radius:8px;padding:8px 10px;font-size:11px;background:#f1f5f9;color:#64748b;">
                     🦃 Inverse Turkey: 미감지
                 </div>
                 <div id="sd-it-metrics" style="font-size:10px;color:#94a3b8;margin-top:5px;">—</div>
-            </div>
-            <!-- 우 50%: Fragility Regime Map -->
-            <div style="flex:1;min-width:0;">
-                <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">FRAGILITY REGIME</div>
+                <div id="sd-it-hist-cap" style="font-size:10px;color:#94a3b8;margin-top:12px;">게이지 추이 (최근 120일)</div>
+                <svg id="sd-it-hist" viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:70px;background:#f8fafc;border-radius:6px;margin-top:4px;"></svg>
+                <div style="font-size:10px;color:#64748b;margin-top:10px;line-height:1.6;">
+                    <strong>단계 기준</strong> (아래 = 배관·신용 평균, 표면 = 시장 반응)<br>
+                    관찰: 아래 ≥ 0.20 이고 아래 &gt; 표면 · 경계: 아래 ≥ 0.30, 표면 ≤ 0.35 · 감지: 아래 ≥ 0.40, 표면 ≤ 0.25<br>
+                    Fragility F ≥ 0.70 이면 한 단계 상향 · 게이지 = (아래 − 표면) × (0.75 + 0.5F) × 100
+                </div>
+    </div>
+
+    <!-- Fragility Regime 카드 -->
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#94a3b8;text-transform:uppercase;margin-bottom:10px;">FRAGILITY REGIME <span style="font-weight:400;letter-spacing:0;text-transform:none;">· 위치와 꼬리 방향</span></div>
                 <!-- 4사분면 미니맵 -->
-                <div style="position:relative;width:100%;height:110px;border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;">
+                <div style="position:relative;width:100%;height:170px;border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;">
                     <!-- 사분면 배경 -->
                     <div style="position:absolute;top:0;left:0;width:50%;height:50%;background:rgba(234,179,8,0.15);"></div>
                     <div style="position:absolute;top:0;right:0;width:50%;height:50%;background:rgba(239,68,68,0.15);"></div>
@@ -703,23 +710,21 @@
                     <div style="position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(0,0,0,0.08);"></div>
                     <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(0,0,0,0.08);"></div>
                     <!-- 사분면 라벨 -->
-                    <div style="position:absolute;top:3px;left:3px;font-size:8px;color:#b45309;opacity:0.85;line-height:1;">🦃 조용한 취약</div>
-                    <div style="position:absolute;top:3px;right:3px;font-size:8px;color:#dc2626;opacity:0.85;line-height:1;text-align:right;">균열</div>
-                    <div style="position:absolute;bottom:13px;left:3px;font-size:8px;color:#16a34a;opacity:0.85;line-height:1;">평온</div>
-                    <div style="position:absolute;bottom:13px;right:3px;font-size:8px;color:#c2410c;opacity:0.85;line-height:1;text-align:right;">일시적 긴장</div>
+                    <div style="position:absolute;top:3px;left:3px;font-size:10px;color:#b45309;opacity:0.85;line-height:1;">🦃 조용한 취약</div>
+                    <div style="position:absolute;top:3px;right:3px;font-size:10px;color:#dc2626;opacity:0.85;line-height:1;text-align:right;">균열</div>
+                    <div style="position:absolute;bottom:13px;left:3px;font-size:10px;color:#16a34a;opacity:0.85;line-height:1;">평온</div>
+                    <div style="position:absolute;bottom:13px;right:3px;font-size:10px;color:#c2410c;opacity:0.85;line-height:1;text-align:right;">일시적 긴장</div>
                     <!-- 축 라벨 -->
-                    <div style="position:absolute;bottom:2px;left:3px;font-size:7px;color:#94a3b8;">배관 평온 →</div>
-                    <div style="position:absolute;bottom:2px;right:3px;font-size:7px;color:#94a3b8;">배관 긴장</div>
-                    <div style="position:absolute;top:50%;left:2px;font-size:7px;color:#94a3b8;transform:translateY(-50%);">F↑</div>
+                    <div style="position:absolute;bottom:2px;left:3px;font-size:9px;color:#94a3b8;">배관 평온 →</div>
+                    <div style="position:absolute;bottom:2px;right:3px;font-size:9px;color:#94a3b8;">배관 긴장</div>
+                    <div style="position:absolute;top:50%;left:2px;font-size:9px;color:#94a3b8;transform:translateY(-50%);">F↑</div>
                     <!-- 최근 60일 궤적 -->
                     <svg id="regime-trail" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></svg>
                     <!-- 현재 위치 ★ (JS 동적 배치) -->
-                    <div id="regime-dot" style="position:absolute;font-size:13px;line-height:1;transform:translate(-50%,-50%);transition:left 0.8s ease,top 0.8s ease;left:50%;top:50%;color:#64748b;">★</div>
+                    <div id="regime-dot" style="position:absolute;font-size:16px;line-height:1;transform:translate(-50%,-50%);transition:left 0.8s ease,top 0.8s ease;left:50%;top:50%;color:#64748b;">★</div>
                 </div>
                 <div id="regime-label" style="font-size:10px;font-weight:600;margin-top:4px;color:#64748b;text-align:center;">—</div>
                 <div id="regime-groups" style="font-size:10px;color:#64748b;margin-top:6px;"></div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -2151,6 +2156,22 @@ function renderSignalDesk(data) {
                 ? `아래 점수 1년 중 상위 ${(100 - it.under_pct_1y).toFixed(0)}%` : `1년 백분위: 이력 ${it.under_hist_n || 0}일 (20일 이상부터 표시)`;
             itMetrics.innerHTML = `${frag} · 승수 ×${(it.multiplier ?? 1).toFixed(2)} · ${pct}<br>아래를 끌어올리는 지표: ${top || '—'}`;
         }
+        // 게이지 추이: 막대(단계 색), 세로 0~40 (게이지 40 이상은 상단 고정)
+        const hs = document.getElementById('sd-it-hist');
+        if (hs) {
+            const H = (it.history || []).filter(h => h.gauge !== null && h.gauge !== undefined);
+            const SC = { none:'#cbd5e1', observe:'#eab308', alert:'#f97316', detect:'#dc2626' };
+            const n = Math.max(H.length, 30), w = 100 / n;
+            let g = '';
+            H.forEach((h, i) => {
+                const v = Math.min(h.gauge, 40) / 40 * 28;
+                const x = (n - H.length + i) * w;
+                g += `<rect x="${x + w * 0.15}" y="${29 - Math.max(v, 0.6)}" width="${w * 0.7}" height="${Math.max(v, 0.6)}" fill="${SC[h.stage] || '#cbd5e1'}"><title>${h.date} 게이지 ${h.gauge.toFixed(1)} (${h.stage})</title></rect>`;
+            });
+            hs.innerHTML = g;
+            const cap = document.getElementById('sd-it-hist-cap');
+            if (cap) cap.textContent = `게이지 추이 (최근 120일 · 이력 ${H.length}일${H.length < 20 ? ', 매일 아침 쌓입니다' : ''}) · 회색 없음 / 노랑 관찰 / 주황 경계 / 빨강 감지`;
+        }
     } else if (itEl) {
         itEl.style.background = 'transparent'; itEl.style.color = '#475569'; itEl.style.border = 'none';
         itEl.textContent = data.inverse_turkey ? '⚠️ Inverse Turkey 감지' : '🦃 Inverse Turkey: 미감지';
@@ -2494,11 +2515,12 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
     const gEl = document.getElementById('regime-groups');
     if (gEl && frag && frag.groups) {
         const col = v => v >= 0.75 ? '#dc2626' : v >= 0.5 ? '#f97316' : v >= 0.25 ? '#eab308' : '#22c55e';
-        const bars = Object.entries(frag.groups).map(([n, x]) => {
+        const ORDER = ['밸류', '레버리지', '부채 잔고', '가계신용'];
+        const bars = Object.entries(frag.groups).sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])).map(([n, x]) => {
             const v = x.score;
             const w = v === null || v === undefined ? 0 : Math.round(v * 100);
             return `<div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
-                <span style="width:52px;">${n}</span>
+                <span style="width:70px;">${n} <span style="color:#94a3b8;">×${x.weight}</span></span>
                 <div style="flex:1;background:#e2e8f0;border-radius:3px;height:6px;overflow:hidden;"><div style="height:100%;width:${w}%;background:${v === null || v === undefined ? '#cbd5e1' : col(v)};"></div></div>
                 <span style="width:30px;text-align:right;">${v === null || v === undefined ? '—' : v.toFixed(2)}</span></div>`;
         }).join('');
