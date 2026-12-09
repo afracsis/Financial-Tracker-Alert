@@ -112,6 +112,11 @@ def score_series(series: list, spec: dict, today: date) -> dict | None:
         out.update(s=round(s, 4), s_level=None, s_speed=None)
         return out
 
+    # 이력상 가장 나빴던 값 (표시용, 수준 지표만): dir +1 이면 최고, -1 이면 최저
+    if "level" in spec["mode"]:
+        rec_d, rec_v = (max if sign > 0 else min)(series, key=lambda dv: dv[1])
+        out.update(rec_val=round(rec_v, 4), rec_date=rec_d.isoformat(), hist_from=series[0][0].isoformat())
+
     # 수준: 최근 30년 백분위
     s_level = None
     if "level" in spec["mode"]:

@@ -791,7 +791,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "buffett": "Buffett Indicator = Wilshire 5000 / GDP × 100. 2015년 이후 percentile 기반 과대평가 척도.",
     "cape":    "Shiller CAPE (10년 평균 실질이익 기준 PE). 장기 평균 17, 닷컴 피크 44. 현재 수준이 역사적 어느 위치인지 판단.",
     # Stage 3.7 Leverage / Speculation
-    "margin_gdp":       "Margin Debt / GDP. 경제 규모 대비 투자자 레버리지. 역대 최고 4.07% (2026.1). 닷컴 2.6%, 금융위기 2.5%.",
+    "margin_gdp":       "Margin Debt / GDP. 경제 규모 대비 투자자 레버리지. 참고: 닷컴 정점 2.6%, 금융위기 직전 2.5%. 이력 최고치는 카드 메모에 데이터로 자동 표시. FINRA 는 전월 말 잔고를 다음 달 셋째 주쯤 공표.",
     "net_credit_ratio": "Net Credit Ratio = Free Credit / Margin Debt. 낮을수록 투자자 현금 소진 → 강제 청산 취약성 증대.",
     "put_call":         "[보류 중 · cap=0] CBOE Equity Put/Call Ratio. CBOE CDN Cloudflare 차단으로 현재 데이터 수집 불가. Nasdaq Data Link API key 등록 후 활성화 예정.",
 }
@@ -1197,6 +1197,14 @@ def _is_stale(date_str, freq: str) -> bool:
     return age > _STALE_DAYS.get(freq, 7)
 
 
+def _frag_dirs() -> dict:
+    import fragility as _fr
+    return {k: v["dir"] for k, v in _fr.FRAG_SPEC.items()}
+
+
+FRAG_DIR = _frag_dirs()
+
+
 def _frag_tier(s: float) -> str:
     """Fragility 지표 등급: 0.25 / 0.50 / 0.75."""
     return "normal" if s < 0.25 else "watch" if s < 0.50 else "stress" if s < 0.75 else "crisis"
@@ -1547,6 +1555,16 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             sub.append(f"1년 변화 속도 {it_['speed_z']:+.1f}σ")
         sub.append(f"취약성 점수 {it_['s']:.2f} ({it_['group']})")
         note.append(" · ".join(sub))
+        if it_.get("rec_val") is not None:
+            worst = "최고" if FRAG_DIR.get(key, 1) > 0 else "최저"
+            rv, uu = it_["rec_val"], it_.get("unit", "")
+            fmt = (lambda x: f"{x:.2f}{uu}") if abs(rv) < 100 else (lambda x: f"{x:,.1f}{uu}")
+            rd = it_["rec_date"]
+            rd_s = (f"{rd[:4]}년 {(int(rd[5:7]) - 1) // 3 + 1}분기" if it_.get("freq") == "Q"
+                    else f"{rd[:4]}년 {int(rd[5:7])}월")
+            line = f"이력 {worst} {fmt(rv)} ({rd_s}, {it_['hist_from'][:4]}년 이후)"
+            line += " ← 현재가 기록" if it_["rec_date"] == it_["date"] else f" · 현재 {fmt(it_['value'])}"
+            note.append(line)
         add(key, it_["name"], "F", 0, it_["value"], it_.get("unit", ""),
             _frag_tier(it_["s"]), it_["s"], it_["date"], freq=it_.get("freq", "M"),
             percentile=it_.get("pct_30y"), note=note)

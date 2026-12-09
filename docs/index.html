@@ -2358,6 +2358,15 @@ const IND_SOURCE = {
     used_car_cpi:   { src:'FRED (CUSR0000SETA02)', freq:'월간', series:'CPI 중고차' },
 };
 
+// 월·분기 자료는 날짜(매월/분기 1일)가 기간을 뜻하므로 '2026년 10월분', '2026년 2분기분' 으로 표시
+function fmtRefDate(d, freq) {
+    if (!d) return '';
+    const y = d.slice(0, 4), m = parseInt(d.slice(5, 7), 10);
+    if (freq === 'M') return `${y}년 ${m}월분`;
+    if (freq === 'Q') return `${y}년 ${Math.floor((m - 1) / 3) + 1}분기분`;
+    return d;
+}
+
 function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, ldsInfo) {
     const lm        = SD_LAYER_META[ind.layer] || { label:'?', color:'#a0aec0' };
     const tc        = SD_TIER_COLOR[ind.tier]  || '#a0aec0';
@@ -2439,7 +2448,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
     ${Array.isArray(ind.note) && ind.note.length ? `<div style="font-size:11px;color:#334155;line-height:1.6;margin-bottom:6px;padding:6px 8px;background:#f1f5f9;border-radius:6px;">${ind.note.map(n => `<div>· ${String(n).replace(/</g,'&lt;')}</div>`).join('')}</div>` : ''}
     ${threshHtml}
     ${ldsHtml}
-    ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${ind.date}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${ind.date}</div>` : ''); })()}
+    ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${fmtRefDate(ind.date, ind.freq)}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${fmtRefDate(ind.date, ind.freq)}</div>` : ''); })()}
     <div id="chart-ind-${key}" style="height:100px;margin-top:10px;"></div>
   </div>
 </details>`;
