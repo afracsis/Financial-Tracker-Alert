@@ -595,15 +595,14 @@
 <!-- 탭 네비게이션 -->
 <div class="tab-nav">
     <button class="tab-btn active" id="tab-btn-signal"    onclick="switchTab('signal');loadSignalDesk();" style="color:#059669;border-color:rgba(5,150,105,0.4);">⚡ Signal Desk</button>
-    <button class="tab-btn"        id="tab-btn-portfolio" onclick="switchTab('portfolio')" style="display:none;">Portfolio</button>
-    <button class="tab-btn"        id="tab-btn-fedrate"   onclick="switchTab('fedrate')">Fed Rate</button>
-    <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')" style="display:none;">JPY Swap</button>
-    <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
-    <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
     <button class="tab-btn"        id="tab-btn-liquidity" onclick="switchTab('liquidity')">💧 Liquidity</button>
+    <button class="tab-btn"        id="tab-btn-fedrate"   onclick="switchTab('fedrate')">Fed Rate</button>
+    <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
+    <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
     <button class="tab-btn"        id="tab-btn-volatility" onclick="switchTab('volatility');loadVolatility();">Volatility</button>
+    <button class="tab-btn"        id="tab-btn-portfolio" onclick="switchTab('portfolio')" style="display:none;">Portfolio</button>
+    <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')" style="display:none;">JPY Swap</button>
     <button class="tab-btn"        id="tab-btn-ers"       onclick="switchTab('ers')" style="display:none;">ERS</button>
-    <button class="tab-btn"        id="tab-btn-history"   onclick="switchTab('history')">Data History</button>
 </div>
 
 <!-- ── Signal Desk 탭 ──────────────────────────────────────────── -->
@@ -1410,75 +1409,6 @@
 </main>
 </div>
 
-<div id="pane-history" style="display:none;">
-<main>
-
-    <!-- HY OA Index 아코디언 -->
-    <div class="history-section" id="acc-hy">
-        <div class="history-header" onclick="toggleAccordion('acc-hy')">
-            <div class="history-header-left">
-                <div>
-                    <div class="history-title">HY OA Index <span style="color:#4299e1;">(BAMLH0A0HYM2)</span></div>
-                    <div class="history-desc">ICE BofA US High Yield Index Option-Adjusted Spread · 최신 순</div>
-                </div>
-            </div>
-            <div class="history-header-right">
-                <span class="history-count" id="hy-count">로딩 중...</span>
-                <span class="history-arrow">▼</span>
-            </div>
-        </div>
-        <div class="history-body">
-            <table>
-                <thead>
-                    <tr>
-                        <th>날짜</th>
-                        <th>지표 값</th>
-                        <th>전일 대비 변동</th>
-                        <th>변동폭 (%)</th>
-                    </tr>
-                </thead>
-                <tbody id="hy-tbody">
-                    <tr><td colspan="4" class="history-loading">데이터 로딩 중...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- CP 금리 아코디언 -->
-    <div class="history-section" id="acc-cp">
-        <div class="history-header" onclick="toggleAccordion('acc-cp')">
-            <div class="history-header-left">
-                <div>
-                    <div class="history-title">A2/P2 비금융 CP 금리 30일 <span style="color:#f6ad55;">(RIFSPPNA2P2D30NB)</span></div>
-                    <div class="history-desc">30-Day A2/P2 Nonfinancial Commercial Paper Interest Rate · 최신 순</div>
-                </div>
-            </div>
-            <div class="history-header-right">
-                <span class="history-count" id="cp-count">로딩 중...</span>
-                <span class="history-arrow">▼</span>
-            </div>
-        </div>
-        <div class="history-body">
-            <table>
-                <thead>
-                    <tr>
-                        <th>날짜</th>
-                        <th>금리 (%)</th>
-                        <th>전일 대비 변동</th>
-                        <th>변동폭 (%)</th>
-                    </tr>
-                </thead>
-                <tbody id="cp-tbody">
-                    <tr><td colspan="4" class="history-loading">데이터 로딩 중...</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-</main>
-</div>
-
-<!-- ── JPY Swap 탭 ──────────────────────────────────────────── -->
 <div id="pane-jpy" style="display:none;">
 <main>
 
@@ -1673,7 +1603,8 @@ function toggleAccordion(id) {
 }
 
 // ── 탭 전환 ──────────────────────────────────────────────────
-const ALL_TABS = ['signal', 'fedrate', 'jpy', 'credit', 'fedop', 'liquidity', 'volatility', 'history'];
+const ALL_TABS = ['signal', 'liquidity', 'fedrate', 'fedop', 'credit', 'volatility', 'jpy'];
+// Data History 탭은 2026-12-10 제거 (docs/data/history.json 등 누적 데이터는 유지)
 // 'portfolio', 'ers' 탭은 현재 비활성화 (백엔드 코드 유지)
 let historyLoaded     = false;
 let fedRateLoaded     = false;
@@ -1687,9 +1618,6 @@ function switchTab(tab) {
         document.getElementById('pane-' + t).style.display  = t === tab ? '' : 'none';
         document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
     });
-    if (tab === 'history' && !historyLoaded) {
-        loadHistory();
-    }
     if (tab === 'fedrate' && !fedRateLoaded) {
         loadNyfedHistory();
     }
