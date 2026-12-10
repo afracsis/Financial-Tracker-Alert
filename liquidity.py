@@ -74,6 +74,17 @@ def _thin(rows, n):
     return out
 
 
+def _smooth(bands, gap_days=45, min_days=28):
+    """6주 이내 끊김은 잇고, 4주 미만 구간은 버린다 (주간 노이즈로 띠가 잘게 쪼개지지 않게)."""
+    out = []
+    for a, b in bands:
+        if out and (_d(a) - _d(out[-1][1])).days <= gap_days:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return [x for x in out if (_d(x[1]) - _d(x[0])).days >= min_days]
+
+
 def _bands(flags):
     """[(date, bool)] → [[start, end], ...] 연속 True 구간."""
     out, start, prev = [], None, None
@@ -194,11 +205,17 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
         v = sorted(vals)
         return v[min(len(v) - 1, int(len(v) * p))] if v else None
 
+    # 2008년 이전은 지준이 희소한 다른 체제(연준 자산이 작음)라 비율이 구조적으로 높다 → QE 이후(2009~) 백분위를 함께 낸다
+    post = [i for i, w in enumerate(W) if w["d"] >= date(2009, 1, 1)]
+    g1p = [gap_w5[i] for i in post if gap_w5[i] is not None]
+    g2p = [gap_ndx[i] for i in post if gap_ndx[i] is not None]
     gap = {
         "w5000": {"now": _r(g1v[-1], 4) if g1v else None, "pct": _pct_rank(g1v, g1v[-1]) if g1v else None,
-                  "p50": _r(_q(g1v, 0.5), 4), "p90": _r(_q(g1v, 0.9), 4)},
+                  "pct_2009": _pct_rank(g1p, g1p[-1]) if g1p else None,
+                  "p50": _r(_q(g1p, 0.5), 4), "p90": _r(_q(g1p, 0.9), 4)},
         "ndx": {"now": _r(g2v[-1], 5) if g2v else None, "pct": _pct_rank(g2v, g2v[-1]) if g2v else None,
-                "p50": _r(_q(g2v, 0.5), 5), "p90": _r(_q(g2v, 0.9), 5)},
+                "pct_2009": _pct_rank(g2p, g2p[-1]) if g2p else None,
+                "p50": _r(_q(g2p, 0.5), 5), "p90": _r(_q(g2p, 0.9), 5)},
     }
 
     # 한 줄 판정: 순유동성 13주 변화
@@ -256,7 +273,7 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
         ch = (lambda a, b: (a / b - 1) * 100 if b else None) if how == "pct" else (lambda a, b: a - b)
         return {"value": round(v * scale, 3), "date": d.isoformat(), "unit": unit,
                 "chg_prev": _r(ch(v, prev), 2) if prev is not None else None,
-                "chg_1y": _r(ch(v, y[1]), 2) if y else None, "chg_unit": "%" if how == "pct" else unit,
+                "chg_1y": _r(ch(v, y[1]), 2) if y else None, "chg_unit": "%" if how == "pct" else "%p",
                 "spark": _thin([[x.isoformat(), round(val * scale, 3)] for x, val in s if x >= d - timedelta(days=3 * 365)], 160)}
 
     g = _at(gdp, m2[-1][0]) if m2 else None
@@ -302,10 +319,10 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
                     "detail": f"{price['real10']['value']:.2f}% ({price['real10']['chg_1y']:+.2f}%p)"})
 
     # ── 배경 띠: 경기침체(USREC), QE/QT(연준 총자산 13주 평균 변화) ──────────
-    rec = [(d, v >= 1) for d, v in S["USREC"] if d >= START - timedelta(days=60)]
+    rec = [(d, v >= 1) for d, v in S["USREC"]]
     qe = [(w["d"], (w["qt13"] or 0) > QE_QT_BAND) for w in W]
     qt = [(w["d"], (w["qt13"] or 0) < -QE_QT_BAND) for w in W]
-    bands = {"recession": _bands(rec), "qe": _bands(qe), "qt": _bands(qt)}
+    bands = {"recession": _bands(rec), "qe": _smooth(_bands(qe)), "qt": _smooth(_bands(qt))}
 
     return {
         "generated": today.isoformat(),

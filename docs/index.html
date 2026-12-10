@@ -328,6 +328,17 @@
         .status-dot.active { background: #22c55e; }
 
         /* ── NY Fed 카드 공통 ──────────────────────────────────── */
+        .liq-row3 { display:grid; grid-template-columns:1.1fr 1.1fr 1.3fr; gap:14px; margin-bottom:14px; }
+        .liq-row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+        .liq-row4 { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:14px; }
+        .liq-chart { margin-bottom:14px; padding:14px 16px 6px; }
+        .liq-row2 .liq-chart { margin-bottom:0; }
+        .liq-k { font-size:11px; font-weight:600; color:#64748b; letter-spacing:.3px; }
+        .liq-big { font-size:26px; font-weight:800; color:#1e293b; line-height:1.1; }
+        .liq-sub { font-size:11px; color:#94a3b8; margin-top:3px; }
+        .liq-pill { font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#e2e8f0; color:#475569; }
+        .liq-h { font-size:14px; font-weight:700; color:#334155; margin:18px 0 10px; }
+        @media (max-width: 900px) { .liq-row3, .liq-row2, .liq-row4 { grid-template-columns:1fr; } }
         .nyfed-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
@@ -589,6 +600,7 @@
     <button class="tab-btn"        id="tab-btn-jpy"       onclick="switchTab('jpy')" style="display:none;">JPY Swap</button>
     <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
     <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
+    <button class="tab-btn"        id="tab-btn-liquidity" onclick="switchTab('liquidity')">💧 Liquidity</button>
     <button class="tab-btn"        id="tab-btn-volatility" onclick="switchTab('volatility');loadVolatility();">Volatility</button>
     <button class="tab-btn"        id="tab-btn-ers"       onclick="switchTab('ers')" style="display:none;">ERS</button>
     <button class="tab-btn"        id="tab-btn-history"   onclick="switchTab('history')">Data History</button>
@@ -1351,6 +1363,53 @@
 </div>
 
 <!-- ── Data History 탭 ──────────────────────────────────────────── -->
+<div id="pane-liquidity" style="display:none;">
+<main>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+    <div>
+        <h2 style="margin:0;font-size:18px;font-weight:700;color:#1e293b;">💧 Liquidity · 유동성은 밸류를 받치고 있나</h2>
+        <p style="margin:4px 0 0;font-size:12px;color:#64748b;">관찰용 탭 (TMRS·Fragility 점수 미반영) · 출처 FRED · 재무부 MSPD · Yahoo(W5000·NDX) · 배경 띠: 회색 = 경기침체, 초록 = 연준 자산 확대, 빨강 = 연준 자산 축소(QT)</p>
+    </div>
+    <div id="liq-asof" style="font-size:11px;color:#94a3b8;">—</div>
+</div>
+
+<!-- ① 판정 -->
+<div class="liq-row3">
+    <div class="nyfed-card"><div class="liq-k">순유동성 (연준 총자산 − TGA − 역레포)</div>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-top:6px;"><div id="liq-net" class="liq-big">—</div><div id="liq-state" class="liq-pill">—</div></div>
+        <div id="liq-net-sub" class="liq-sub">—</div></div>
+    <div class="nyfed-card"><div class="liq-k">유동성 대비 밸류 갭 (QE 이후 2009년~ 백분위)</div>
+        <div style="display:flex;gap:18px;margin-top:6px;">
+            <div><div id="liq-gap-w5" class="liq-big">—</div><div class="liq-sub">W5000 ÷ 순유동성</div></div>
+            <div><div id="liq-gap-ndx" class="liq-big">—</div><div class="liq-sub">나스닥100 ÷ 순유동성</div></div></div>
+        <div class="liq-sub" style="margin-top:4px;">높을수록 유동성보다 주가가 앞서 간 상태 · 2008년 이전은 연준 자산이 작던 다른 체제라 기준에서 제외 (<span id="liq-gap-all">—</span>)</div></div>
+    <div class="nyfed-card"><div class="liq-k">회수 신호</div>
+        <div id="liq-chk-count" class="liq-big" style="margin-top:6px;">—</div>
+        <div id="liq-chk" style="margin-top:6px;font-size:11px;line-height:1.7;"></div></div>
+</div>
+<div class="nyfed-card liq-chart"><div class="liq-k">순유동성 · W5000 · 나스닥100 (2003년 1월 = 100, 로그축)</div><div id="liq-ch-a" style="height:340px;"></div></div>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">유동성 대비 밸류 갭 (점선 = 2009년~ W5000 중앙값·90%)</div><div id="liq-ch-gap" style="height:260px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">연준 총자산 구성 ($조): 순유동성 + TGA + 역레포</div><div id="liq-ch-comp" style="height:260px;"></div></div>
+</div>
+
+<!-- ② 공급원 -->
+<h3 class="liq-h">② 공급원 · 돈이 어디서 나오나</h3>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">연방 재정적자 12개월 누적 / GDP (%)</div><div id="liq-ch-def" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">재정적자 vs 순유동성 변화 (12개월, $10억) · 재정이 QT를 얼마나 상쇄하나</div><div id="liq-ch-defnet" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">시장성 국채 잔고 구성 (%)</div><div id="liq-ch-mix" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">QT 속도: 연준 총자산 13주 평균 주간 변화 ($10억/주)</div><div id="liq-ch-qt" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">은행 신용 전년비 (%, H.8)</div><div id="liq-ch-bank" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">M2 전년비 (%)</div><div id="liq-ch-m2" style="height:240px;"></div></div>
+</div>
+
+<!-- ③ 저수지 · ④ 가격 -->
+<h3 class="liq-h">③ 저수지 · 얼마나 쌓여 있나 &nbsp;/&nbsp; ④ 유동성의 가격</h3>
+<div id="liq-cards" class="liq-row4"></div>
+</main>
+</div>
+
 <div id="pane-history" style="display:none;">
 <main>
 
@@ -1614,7 +1673,7 @@ function toggleAccordion(id) {
 }
 
 // ── 탭 전환 ──────────────────────────────────────────────────
-const ALL_TABS = ['signal', 'fedrate', 'jpy', 'credit', 'fedop', 'volatility', 'history'];
+const ALL_TABS = ['signal', 'fedrate', 'jpy', 'credit', 'fedop', 'liquidity', 'volatility', 'history'];
 // 'portfolio', 'ers' 탭은 현재 비활성화 (백엔드 코드 유지)
 let historyLoaded     = false;
 let fedRateLoaded     = false;
@@ -1646,7 +1705,123 @@ function switchTab(tab) {
     if (tab === 'volatility') {
         loadVolatility();
     }
+    if (tab === 'liquidity') {
+        loadLiquidity();
+    }
 }
+
+// ── 💧 Liquidity 탭 (관찰용, 점수 미반영) ─────────────────────────
+let liquidityLoaded = false;
+async function loadLiquidity() {
+    if (liquidityLoaded) return;
+    let d;
+    try { d = await (await fetch('./data/liquidity.json')).json(); } catch (e) { return; }
+    liquidityLoaded = true;
+    const v = d.verdict || {};
+    const fmtT = x => x === null || x === undefined ? '—' : `$${x.toFixed(2)}T`;
+    document.getElementById('liq-asof').textContent = `기준 ${v.date || '—'} (연준 주간)`;
+    document.getElementById('liq-net').textContent = fmtT(v.net);
+    const st = document.getElementById('liq-state');
+    st.textContent = v.state || '—';
+    const SC = { '공급 중': ['#dcfce7', '#15803d'], '정체': ['#e2e8f0', '#475569'], '회수 중': ['#fee2e2', '#b91c1c'] };
+    if (SC[v.state]) { st.style.background = SC[v.state][0]; st.style.color = SC[v.state][1]; }
+    document.getElementById('liq-net-sub').textContent =
+        `13주 ${v.chg13w_b >= 0 ? '+' : ''}${(v.chg13w_b || 0).toFixed(0)}B (${(v.chg13w_pct || 0) >= 0 ? '+' : ''}${(v.chg13w_pct || 0).toFixed(1)}%) · 총자산 ${fmtT(v.walcl)} − TGA ${fmtT(v.tga)} − 역레포 ${fmtT(v.rrp)}`;
+    const g = d.gap || {};
+    const pc = x => x && x.pct_2009 !== null && x.pct_2009 !== undefined ? `${x.pct_2009.toFixed(0)}%ile` : '—';
+    document.getElementById('liq-gap-w5').textContent = pc(g.w5000);
+    document.getElementById('liq-gap-ndx').textContent = pc(g.ndx);
+    document.getElementById('liq-gap-all').textContent = `2003년~ 기준 W5000 ${g.w5000 ? g.w5000.pct.toFixed(0) : '—'}% · NDX ${g.ndx ? g.ndx.pct.toFixed(0) : '—'}%`;
+    const chk = d.checklist || [];
+    const on = chk.filter(c => c.on).length;
+    document.getElementById('liq-chk-count').innerHTML = `${on} <span style="font-size:13px;color:#94a3b8;font-weight:600;">/ ${chk.length} 켜짐</span>`;
+    document.getElementById('liq-chk').innerHTML = chk.map(c =>
+        `<div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c.on ? '#ef4444' : '#cbd5e1'};margin-right:6px;"></span>`
+        + `<span style="color:${c.on ? '#b91c1c' : '#475569'};font-weight:${c.on ? 700 : 400};">${c.name}</span> <span style="color:#94a3b8;">${c.detail}</span></div>`).join('');
+
+    // 배경 띠
+    const B = d.bands || {};
+    const shapes = (x0min) => [].concat(
+        (B.recession || []).filter(b => b[1] >= x0min).map(b => ({ type: 'rect', xref: 'x', yref: 'paper', x0: b[0], x1: b[1], y0: 0, y1: 1, fillcolor: 'rgba(100,116,139,0.18)', line: { width: 0 }, layer: 'below' })),
+        (B.qe || []).map(b => ({ type: 'rect', xref: 'x', yref: 'paper', x0: b[0], x1: b[1], y0: 0, y1: 1, fillcolor: 'rgba(34,197,94,0.10)', line: { width: 0 }, layer: 'below' })),
+        (B.qt || []).map(b => ({ type: 'rect', xref: 'x', yref: 'paper', x0: b[0], x1: b[1], y0: 0, y1: 1, fillcolor: 'rgba(239,68,68,0.09)', line: { width: 0 }, layer: 'below' })));
+    const base = (extra) => Object.assign({
+        margin: { l: 44, r: 30, t: 30, b: 28 }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { size: 10, color: '#64748b' }, legend: { orientation: 'h', y: 1.0, yanchor: 'bottom', x: 0, font: { size: 10 } },
+        xaxis: { gridcolor: '#f1f5f9' }, yaxis: { gridcolor: '#f1f5f9', zerolinecolor: '#cbd5e1' }, hovermode: 'x unified',
+    }, extra || {});
+    const cfg = { displayModeBar: false, responsive: true };
+    const W = d.weekly || [];
+    const x = W.map(r => r.d);
+    const norm = (k) => { const f = W.find(r => r[k]); return W.map(r => r[k] && f ? r[k] / f[k] * 100 : null); };
+
+    Plotly.newPlot('liq-ch-a', [
+        { x, y: norm('net'), name: '순유동성', line: { color: '#0ea5e9', width: 2.2 } },
+        { x, y: norm('w5000'), name: 'W5000 (전체 시가총액)', line: { color: '#475569', width: 1.6 } },
+        { x, y: norm('ndx'), name: '나스닥100', line: { color: '#a855f7', width: 1.6 } },
+    ], base({ shapes: shapes('2003'), yaxis: { type: 'log', gridcolor: '#f1f5f9' } }), cfg);
+
+    Plotly.newPlot('liq-ch-gap', [
+        { x, y: W.map(r => r.gap_w5), name: 'W5000 ÷ 순유동성', line: { color: '#475569', width: 1.6 } },
+        { x, y: W.map(r => r.gap_ndx), name: '나스닥100 ÷ 순유동성 (우)', yaxis: 'y2', line: { color: '#a855f7', width: 1.4 } },
+    ], base({ shapes: shapes('2003').concat(
+        [['p50', '#94a3b8'], ['p90', '#ef4444']].map(([k, c]) => ({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: g.w5000 && g.w5000[k], y1: g.w5000 && g.w5000[k], line: { color: c, width: 1, dash: 'dot' } }))),
+        yaxis2: { overlaying: 'y', side: 'right', showgrid: false } }), cfg);
+
+    Plotly.newPlot('liq-ch-comp', [
+        { x, y: W.map(r => r.net), name: '순유동성', stackgroup: 'a', line: { width: 0 }, fillcolor: 'rgba(14,165,233,0.55)' },
+        { x, y: W.map(r => r.tga), name: 'TGA', stackgroup: 'a', line: { width: 0 }, fillcolor: 'rgba(245,158,11,0.6)' },
+        { x, y: W.map(r => r.rrp), name: '역레포', stackgroup: 'a', line: { width: 0 }, fillcolor: 'rgba(239,68,68,0.5)' },
+    ], base({ shapes: shapes('2003') }), cfg);
+
+    const M = d.monthly || [];
+    Plotly.newPlot('liq-ch-def', [{ x: M.map(r => r.m), y: M.map(r => r.deficit12_gdp), name: '적자/GDP', line: { color: '#f59e0b', width: 1.8 } }],
+        base({ shapes: shapes('1980'), showlegend: false }), cfg);
+    const M2 = M.filter(r => r.net12_b !== undefined && ['03', '06', '09', '12'].includes(r.m.slice(5)));
+    Plotly.newPlot('liq-ch-defnet', [
+        { x: M2.map(r => r.m), y: M2.map(r => r.deficit12_b), name: '재정적자 12개월', type: 'bar', marker: { color: 'rgba(245,158,11,0.75)' } },
+        { x: M2.map(r => r.m), y: M2.map(r => r.net12_b), name: '순유동성 12개월 변화', type: 'bar', marker: { color: 'rgba(14,165,233,0.75)' } },
+        { x: M2.map(r => r.m), y: M2.map(r => r.walcl12_b), name: '연준 총자산 12개월 변화', line: { color: '#475569', width: 1.2 } },
+    ], base({ shapes: shapes('2003'), barmode: 'group', bargap: 0.1 }), cfg);
+
+    const X = d.bill_mix || [];
+    const MIXC = { bills: ['단기물(Bills)', '#0ea5e9'], notes: ['중기물(Notes)', '#94a3b8'], bonds: ['장기물(Bonds)', '#475569'], tips: ['TIPS', '#f59e0b'], frn: ['FRN', '#a855f7'] };
+    Plotly.newPlot('liq-ch-mix', Object.entries(MIXC).map(([k, [n, c]]) => ({ x: X.map(r => r.m), y: X.map(r => r[k] || 0), name: n, type: 'bar', marker: { color: c } })),
+        base({ barmode: 'stack', bargap: 0, shapes: shapes('2003'), yaxis: { range: [0, 100], gridcolor: '#f1f5f9' } }), cfg);
+
+    Plotly.newPlot('liq-ch-qt', [{ x, y: W.map(r => r.qt13), name: '13주 평균', line: { color: '#0f172a', width: 1.4 }, fill: 'tozeroy', fillcolor: 'rgba(15,23,42,0.06)' }],
+        base({ shapes: shapes('2003'), showlegend: false }), cfg);
+    const BK = (d.bank_yoy || []).filter(r => r.m >= '2003-01');
+    Plotly.newPlot('liq-ch-bank', [{ x: BK.map(r => r.m), y: BK.map(r => r.v), type: 'bar', marker: { color: BK.map(r => r.v >= 0 ? '#22c55e' : '#ef4444') } }],
+        base({ shapes: shapes('2003'), showlegend: false, bargap: 0 }), cfg);
+    const MY = d.m2_yoy || [];
+    Plotly.newPlot('liq-ch-m2', [{ x: MY.map(r => r.m), y: MY.map(r => r.v), line: { color: '#16a34a', width: 1.6 } }],
+        base({ shapes: shapes('1960'), showlegend: false }), cfg);
+
+    // ③ · ④ 카드
+    const R = Object.assign({}, d.reservoir || {}, d.price || {});
+    const NAMES = { m2_gdp: 'M2 / GDP', m2: 'M2', mmf_retail: 'MMF (리테일, 주간)', mmf_total: 'MMF 총자산 (Z.1, 분기)', deposits: '은행 예금 (H.8)',
+                    real10: '10년 실질금리 (TIPS)', term_premium: '10년 텀프리미엄', dollar: '달러 지수 (광의)' };
+    const sg = x => x === null || x === undefined ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(2)}`;
+    document.getElementById('liq-cards').innerHTML = Object.entries(NAMES).filter(([k]) => R[k]).map(([k, n]) => {
+        const c = R[k];
+        const val = c.unit === '$T' ? `$${c.value.toFixed(2)}T` : c.unit === '%' ? `${c.value.toFixed(2)}%` : c.value.toFixed(1);
+        const cu = c.chg_unit || '%';
+        const ch = c.chg_1y === undefined ? '' : `직전 ${sg(c.chg_prev)}${cu} · 1년 ${sg(c.chg_1y)}${cu}`;
+        return `<div class="nyfed-card" style="padding:12px 14px;"><div class="liq-k">${n}</div>
+            <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:4px;">${val}</div>
+            <div class="liq-sub">${ch}</div><div class="liq-sub">${c.date}</div>
+            ${c.spark ? `<div id="liq-sp-${k}" style="height:42px;margin-top:4px;"></div>` : ''}</div>`;
+    }).join('');
+    Object.keys(NAMES).forEach(k => {
+        const c = R[k];
+        if (!c || !c.spark) return;
+        Plotly.newPlot('liq-sp-' + k, [{ x: c.spark.map(p => p[0]), y: c.spark.map(p => p[1]), line: { color: '#64748b', width: 1.2 }, hoverinfo: 'x+y' }],
+            { margin: { l: 0, r: 0, t: 0, b: 0 }, xaxis: { visible: false }, yaxis: { visible: false }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', showlegend: false },
+            { displayModeBar: false, staticPlot: true, responsive: true });
+    });
+}
+
 
 // ── FRED 데이터 로드 (Credit 탭) ──────────────────────────────
 async function loadData() {
