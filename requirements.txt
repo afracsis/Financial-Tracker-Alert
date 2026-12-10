@@ -7,3 +7,4 @@ requests
 yfinance
 openpyxl
 authlib
+xlrd

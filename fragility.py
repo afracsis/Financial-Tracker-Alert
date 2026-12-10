@@ -18,7 +18,10 @@ import math
 import statistics
 from datetime import date, datetime, timedelta
 
-GROUP_WEIGHTS = {"밸류": 30, "레버리지": 20, "부채 잔고": 30, "가계신용": 20}
+# 2026-12-10 재편: 레버리지 → 시장·금융 레버리지(25), 부채 잔고 30 → 25, BIS 갭 삭제.
+# "참고" 묶음은 F 에 넣지 않는 cap 0 카드 (Z.1 ABS 발행체 부채).
+GROUP_WEIGHTS = {"밸류": 30, "시장·금융 레버리지": 25, "부채 잔고": 25, "가계신용": 20}
+LEV = "시장·금융 레버리지"
 
 # key → 정의. src: ("fred", id) | ("ratio", num_id, den_id, scale) | ("table", table, col) | ("gap", id)
 #             | ("splice", table, col, num_id, den_id, scale): 장기 비율 이력 + 최근 테이블 값
@@ -27,13 +30,22 @@ FRAG_SPEC: dict = {
     # Buffett 은 일별(W5000/GDP, 2015~) 앞에 Fed Z.1 비금융기업 주식 시가총액/GDP(1945~)를 배율 맞춰 잇는다.
     "buffett":          {"name": "Buffett Indicator",       "group": "밸류",     "src": ("splice", "valuation_buffett", "buffett_pct", "NCBEILQ027S", "GDP", 0.1), "unit": "%",  "dir": 1,  "mode": "level", "chg": "pct", "freq": "M"},
     "cape":             {"name": "Shiller CAPE",            "group": "밸류",     "src": ("table", "valuation_cape", "cape_ratio"),     "unit": "",   "dir": 1,  "mode": "level", "chg": "pct", "freq": "M"},
-    "margin_gdp":       {"name": "Margin Debt / GDP",       "group": "레버리지", "src": ("table", "leverage_margin_debt", "margin_gdp_pct"), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "M"},
-    "net_credit_ratio": {"name": "Net Credit Ratio",        "group": "레버리지", "src": ("table", "leverage_margin_debt", "net_credit_ratio"), "unit": "", "dir": -1, "mode": "level+speed", "chg": "pp", "freq": "M"},
+    "margin_gdp":       {"name": "Margin Debt / GDP",       "group": LEV, "src": ("table", "leverage_margin_debt", "margin_gdp_pct"), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "M"},
+    "net_credit_ratio": {"name": "Net Credit Ratio",        "group": LEV, "src": ("table", "leverage_margin_debt", "net_credit_ratio"), "unit": "", "dir": -1, "mode": "level+speed", "chg": "pp", "freq": "M"},
     "fed_debt_gdp":     {"name": "연방부채 / GDP",           "group": "부채 잔고", "src": ("fred", "GFDEGDQ188S"),                    "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "fed_interest_rev": {"name": "연방 이자비용 / 세수",      "group": "부채 잔고", "src": ("ratio", "A091RC1Q027SBEA", "W006RC1Q027SBEA", 100.0), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "corp_debt_gdp":    {"name": "비금융기업 부채 / GDP",     "group": "부채 잔고", "src": ("ratio", "BCNSDODNS", "GDP", 100.0),       "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "tdsp":             {"name": "가계 원리금상환비율 (DSR)",  "group": "부채 잔고", "src": ("fred", "TDSP"),                          "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
-    "credit_gap":       {"name": "민간 신용/GDP 갭 (BIS)",    "group": "부채 잔고", "src": ("gap", "QUSPAM770A"),                     "unit": "%p", "dir": 1,  "mode": "gap",         "chg": "pp", "freq": "Q"},
+    # 밸류 추가 (수준만): 초과 CAPE 수익률(낮을수록 고평가), 가계 금융자산 중 직접 보유 주식 비중
+    "ecy":              {"name": "초과 CAPE 수익률 (1/CAPE − 10Y 실질)", "group": "밸류", "src": ("ecy", "valuation_cape", "cape_ratio", "DFII10"), "unit": "%p", "dir": -1, "mode": "level", "chg": "pp", "freq": "M"},
+    "hh_equity":        {"name": "가계 금융자산 중 주식 비중", "group": "밸류",   "src": ("ratio", "BOGZ1LM153064105Q", "BOGZ1FL154090005Q", 100.0), "unit": "%", "dir": 1, "mode": "level", "chg": "pp", "freq": "Q"},
+    # 금융 레버리지 — 위험가중치 없는 총자산 ÷ 자기자본 (규제 SLR 은 쓰지 않음)
+    "bank_lev":         {"name": "은행 레버리지 (총자산÷자본, H.8)", "group": LEV, "src": ("ratio", "TLAACBW027SBOG", "RALACBW027SBOG", 1.0), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "W"},
+    "dealer_lev":       {"name": "증권 딜러 레버리지 (Z.1)",  "group": LEV,  "src": ("lev", "BOGZ1FL664090005Q", "BOGZ1FL664190005Q"), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "hf_lev":           {"name": "헤지펀드 레버리지 (GAV÷NAV, OFR)", "group": LEV, "src": ("ratio", "OFR:FPF-ALLQHF_GAV_SUM", "OFR:FPF-ALLQHF_NAV_SUM", 1.0), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "nfci_lev":         {"name": "NFCI 레버리지 하위지수",     "group": LEV,  "src": ("fred", "NFCILEVERAGE"),                    "unit": "",   "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "W"},
+    # 참고 카드 (F 미반영)
+    "abs_liab":         {"name": "ABS 발행체 부채 잔고 (Z.1)", "group": "참고",   "src": ("fred", "BOGZ1FL674190005Q"), "unit": "$B", "div": 1000.0, "dir": 1, "mode": "level+speed", "chg": "pct", "freq": "Q"},
     "card_delinq":      {"name": "카드 연체율",               "group": "가계신용", "src": ("fred", "DRCCLACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_chargeoff":   {"name": "카드 상각률",               "group": "가계신용", "src": ("fred", "CORCCACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "revolving":        {"name": "리볼빙 잔고",               "group": "가계신용", "src": ("fred", "REVOLSL"),                        "unit": "$B", "div": 1000.0, "dir": 1,  "mode": "speed",       "chg": "pct", "freq": "M"},
@@ -42,17 +54,26 @@ FRAG_SPEC: dict = {
 }
 
 def _fred_ids_of(src):
-    if src[0] in ("fred", "ratio", "gap"):
-        return [x for x in src[1:] if isinstance(x, str)]
-    if src[0] == "splice":
-        return [src[3], src[4]]
-    return []
+    """FRED 에서 받을 시리즈 id. "OFR:" 접두는 OFR API 에서 따로 받는다."""
+    if src[0] in ("fred", "ratio", "gap", "lev"):
+        ids = [x for x in src[1:] if isinstance(x, str)]
+    elif src[0] == "splice":
+        ids = [src[3], src[4]]
+    elif src[0] == "ecy":
+        ids = [src[3]]
+    else:
+        ids = []
+    return [x for x in ids if ":" not in x]
+
+
+OFR_IDS = sorted({x[4:] for v in FRAG_SPEC.values() for x in v["src"][1:]
+                  if isinstance(x, str) and x.startswith("OFR:")})
 
 
 FRED_IDS = sorted({sid for v in FRAG_SPEC.values() for sid in _fred_ids_of(v["src"])})
 
 # 분기 자료 날짜는 분기 시작일 + 발표 시차(Z.1 약 2.5개월) → 다음 발표 직전 최대 ~270일
-STALE_DAYS = {"M": 100, "Q": 300}
+STALE_DAYS = {"W": 30, "M": 100, "Q": 300}
 
 
 def _d(s: str) -> date:
@@ -206,6 +227,22 @@ def splice_series(recent: list, long_ser: list) -> tuple[list, dict]:
     return out, {"k": round(k, 4), "overlap": len(ks), "long_from": long_ser[0][0].isoformat() if long_ser else None}
 
 
+def lev_series(assets: list, liab: list) -> list:
+    """총자산 ÷ (총자산 − 총부채). 자본이 0 이하인 시점은 제외."""
+    lm = dict(liab)
+    return [(d, a / (a - lm[d])) for d, a in assets if d in lm and a - lm[d] > 0]
+
+
+def ecy_series(cape: list, real10: list) -> list:
+    """초과 CAPE 수익률 = 100/CAPE − 10년 TIPS 실질금리 (월별, 그 달 1일 이전 마지막 금리)."""
+    out = []
+    for d, c in cape:
+        r = _at_or_before(real10, d + timedelta(days=27))
+        if c and r and (d - r[0]).days < 40:
+            out.append((d, 100.0 / c - r[1]))
+    return out
+
+
 def gap_series(xs: list) -> list:
     """BIS 방식 신용/GDP 갭: 각 시점까지 자료로 단측 HP(λ=400,000) 추세를 구해 실제 − 추세. 최근 8분기만."""
     out = []
@@ -231,6 +268,10 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
                 ser = ratio_series(get_series(src[1]), get_series(src[2]), src[3])
             elif src[0] == "gap":
                 ser = gap_series(get_series(src[1]))
+            elif src[0] == "lev":
+                ser = lev_series(get_series(src[1]), get_series(src[2]))
+            elif src[0] == "ecy":
+                ser = ecy_series(get_table_series(src[1], src[2]), get_series(src[3]))
             elif src[0] == "splice":
                 recent = get_table_series(src[1], src[2])
                 ser, sp = splice_series(recent,

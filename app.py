@@ -2880,87 +2880,108 @@ def refresh_buffett() -> int:
 
 
 def refresh_cape() -> int:
-    """Shiller CAPE 월별 수집 → DB 저장.
+    """Shiller CAPE 월별 수집 → DB 저장 (2026-12-10: 장기 이력 + 소스 병합 + 진단).
 
-    소스 우선순위:
-    1. GitHub datasets/s-and-p-500 monthly.csv (PE10 열)
-    2. multpl.com Shiller PE 월별 스크래핑
-    최근 2010년~ 데이터만 저장.
+    세 소스를 모두 시도해 날짜별로 합친다 (뒤 소스가 같은 달을 덮어씀 = 더 최신 자료 우선).
+    1. GitHub datasets/s-and-p-500 monthly.csv (PE10, 1881~, 갱신이 늦을 수 있음)
+    2. Yale Shiller 원자료 ie_data.xls (CAPE 열, xlrd 필요)
+    3. multpl.com Shiller PE 월별 표 (최근값 보강)
+    결과는 FETCH_DIAG["cape"] 에 소스별 건수·마지막 달로 남긴다.
     """
     from datetime import datetime as _dt
 
-    cape_data: list[tuple[str, float]] = []
+    merged: dict[str, float] = {}
+    diag: dict = {}
 
-    # 소스 1: GitHub datasets/s-and-p-500 monthly.csv (PE10 = Shiller CAPE)
-    _CSV_URLS = [
-        "https://raw.githubusercontent.com/datasets/s-and-p-500/master/data/monthly.csv",
-        "https://raw.githubusercontent.com/datasets/s-and-p-500/refs/heads/master/data/monthly.csv",
-    ]
-    for url in _CSV_URLS:
-        try:
-            body = _http_get(url, timeout=20)
-            if not body:
+    def _put(src, rows):
+        ok = [(d, c) for d, c in rows if 5 < c < 200]
+        for d, c in ok:
+            merged[d] = c
+        diag[src] = {"n": len(ok), "last": max((d for d, _ in ok), default=None)}
+
+    # 소스 1: GitHub datasets CSV
+    rows1: list = []
+    for url in ("https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv",
+                "https://raw.githubusercontent.com/datasets/s-and-p-500/master/data/monthly.csv"):
+        body = _http_get(url, timeout=20)
+        if not body:
+            continue
+        lines = [l.strip() for l in body.strip().split("\n") if l.strip()]
+        header = [h.strip().strip('"').upper() for h in lines[0].split(",")] if lines else []
+        dc = next((i for i, h in enumerate(header) if h in ("DATE", "YEAR", "MONTH")), None)
+        cc = next((i for i, h in enumerate(header) if h in ("PE10", "CAPE", "P/E10", "SHILLER PE")), None)
+        if dc is None or cc is None:
+            diag.setdefault("datasets_csv_header", header[:10])
+            continue
+        for line in lines[1:]:
+            parts = line.split(",")
+            try:
+                d_raw = parts[dc].strip().strip('"').replace(".", "-")
+                if len(d_raw) == 7:
+                    d_raw += "-01"
+                rows1.append((_dt.strptime(d_raw[:10], "%Y-%m-%d").strftime("%Y-%m-01"), float(parts[cc])))
+            except Exception:
                 continue
-            lines = [l.strip() for l in body.strip().split("\n") if l.strip()]
-            if not lines:
-                continue
-            header = [h.strip().strip('"').upper() for h in lines[0].split(",")]
-            # 열 탐색: Date, PE10 (CAPE), 또는 CAPE
-            date_col = next((i for i, h in enumerate(header) if h in ("DATE", "YEAR", "MONTH")), None)
-            cape_col = next((i for i, h in enumerate(header) if h in ("PE10", "CAPE", "P/E10", "SHILLER PE")), None)
-            log.info(f"[CAPE] {url} header={header[:8]} date_col={date_col} cape_col={cape_col}")
-            if date_col is None or cape_col is None:
-                continue
-            for line in lines[1:]:
-                parts = line.split(",")
-                if len(parts) <= max(date_col, cape_col):
-                    continue
-                try:
-                    d_raw = parts[date_col].strip().strip('"')
-                    c_raw = parts[cape_col].strip().strip('"')
-                    if not c_raw or c_raw in (".", "NA", "", "nan"):
+        if rows1:
+            break
+    _put("datasets_csv", rows1)
+
+    # 소스 2: Yale Shiller ie_data.xls
+    rows2: list = []
+    try:
+        import xlrd as _xlrd  # noqa: F401
+        raw = _http_get_bytes("http://www.econ.yale.edu/~shiller/data/ie_data.xls", timeout=40)
+        if raw:
+            sh = _xlrd.open_workbook(file_contents=raw).sheet_by_name("Data")
+            hdr_row, cc = None, None
+            for r in range(min(sh.nrows, 15)):
+                vals = [str(v).strip().upper() for v in sh.row_values(r)]
+                if "CAPE" in vals:
+                    hdr_row, cc = r, vals.index("CAPE")
+                    break
+            if hdr_row is not None:
+                for r in range(hdr_row + 1, sh.nrows):
+                    dv, cv = sh.cell_value(r, 0), sh.cell_value(r, cc)
+                    try:
+                        dv, cv = float(dv), float(cv)
+                    except (TypeError, ValueError):
                         continue
-                    # date formats: YYYY-MM-DD, YYYY-MM, YYYY.MM
-                    d_raw = d_raw.replace(".", "-")
-                    if len(d_raw) == 7:
-                        d_raw += "-01"
-                    d = _dt.strptime(d_raw[:10], "%Y-%m-%d").strftime("%Y-%m-01")
-                    c = float(c_raw)
-                    if d >= "2010-01-01" and 5 < c < 200:
-                        cape_data.append((d, c))
-                except Exception:
-                    continue
-            if cape_data:
-                log.info(f"[CAPE] GitHub datasets CSV: {len(cape_data)}건")
-                break
-        except Exception as e:
-            log.debug(f"[CAPE] {url} 실패: {e}")
-
-    # 소스 2: multpl.com 스크래핑 (내부 <a> 태그 대응 파서 사용)
-    if not cape_data:
-        cape_body = _http_get("https://www.multpl.com/shiller-pe/table/by-month", timeout=20)
-        if cape_body:
-            rows = _parse_multpl_table(cape_body)
-            cape_data = [(d, v) for d, v in rows if d >= "2010-01-01" and 5 < v < 200]
-            log.info(f"[CAPE] multpl.com fallback: {len(cape_data)}건 파싱")
+                    y = int(dv)
+                    m = int(round((dv - y) * 100))   # 1871.1 = 10월, 1871.01 = 1월
+                    if 1 <= m <= 12:
+                        rows2.append((f"{y:04d}-{m:02d}-01", cv))
+            else:
+                diag["yale_header"] = "CAPE 열 없음"
         else:
-            log.warning("[CAPE] multpl.com CAPE 스크래핑 실패 (네트워크)")
+            diag["yale_http"] = "실패"
+    except ImportError:
+        diag["yale_xlrd"] = "미설치"
+    except Exception as exc:  # noqa: BLE001
+        diag["yale_err"] = str(exc)[:120]
+    _put("yale_xls", rows2)
 
-    if not cape_data:
-        log.warning("[CAPE] 모든 소스 실패 — 데이터 없음")
+    # 소스 3: multpl.com
+    body = _http_get("https://www.multpl.com/shiller-pe/table/by-month", timeout=20)
+    _put("multpl", _parse_multpl_table(body) if body else [])
+    if not body:
+        diag["multpl_http"] = "실패"
+
+    FETCH_DIAG["cape"] = diag
+    if not merged:
+        log.warning(f"[CAPE] 모든 소스 실패 — {diag}")
         return 0
 
     conn = get_db()
     saved = 0
-    for date_str, cape in cape_data:
+    for date_str, cape in sorted(merged.items()):
         cur = conn.execute(
-            "INSERT OR IGNORE INTO valuation_cape (date, cape_ratio, fetched_at) VALUES (?,?,?)",
+            "INSERT OR REPLACE INTO valuation_cape (date, cape_ratio, fetched_at) VALUES (?,?,?)",
             (date_str, round(cape, 2), now_kst_str()),
         )
         saved += cur.rowcount
     conn.commit()
     conn.close()
-    log.info(f"[CAPE] {saved}건 신규 저장")
+    log.info(f"[CAPE] {saved}건 저장 · {diag}")
     return saved
 
 
@@ -3408,6 +3429,26 @@ def refresh_fragility_fred() -> int:
         diag[sid] = {"fetched": len(rows) if rows is not None else None, "n": r["n"],
                      "first": r["first"], "last": r["last"]}
         total += ins
+    # OFR Hedge Fund Monitor (Form PF) — fred_series 에 "OFR:<mnemonic>" 으로 저장
+    for mn in _fr.OFR_IDS:
+        sid = "OFR:" + mn
+        fetched = None
+        try:
+            body = _http_get("https://data.financialresearch.gov/hf/v1/series/timeseries?"
+                             + urllib.parse.urlencode({"mnemonic": mn, "remove_nulls": "true"}), timeout=30)
+            pairs = json.loads(body) if body else []
+            fetched = len(pairs)
+            for d, v in pairs:
+                if v is None:
+                    continue
+                conn.execute("INSERT OR REPLACE INTO fred_series (series_id, date, value) VALUES (?,?,?)",
+                             (sid, str(d)[:10], float(v)))
+            conn.commit()
+        except Exception as exc:  # noqa: BLE001
+            log.error(f"[Fragility] OFR {mn} 수집 오류: {exc}")
+        r = conn.execute("SELECT COUNT(*) AS n, MIN(date) AS first, MAX(date) AS last FROM fred_series "
+                         "WHERE series_id=?", (sid,)).fetchone()
+        diag[sid] = {"fetched": fetched, "n": r["n"], "first": r["first"], "last": r["last"]}
     conn.close()
     FETCH_DIAG["fragility_fred"] = diag
     log.info(f"[Fragility] FRED {len(diag)}개 시리즈 갱신, {total}건")
