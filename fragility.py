@@ -232,7 +232,8 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
             elif src[0] == "gap":
                 ser = gap_series(get_series(src[1]))
             elif src[0] == "splice":
-                ser, sp = splice_series(get_table_series(src[1], src[2]),
+                recent = get_table_series(src[1], src[2])
+                ser, sp = splice_series(recent,
                                         ratio_series(get_series(src[3]), get_series(src[4]), src[5]))
             else:
                 ser = get_table_series(src[1], src[2])
@@ -244,6 +245,14 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
             continue
         if src[0] == "splice":
             r["splice"] = sp
+            # 표시용 변화·기록은 분기 표본이 아니라 원래 일별 자료로 (분기 표본은 일중 고점을 놓친다)
+            rr = score_series(recent, {**spec, "mode": "level"}, today) if recent else None
+            if rr:
+                for k in ("chg_prev", "chg_3m", "chg_1y"):
+                    r[k] = rr.get(k)
+                worse = (rr["rec_val"] > r["rec_val"]) if spec["dir"] > 0 else (rr["rec_val"] < r["rec_val"])
+                if worse:
+                    r["rec_val"], r["rec_date"] = rr["rec_val"], rr["rec_date"]
         r.update(name=spec["name"], group=spec["group"], unit=spec["unit"], freq=spec["freq"])
         r["stale"] = (today - _d(r["date"])).days > STALE_DAYS.get(spec["freq"], 100)
         items[key] = r
