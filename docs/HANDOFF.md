@@ -1,14 +1,15 @@
-# Financial Tracker — 작업 인수인계 (2026-12-08 ~ 12-09)
+# Financial Tracker — 작업 인수인계 (2026-12-08 ~ 12-10)
 
 > 목적: 다음에 Claude Code 로 이 저장소 작업을 이어갈 때 맥락을 바로 잡기 위한 문서.
 > 점수 산식·지표·임계값의 **기준 문서**는 [`docs/decisions/2026-12-08-tmrs-v2-redesign.md`](decisions/2026-12-08-tmrs-v2-redesign.md) 입니다.
+> Fragility 는 12-10 개편 ADR 2건이 그 위에 덮어씁니다: [`2026-12-10-fragility-history-valuation-level.md`](decisions/2026-12-10-fragility-history-valuation-level.md), [`2026-12-10-fragility-regroup-financial-leverage.md`](decisions/2026-12-10-fragility-regroup-financial-leverage.md).
 > 이 문서는 그 ADR 에 없는 **진행 경위, TW님의 판단 원칙, 운영·검증 방식, 남은 과제**를 담습니다.
 
 ---
 
 ## 1. 한 줄 요약
 
-"부채 지표를 추가하고 싶다"에서 시작해 TMRS · Lindy Distance · Inverse Turkey 세 축을 다시 설계하고 Fragility 축을 새로 만들었습니다(PR #27~#34). 이후 화면을 정리했습니다(PR #35~#37). 모두 main 에 머지되어 매일 07:15 KST 스냅샷에 반영됩니다.
+"부채 지표를 추가하고 싶다"에서 시작해 TMRS · Lindy Distance · Inverse Turkey 세 축을 다시 설계하고 Fragility 축을 새로 만들었습니다(PR #27~#34). 이후 화면을 정리했고(PR #35~#40), 12-10 에 Fragility 를 개편했습니다(PR #41~#43: 장기 이력 버그 수정, 밸류는 수준만, 금융 레버리지 묶음, 🫧 밸류 극단 표시). 모두 main 에 머지되어 매일 07:15 KST 스냅샷에 반영됩니다.
 
 ## 2. 운영 환경 (중요)
 
@@ -31,7 +32,9 @@
   - 로컬 Claude Code 라면 `FRED_API_KEY` 를 넣고 `python scripts/generate_snapshot.py` 로 직접 검증할 수 있다.
 - 수집 진단: `signal-desk.json` 의 `fetch_diag`.
   - `auctions`: 소스별 입찰 건수·최신일
-  - `fragility_fred`: FRED 시리즈별 건수, 첫·마지막 날짜
+  - `fragility_fred`: FRED 시리즈별 건수, 첫·마지막 날짜 (OFR 은 `OFR:<mnemonic>`)
+  - `cape`: 소스별(datasets_csv / yale_xls / multpl) 건수·마지막 달
+  - `sofr_iorb`: SOFR·IORB 각각의 기준일 (같은 날짜끼리 비교)
 - UI 변경은 **먼저 미리보기(스크린샷)를 보여주고** 승인받은 뒤 PR.
 - 문서는 작업이 끝난 뒤 한 번에 정리(PR #34 에서 수행).
 - 대화는 "TW님" 호칭과 존댓말.
@@ -44,6 +47,9 @@
 4. 숫자 옆에 해석 메모를 붙인다(입찰 결과, 직전·3개월·1년 대비 변화).
 5. 화면에 **행동(매수·매도) 뉘앙스의 라벨을 쓰지 않는다.** "Strong Long Entry" 를 상태 이름으로 바꾼 이유.
 6. 유료 데이터 대신 무료 대용을 쓴다(AI CDS → Merton DD + 풋 IV). 기사에서 본 CDS 는 수동 비교칸에만 넣고 점수에는 반영하지 않는다.
+7. (12-10) **레버리지는 위험가중치 없이 본다.** 바젤 III 위험가중(국채 0%)이나 SLR 처럼 규제 조정이 들어간 지표는 쓰지 않고, 총자산 ÷ 자기자본 그대로 본다. 2008년 이후 레버리지는 은행에서 비은행(헤지펀드·딜러)으로 옮겨갔으므로 옮겨간 곳까지 함께 본다.
+8. (12-10) **밸류는 수준의 문제다.** 몇 년째 기록을 경신해도 "고점에 머문다"는 이유로 점수가 깎이면 안 된다(속도 미반영). 백분위는 반드시 장기 이력으로 계산한다.
+9. (12-10) 버블 판단은 다섯 번째 축으로 만들지 않는다. F 안에 반영하고, 밸류 묶음이 극단(≥ 0.8)이면 🫧 표시만 붙인다.
 
 ## 5. 네 축 읽는 법 (TW님 정리 + 보완, 12-09 합의)
 
@@ -52,7 +58,7 @@
 | TMRS | 높을수록 스트레스 (20/40/60) | 합계보다 **어느 레이어**에서 나오는지. L1 이면 깊은 신호 |
 | Lindy | 작을수록 장벽에 가까움 (0.50/0.25/0.10) | **최약고리**. 하나라도 0.25 이하면 등급 하향. ⚠ = 20일 내 도달확률 > 5% |
 | Inverse Turkey | 아래 > 표면이면 경계 | 관찰: 아래 ≥ 0.20 이고 아래 > 표면. **N일째**가 길수록 무게 |
-| Fragility | 사분면 위치 + 60일 꼬리 | 꼬리가 **위로** 가는지. F 는 IT 승수(0.75+0.5F)로 다른 신호를 증폭 |
+| Fragility | 사분면 위치 + 60일 꼬리 + 🫧 | 꼬리가 **위로** 가는지. F 는 IT 승수(0.75+0.5F)로 다른 신호를 증폭. 🫧 = 밸류 묶음 ≥ 0.8 (위치와 별개로 "버블 영역") |
 
 한 문장: TMRS = 지금 얼마나 아픈가, Lindy = 터지기까지 얼마나 남았나, IT = 시장이 그걸 무시하나, Fragility = 터지면 얼마나 번지나.
 아침 확인 순서 제안: IT 단계 → Lindy 최약고리 → TMRS 레이어 구성 → Fragility 꼬리.
@@ -72,6 +78,12 @@
 | #35 | Regime 사분면 이름 변경(평온/🦃 조용한 취약/일시적 긴장/균열), 60일 궤적, 묶음 막대·극단/가속 목록 | quadrant 키 calm/quiet_fragile/transient_stress/fracture |
 | #36 | Oracle 5Y CDS 400bp+ (2026-12-07) 수동 입력 | 정확값 미공개, Zerohedge 420 미확인 |
 | #37 | Signal Desk 상단 2×2 (TMRS·Lindy / IT·Fragility), IT 게이지 추이·단계 기준 | 900px 이하 1열 |
+| #38 | 이 문서(HANDOFF.md) + CLAUDE.md | |
+| #39 | Fragility 카드에 이력 최고/최저와 시점 자동 표기, 월·분기 기준월 라벨 | Margin/GDP 가 10월분인 건 FINRA 공표 지연(정상) |
+| #40 | 메인 탭 AA CP 를 FRED DCPN30 자동 우선(수동·localStorage 는 대체용), SOFR−IORB 같은 날짜 비교 | FOMC 직후 IORB 가 먼저 바뀌어 −24bp 로 보이던 문제 |
+| #41 | Fragility 장기 이력 수정(GDP 1947~), Buffett = Z.1 시가총액/GDP(1960~) 연결, 밸류는 수준만 | 밸류 0.46 → 1.00 |
+| #42 | Fragility 재편: 시장·금융 레버리지 묶음(은행 H.8·딜러 Z.1·헤지펀드 OFR·NFCI), 초과 CAPE 수익률, 가계 주식 비중, BIS 갭 삭제, ABS 참고 카드, CAPE 복구 | 가중 30/25/25/20 |
+| #43 | Regime 카드 🫧 밸류 극단 표시 | |
 
 ## 7. 코드 지도
 
@@ -84,7 +96,10 @@
   - 수집: `refresh_ccc_oas`, `refresh_term_premium`, `refresh_yf_closes`(`yf_close` 테이블), `fetch_treasury_auctions`/`refresh_treasury_auctions`/`_auction_panel`, `refresh_ai_credit`/`_fetch_ai_credit_one`/`merton_dd`/`implied_vol_put`, `load_ai_cds_manual`, `refresh_fragility_fred`
   - `fetch_fred_observations(series_id, limit, start="2020-01-01")`. 긴 이력이 필요하면 start 를 지정한다.
   - `/signal-desk` 응답: snapshot, it, lds, fragility, regime(l1_norm, y, y_source, quadrant), fetch_diag, coverage …
-- `fragility.py`: 순수 계산. `GROUP_WEIGHTS`, `FRAG_SPEC`, `FRED_IDS`, `score_series`(수준 30년 백분위 + 속도 10년 z), `gap_series`(단측 HP λ=400k), `compute_fragility`.
+- `fragility.py`: 순수 계산. `GROUP_WEIGHTS`, `FRAG_SPEC`, `FRED_IDS`, `OFR_IDS`, `score_series`(수준 최근 30년 백분위 + 속도 10년 z, mode 로 level/speed/level+speed 선택), `compute_fragility`.
+  - `src` 종류: `fred` · `ratio`(분자/분모, 단위 자동 ÷1000) · `table`(DB 테이블) · `splice`(최근 테이블 + 장기 FRED 비율을 겹치는 분기 배율로 연결, Buffett) · `lev`(자산 ÷ (자산−부채)) · `ecy`(100/CAPE − DFII10) · `gap`(BIS 갭, 현재 미사용).
+  - 묶음 `"참고"` 는 F 에 넣지 않는 카드(ABS 발행체 부채). 화면의 극단·가속 목록에서도 뺀다.
+  - OFR Hedge Fund Monitor 는 `refresh_fragility_fred` 가 `https://data.financialresearch.gov/hf/v1/series/timeseries` 에서 받아 `fred_series` 에 `OFR:<mnemonic>` 으로 저장.
 - `scripts/generate_snapshot.py`: json 생성.
   - `score-history.json` 누적 필드: total, l1~l3, div, it_gauge, it_stage, it_under, frag, lds, snap.
   - IT 보강: days_in_stage, under_pct_1y, history. Regime 보강: trail 60일.
@@ -108,25 +123,29 @@
   - TDSP 는 2005년부터 값이 있다.
   - MVLOAS 는 2024-10 에서 끊겼다(제외).
   - 분기 자료는 분기 시작일 날짜라 Q stale 을 300일로 잡았다.
-- **CAPE**: Actions 환경에서 수집되지 않는다. 자동 제외 상태.
+- **이력 기간 버그(12-10 수정)**: `fetch_fred_observations` 기본 start 가 2020-01-01 이라, GDP 를 쓰는 Buffett·Margin/GDP 백분위가 2020년 이후로만 계산되고 있었다. 긴 이력이 필요한 곳은 반드시 start 를 지정할 것.
+- **CAPE**: datasets/s-and-p-500 CSV 에서 1881년~ 이력과 최신월까지 받힌다(12-10 확인). Yale `ie_data.xls`·multpl 은 Actions 에서 막혀 예비 소스로만 남겨 둠.
+- **12-10 신규 FRED id**: NCBEILQ027S(비금융기업 주식 시가총액), HNOCEAQ027S·TFAABSHNO(가계 주식·총금융자산; `BOGZ1LM153064105Q` 는 FRED 에서 오류), TLAACBW027SBOG·RALACBW027SBOG(H.8 총자산·잔차, 1973~ 주간), BOGZ1FL664090005Q·BOGZ1FL664190005Q(딜러 자산·부채), NFCILEVERAGE, DFII10(2007~), BOGZ1FL674190005Q(ABS 발행체 부채). FRED 의 EQTA(은행 자본비율)는 중단됨.
+- **OFR**: `FPF-ALLQHF_GAV_SUM` ÷ `FPF-ALLQHF_NAV_SUM`, 분기, 2013~, 공표 시차 약 2분기.
+- **ETF 날짜**: Yahoo 가 실행 시점에 따라 HYG·LQD·KRE·SPY 의 전일 종가를 빼고 줄 때가 있다(12-10 10:46 실행). 지수(VIX)는 정상. 다음 실행에서 자연 복구되므로 별도 처리 안 함(TW님 결정).
 
-## 9. 최근 실데이터 (2026-12-09 07:15 KST)
+## 9. 최근 실데이터 (2026-12-10 12:49 KST, 개편 후)
 
-- TMRS 20.5 (주의): L1 4.4/45, L2 11.8/30, L3 4.3/15, Div 0. 커버리지 20/20.
-- Lindy 0.584, 최약고리 때문에 경계. σ거리: AI 신용 −1.04σ(장벽 아래), CP 1.46σ⚠, CCC 1.77σ⚠, HYG DD20 2.59σ, Single-B 4.50σ, HY 8.63σ.
-- IT 없음: 아래 0.25, 표면 0.28. F 0.33, 승수 ×0.92.
-- Fragility F 0.33: 레버리지 0.57, 밸류 0.45, 부채 잔고 0.24, 가계신용 0.05. 사분면 '평온'.
-  - 극단(90%ile↑): Net Credit 99, Margin/GDP 96, 연방부채/GDP 94, 이자비용/세수 91, Buffett 91.
-- **해석(12-09)**: 신용 최하단(AI·CCC)에만 균열이 있고 위로는 번지지 않은 상태.
-  - 계단형 σ거리: AI < CCC < Single-B < HY.
-  - 볼 순서: AI DD → CCC(1,500bp) → Single-B(σ거리 2대 진입 여부) → HY.
-  - Oracle CDS 400bp+ 는 BBB 인데 HY 수준 가격이라는 뜻이다. 강등되면 $1,250억 fallen angel 이 HY 로 넘어오는 직접 통로가 된다.
+- TMRS 19.3 (정상). Lindy 0.575 경계(최약고리 AI 신용 −1.04σ). IT 관찰 1일째(아래 0.24 > 표면 0.20).
+- **Fragility F 0.46** (사분면 평온, 경계선 근처) · 🫧 밸류 극단 0.97
+  - 밸류 0.97: Buffett 219.7% 100%ile(1960~), CAPE 38.3 89%ile(닷컴이 더 높음), 초과 CAPE 수익률 −0.27%p 99.6%ile, 가계 주식 비중 34.0% 100%ile(1960~ 최고)
+  - 시장·금융 레버리지 0.36: Margin/GDP 99%ile, Net Credit 99%ile, 헤지펀드 GAV÷NAV 2.52배 91%ile, 은행 10.5배 51%ile(1년 속도 +1.1σ), 딜러 16.5배 23%ile, NFCI 레버리지 59%ile
+  - 부채 잔고 0.29, 가계신용 0.05
+- **해석**: 밸류는 역사적 극단이지만, 위험가중치 없이 봐도 은행·딜러 레버리지는 2008년 이전보다 낮다. 레버리지는 Margin·헤지펀드 쪽에 몰려 있다. 그래서 F 는 "극단적 고평가 + 비은행 레버리지" 조합으로 0.46 이다.
+- 12-10 산식 변경으로 F 가 0.33 → 0.46 으로 올랐다. Regime 꼬리(60일)에 당분간 이 계단이 보이는데, 시장 변화가 아니다.
 
 ## 10. 남은 과제 / 아이디어
 
 - [ ] IT `under_pct_1y` 는 이력 20일(12월 말)부터 표시된다. 그 뒤 단계 기준이 적절한지 점검.
-- [ ] Fragility 60일 궤적이 쌓이면(1~2개월 뒤) 사분면 기준 0.5 가 적절한지 점검.
-- [ ] CAPE 안정 수집 경로를 찾을지, 계속 제외할지.
+- [ ] Fragility 60일 궤적이 쌓이면(1~2개월 뒤) 사분면 기준 0.5 가 적절한지 점검. 12-10 개편 전후 값이 섞여 있음에 유의.
+- [ ] 묶음 가중(30/25/25/20)과 🫧 기준 0.8 은 잠정. 몇 주 운영 후 점검.
+- [ ] 헤지펀드 레버리지는 분기·시차 약 2분기. 최신성이 문제되면 OFR 의 레포·베이시스 관련 시리즈를 보강할지 검토.
+- [x] CAPE 복구 (12-10, datasets CSV). 이 소스가 끊기면 `fetch_diag.cape` 로 확인.
 - [ ] `ai_cds.csv` 는 숫자만 받으므로 "초과" 표기(예: `cds_bp_note` 열)를 추가할지.
 - [ ] Oracle 신용등급 하향 여부 모니터링. 필요하면 지표화를 검토.
 - [ ] 문서 위치: 설계 논의 Claude Doc https://claude.ai/artifact/EHzjuRtge8dp9zfLEhgJTB (상단 '구현 결과' 절이 요약).
