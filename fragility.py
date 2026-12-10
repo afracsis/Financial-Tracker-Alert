@@ -36,6 +36,7 @@ FRAG_SPEC: dict = {
     "fed_interest_rev": {"name": "연방 이자비용 / 세수",      "group": "부채 잔고", "src": ("ratio", "A091RC1Q027SBEA", "W006RC1Q027SBEA", 100.0), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "corp_debt_gdp":    {"name": "비금융기업 부채 / GDP",     "group": "부채 잔고", "src": ("ratio", "BCNSDODNS", "GDP", 100.0),       "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "tdsp":             {"name": "가계 원리금상환비율 (DSR)",  "group": "부채 잔고", "src": ("fred", "TDSP"),                          "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "hh_debt_gdp":      {"name": "가계부채 / GDP",             "group": "부채 잔고", "src": ("ratio", "CMDEBT", "GDP", 100.0),          "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     # 밸류 추가 (수준만): 초과 CAPE 수익률(낮을수록 고평가), 가계 금융자산 중 직접 보유 주식 비중
     "ecy":              {"name": "초과 CAPE 수익률 (1/CAPE − 10Y 실질)", "group": "밸류", "src": ("ecy", "valuation_cape", "cape_ratio", "DFII10"), "unit": "%p", "dir": -1, "mode": "level", "chg": "pp", "freq": "M"},
     "hh_equity":        {"name": "가계 금융자산 중 주식 비중", "group": "밸류",   "src": ("ratio", "HNOCEAQ027S", "TFAABSHNO", 100.0), "unit": "%", "dir": 1, "mode": "level", "chg": "pp", "freq": "Q"},
@@ -48,6 +49,7 @@ FRAG_SPEC: dict = {
     "abs_liab":         {"name": "ABS 발행체 부채 잔고 (Z.1)", "group": "참고",   "src": ("fred", "BOGZ1FL674190005Q"), "unit": "$B", "div": 1000.0, "dir": 1, "mode": "level+speed", "chg": "pct", "freq": "Q"},
     "card_delinq":      {"name": "카드 연체율",               "group": "가계신용", "src": ("fred", "DRCCLACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_chargeoff":   {"name": "카드 상각률",               "group": "가계신용", "src": ("fred", "CORCCACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "mortgage_delinq":  {"name": "모기지 연체율 (은행, 단독주택)", "group": "가계신용", "src": ("fred", "DRSFRMACBS"),                "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "revolving":        {"name": "리볼빙 잔고",               "group": "가계신용", "src": ("fred", "REVOLSL"),                        "unit": "$B", "div": 1000.0, "dir": 1,  "mode": "speed",       "chg": "pct", "freq": "M"},
     "new_car_sales":    {"name": "신차 판매 (연율, 백만대)",   "group": "가계신용", "src": ("fred", "TOTALSA"),                        "unit": "M",  "dir": -1, "mode": "speed",       "chg": "pct", "freq": "M"},
     "used_car_cpi":     {"name": "CPI 중고차",               "group": "가계신용", "src": ("fred", "CUSR0000SETA02"),                 "unit": "",   "dir": -1, "mode": "speed",       "chg": "pct", "freq": "M"},
