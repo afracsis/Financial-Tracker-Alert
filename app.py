@@ -1251,12 +1251,24 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     sofr = conn.execute("SELECT date, rate FROM nyfed_sofr ORDER BY date DESC LIMIT 1").fetchone()
 
     # 1-a. SOFR − IORB (bp) — 레포 압력. SOFR−EFFR 대체
-    iorb = conn.execute("SELECT date, value FROM iorb ORDER BY date DESC LIMIT 1").fetchone()
+    #      같은 날짜끼리 비교: SOFR 날짜 이하의 가장 최근 IORB (FOMC 직후 IORB 가 먼저 바뀌면 날짜가 어긋남)
+    iorb = (conn.execute("SELECT date, value FROM iorb WHERE date <= ? ORDER BY date DESC LIMIT 1",
+                         (sofr["date"],)).fetchone() if sofr else None)
+    iorb_latest = conn.execute("SELECT date, value FROM iorb ORDER BY date DESC LIMIT 1").fetchone()
+    FETCH_DIAG["sofr_iorb"] = {
+        "sofr_date": sofr["date"] if sofr else None, "sofr": sofr["rate"] if sofr else None,
+        "iorb_date": iorb["date"] if iorb else None, "iorb": iorb["value"] if iorb else None,
+        "iorb_latest_date": iorb_latest["date"] if iorb_latest else None,
+        "iorb_latest": iorb_latest["value"] if iorb_latest else None,
+    }
     if sofr and iorb:
         v = round((sofr["rate"] - iorb["value"]) * 100, 2)
+        note = [f"SOFR {sofr['rate']:.2f}% ({sofr['date']}) − IORB {iorb['value']:.2f}% ({iorb['date']})"]
+        if iorb_latest and iorb_latest["value"] != iorb["value"]:
+            note.append(f"IORB 변경: {iorb_latest['date']}부터 {iorb_latest['value']:.2f}% (SOFR 해당일 자료가 나오면 반영)")
         add("sofr_iorb", "SOFR − IORB", 1, 6, v, "bp",
             _tier(v, [(0, "normal"), (5, "watch"), (15, "stress"), (None, "crisis")]),
-            _lin_score(v, 0, 15), sofr["date"])
+            _lin_score(v, 0, 15), sofr["date"], note=note)
 
     # 1-b. A2/P2 − AA CP 스프레드 (bp) — 같은 날짜끼리 비교. AA: FRED 자동 → 수동 입력 폴백
     cp_row = conn.execute(
@@ -4312,11 +4324,16 @@ def get_data():
     hy = _build_indicator_payload("BAMLH0A0HYM2")
     cp = _build_indicator_payload("RIFSPPNA2P2D30NB")
 
-    # AA: 수동 입력 테이블에서 조회 (FRED 미지원 — aa_manual 테이블 사용)
+    # AA: FRED 자동(aa_fred, DCPN30) 우선 → 없으면 수동 입력(aa_manual) 폴백
     _aa_conn = get_db()
     _aa_rows = _aa_conn.execute(
-        "SELECT date, value, entered_at FROM aa_manual ORDER BY date DESC LIMIT 60"
+        "SELECT date, value, fetched_at AS entered_at FROM aa_fred WHERE value IS NOT NULL ORDER BY date DESC LIMIT 60"
     ).fetchall()
+    _aa_auto = bool(_aa_rows)
+    if not _aa_auto:
+        _aa_rows = _aa_conn.execute(
+            "SELECT date, value, entered_at FROM aa_manual ORDER BY date DESC LIMIT 60"
+        ).fetchall()
     _aa_conn.close()
     _aa_records  = [{"date": r["date"], "value": r["value"]} for r in _aa_rows]
     _aa_current  = _aa_records[0] if _aa_records else None
@@ -4327,9 +4344,10 @@ def get_data():
         _aa_change_pct = round((_aa_change / _aa_previous["value"]) * 100, 2)
     _aa_entered_at = _parse_fetched_at(_aa_rows[0]["entered_at"]) if _aa_rows else None
     aa = {
-        "series_id":        "AA_MANUAL",
-        "indicator_name":   "AA 비금융 CP 금리 30일 (수동)",
-        "description":      "AA-rated Nonfinancial Commercial Paper 30-Day Rate (수동 입력)",
+        "series_id":        "DCPN30" if _aa_auto else "AA_MANUAL",
+        "source":           "fred" if _aa_auto else "manual",
+        "indicator_name":   "AA 비금융 CP 금리 30일" + (" (FRED 자동)" if _aa_auto else " (수동)"),
+        "description":      "AA-rated Nonfinancial Commercial Paper 30-Day Rate" + (" — FRED DCPN30" if _aa_auto else " (수동 입력)"),
         "color":            "#68d391",
         "current":          _aa_current,
         "previous":         _aa_previous,
@@ -4340,7 +4358,7 @@ def get_data():
         "total_count":      len(_aa_records),
         "observation_date": _aa_current["date"] if _aa_current else None,
         "last_fetched_at":  _aa_entered_at,
-        "next_schedule":    "수동 입력",
+        "next_schedule":    "매일 자동 (FRED)" if _aa_auto else "수동 입력",
     }
 
     # ── A2/P2 - AA 스프레드 계산 (단위: bp) ─────────────────────

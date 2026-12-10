@@ -932,7 +932,7 @@
         <!-- AA CP 금리 (수동 입력) -->
         <div class="card">
             <div class="card-accent" style="background:#68d391;"></div>
-            <div class="card-label">AA 비금융 CP 금리 30일 <span style="font-size:10px;color:#68d391;">✎ 수동 입력</span></div>
+            <div class="card-label">AA 비금융 CP 금리 30일 <span id="aa-source-tag" style="font-size:10px;color:#68d391;">✎ 수동 입력</span></div>
             <div class="card-value loading" id="aa-card-current">—</div>
             <div id="aa-card-change-badge"></div>
             <div class="card-date" id="aa-card-date">입력 데이터 없음</div>
@@ -1705,10 +1705,15 @@ async function loadData() {
 
         // ── AA 카드 렌더링 (서버 데이터 없으면 localStorage 사용) ──
         const aa = data.aa;
+        const aaAuto = !!(aa && aa.current && aa.source === 'fred');
+        const aaTag = document.getElementById('aa-source-tag');
+        const aaForm = document.getElementById('aa-input-form');
+        if (aaTag) aaTag.textContent = aaAuto ? '● FRED 자동 (DCPN30)' : '✎ 수동 입력';
+        if (aaForm) aaForm.style.display = aaAuto ? 'none' : 'flex';
         if (aa && aa.current) {
             document.getElementById('aa-card-current').textContent = aa.current.value.toFixed(4);
             document.getElementById('aa-card-current').classList.remove('loading');
-            document.getElementById('aa-card-date').textContent = '마지막 입력: ' + aa.current.date;
+            document.getElementById('aa-card-date').textContent = (aaAuto ? '기준일: ' : '마지막 입력: ') + aa.current.date;
         } else {
             const localRecs = _aaLoadLocal();
             if (localRecs.length > 0) {
@@ -1758,18 +1763,20 @@ async function loadData() {
                 threshCls = 'safe'; threshBadge = '정상 (< 30bp)';
                 spreadCard.classList.remove('spread-alert');
             }
+            const spDate = (sp.records && sp.records.length) ? sp.records[0].date : '';
             document.getElementById('spread-card-date').innerHTML =
-                `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span>`;
+                `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span>` + (spDate ? ` <span style="font-size:10px;color:#718096;">기준일: ${spDate}</span>` : '');
         }
 
         // CP Records 캐시 → AA localStorage와 spread 계산에 사용
         const cpRecordsForSpread = cp ? (cp.records || []) : [];
-        _recalcSpreadUI(cpRecordsForSpread);
+        window._aaServerAuto = aaAuto;
+        if (!aaAuto) _recalcSpreadUI(cpRecordsForSpread);  // FRED 자동 AA 가 있으면 브라우저 로컬 입력으로 덮어쓰지 않음
 
         renderChart(data.records, cp ? cp.records : []);
         renderCpRateChart(cp ? cp.records : [], aa ? aa.records : []);
         // renderSpreadChart는 _recalcSpreadUI 내에서 호출되므로, 서버 spread가 있으면 여기서도 호출
-        if (!cpRecordsForSpread.length || !_aaLoadLocal().length) {
+        if (aaAuto || !cpRecordsForSpread.length || !_aaLoadLocal().length) {
             renderSpreadChart(sp ? sp.records : [], sp ? sp.threshold_bp : 50);
         }
 
