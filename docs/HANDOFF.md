@@ -86,6 +86,9 @@
 | #43 | Regime 카드 🫧 밸류 극단 표시 | |
 | #45 | 💧 Liquidity 탭 (관찰용, 점수 미반영): 순유동성·유동성 대비 밸류 갭·재정·발행 구성·QT·M2·회수 신호 7개 | ADR `2026-12-10-liquidity-tab.md` |
 | #46 | 탭 순서: Signal → Liquidity → Fed Rate → Fed Operation → Credit → Volatility. Data History 탭 제거 | `history.json` 등 데이터 생성은 그대로 유지 |
+| #49 | Fragility 점수 항목 추가: 가계부채/GDP (`hh_debt_gdp`, 부채 잔고), 모기지 연체율 (`mortgage_delinq`, 가계신용) | CMDEBT/GDP 65.65% 30%ile, DRSFRMACBS 1.81% 22.5%ile. ADR `2026-12-10-fragility-housing.md` |
+| #50 | Fragility 참고 카드 3종: CRE 연체율 (`cre_delinq`), 주택 자기자본 비율 (`home_equity_share`), 주택가격/임대료 (`price_rent`) | F 미반영. DRCRELEXFACBS 1991~, 자기자본 비율 71.9%로 역사적 최고(dir -1 → 위험 낮음), price_rent 74.1%ile |
+| #51 | Trepp CMBS 연체율 메모: `docs/data/trepp-cmbs.json` 월별 누적, `_update_trepp()` 스크래핑, `cre_delinq` 카드 배너 표시 | TreppTalk 블로그 3개 URL 패턴 시도 → graceful fallback. 초기값 2026-11 overall 7.73% |
 
 ## 7. 코드 지도
 
@@ -145,7 +148,7 @@
 
 ## 10. 남은 과제 / 아이디어
 
-- [ ] **주택·가계부채·상업용 부동산 보강 (12-10 합의, 다음 작업)**: 작업 지시서 [`docs/tasks/2026-12-10-housing-credit.md`](tasks/2026-12-10-housing-credit.md). 모기지 연체·가계부채/GDP 점수 추가, 주택·CRE 참고 카드, Trepp CMBS 메모.
+- [x] **주택·가계부채·상업용 부동산 보강 (12-10, PR #49~#51 완료)**: 가계부채/GDP·모기지 연체 점수화, CRE·주택자기자본·주택가격임대료 참고 카드, Trepp CMBS 연체율 메모.
 
 - [ ] IT `under_pct_1y` 는 이력 20일(12월 말)부터 표시된다. 그 뒤 단계 기준이 적절한지 점검.
 - [ ] Fragility 60일 궤적이 쌓이면(1~2개월 뒤) 사분면 기준 0.5 가 적절한지 점검. 12-10 개편 전후 값이 섞여 있음에 유의.
