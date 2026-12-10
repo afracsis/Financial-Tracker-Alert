@@ -2571,6 +2571,19 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
     ${threshHtml}
     ${ldsHtml}
     ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${fmtRefDate(ind.date, ind.freq)}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${fmtRefDate(ind.date, ind.freq)}</div>` : ''); })()}
+    ${(() => {
+        const tn = ind.trepp_note;
+        if (!tn) return '';
+        const now = new Date();
+        const mon = new Date(tn.month + '-15');
+        const stale = (now - mon) / 86400000 > 45;
+        const color = stale ? '#94a3b8' : '#475569';
+        const sfx = stale ? ' <span style="color:#94a3b8;">(갱신 지연)</span>' : '';
+        const link = tn.url ? ` · <a href="${tn.url}" target="_blank" rel="noopener" style="color:#3b82f6;">기사</a>` : '';
+        const office = tn.office != null ? `, 오피스 ${tn.office}%` : '';
+        const mf = tn.multifamily != null ? `, 임대주택 ${tn.multifamily}%` : '';
+        return `<div style="font-size:10px;color:${color};margin-top:4px;padding:4px 8px;background:#f8fafc;border-radius:4px;">🏢 Trepp CMBS 연체율 ${tn.overall}% (${tn.month} 기준${office}${mf})${link}${sfx}</div>`;
+    })()}
     <div id="chart-ind-${key}" style="height:100px;margin-top:10px;"></div>
   </div>
 </details>`;
