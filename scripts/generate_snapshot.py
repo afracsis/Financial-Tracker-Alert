@@ -85,6 +85,45 @@ for filename, endpoint in ENDPOINTS.items():
     except Exception as exc:
         log.error(f"  ✗ {endpoint} 오류: {exc}")
 
+# ── 💧 Liquidity 탭 (관찰용, 점수 미반영) ─────────────────────────
+def _write_liquidity() -> None:
+    import liquidity
+    from datetime import datetime as _dt
+
+    def get_fred(sid, start):
+        rows = flask_app.fetch_fred_observations(sid, limit=20000, start=start) or []
+        out = []
+        for o in rows:
+            v = o.get("value")
+            if v in (None, ".", ""):
+                continue
+            try:
+                out.append((_dt.strptime(o["date"][:10], "%Y-%m-%d").date(), float(v)))
+            except (KeyError, ValueError):
+                continue
+        return sorted(out)
+
+    def get_yf_weekly(sym, start):
+        try:
+            import yfinance as yf
+            h = yf.Ticker(sym).history(start=start, interval="1wk")
+            return [(ts.date(), float(r["Close"])) for ts, r in h.iterrows() if r["Close"] == r["Close"]]
+        except Exception as exc:  # noqa: BLE001
+            log.warning(f"[Liquidity] {sym} 실패: {exc}")
+            return []
+
+    data = liquidity.build_liquidity(get_fred, get_yf_weekly, flask_app._http_get)
+    path = OUT_DIR / 'liquidity.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log.info(f"  ✓ liquidity.json ({path.stat().st_size:,} bytes) · {data.get('verdict')}")
+
+
+try:
+    _write_liquidity()
+except Exception as exc:
+    log.error(f"  ✗ liquidity.json 오류: {exc}")
+
+
 # ── 일별 점수 이력 누적 (TMRS v2) ────────────────────────────────
 # Actions 는 매일 빈 DB 로 시작하므로, 점수 요약을 docs/data/score-history.json 에
 # 날짜별로 쌓아 두고 signal-desk.json 의 history / prev_snapshot / week_snapshot 을 채운다.
