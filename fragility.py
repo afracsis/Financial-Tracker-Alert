@@ -45,8 +45,12 @@ FRAG_SPEC: dict = {
     "dealer_lev":       {"name": "증권 딜러 레버리지 (Z.1)",  "group": LEV,  "src": ("lev", "BOGZ1FL664090005Q", "BOGZ1FL664190005Q"), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "hf_lev":           {"name": "헤지펀드 레버리지 (GAV÷NAV, OFR)", "group": LEV, "src": ("ratio", "OFR:FPF-ALLQHF_GAV_SUM", "OFR:FPF-ALLQHF_NAV_SUM", 1.0), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "nfci_lev":         {"name": "NFCI 레버리지 하위지수",     "group": LEV,  "src": ("fred", "NFCILEVERAGE"),                    "unit": "",   "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "W"},
-    # 참고 카드 (F 미반영)
+    # 참고 카드 (F 미반영) — 몇 주 운영 뒤 점수 연결 여부 결정
     "abs_liab":         {"name": "ABS 발행체 부채 잔고 (Z.1)", "group": "참고",   "src": ("fred", "BOGZ1FL674190005Q"), "unit": "$B", "div": 1000.0, "dir": 1, "mode": "level+speed", "chg": "pct", "freq": "Q"},
+    "cre_delinq":       {"name": "상업용 부동산 대출 연체율 (은행)", "group": "참고", "src": ("fred", "DRCRELEXFACBS"), "unit": "%", "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    # BOGZ1FL155035015Q = Z.1 B.101 가계 부동산 시가 (FL prefix = level in Z.1 convention)
+    "home_equity_share":{"name": "주택 자기자본 비율 (Equity÷시가)", "group": "참고", "src": ("ratio", "OEHRENWBSHNO", "BOGZ1FL155035015Q", 100.0), "unit": "%", "dir": -1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "price_rent":       {"name": "주택가격 / 임대료 (Case-Shiller ÷ CPI Shelter)", "group": "참고", "src": ("ratio", "CSUSHPISA", "CUSR0000SEHA", 1.0), "unit": "배", "dir": 1,  "mode": "level",       "chg": "pct", "freq": "M"},
     "card_delinq":      {"name": "카드 연체율",               "group": "가계신용", "src": ("fred", "DRCCLACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_chargeoff":   {"name": "카드 상각률",               "group": "가계신용", "src": ("fred", "CORCCACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "mortgage_delinq":  {"name": "모기지 연체율 (은행, 단독주택)", "group": "가계신용", "src": ("fred", "DRSFRMACBS"),                "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
