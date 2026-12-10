@@ -38,7 +38,7 @@ FRAG_SPEC: dict = {
     "tdsp":             {"name": "가계 원리금상환비율 (DSR)",  "group": "부채 잔고", "src": ("fred", "TDSP"),                          "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     # 밸류 추가 (수준만): 초과 CAPE 수익률(낮을수록 고평가), 가계 금융자산 중 직접 보유 주식 비중
     "ecy":              {"name": "초과 CAPE 수익률 (1/CAPE − 10Y 실질)", "group": "밸류", "src": ("ecy", "valuation_cape", "cape_ratio", "DFII10"), "unit": "%p", "dir": -1, "mode": "level", "chg": "pp", "freq": "M"},
-    "hh_equity":        {"name": "가계 금융자산 중 주식 비중", "group": "밸류",   "src": ("ratio", "BOGZ1LM153064105Q", "BOGZ1FL154090005Q", 100.0), "unit": "%", "dir": 1, "mode": "level", "chg": "pp", "freq": "Q"},
+    "hh_equity":        {"name": "가계 금융자산 중 주식 비중", "group": "밸류",   "src": ("ratio", "HNOCEAQ027S", "TFAABSHNO", 100.0), "unit": "%", "dir": 1, "mode": "level", "chg": "pp", "freq": "Q"},
     # 금융 레버리지 — 위험가중치 없는 총자산 ÷ 자기자본 (규제 SLR 은 쓰지 않음)
     "bank_lev":         {"name": "은행 레버리지 (총자산÷자본, H.8)", "group": LEV, "src": ("ratio", "TLAACBW027SBOG", "RALACBW027SBOG", 1.0), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "W"},
     "dealer_lev":       {"name": "증권 딜러 레버리지 (Z.1)",  "group": LEV,  "src": ("lev", "BOGZ1FL664090005Q", "BOGZ1FL664190005Q"), "unit": "배", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
