@@ -6,6 +6,7 @@ Fragility Regime Map 에 쓴다.
 지표 점수 s(0~1) = ½ 수준 + ½ 속도
   수준: 과거 30년(가용 이력) 백분위. 50%ile → 0, 95%ile → 1
   속도: 전년 대비 변화가 지난 10년 평균에서 몇 σ 벗어났나. 0σ → 0, 2σ → 1
+  밸류(Buffett·CAPE)는 수준만 쓴다 (2026-12-10).
   금액 시리즈(리볼빙·오토론 잔고)는 수준 백분위가 늘 최고라 의미가 없어 속도만 쓴다.
   비율 시리즈(연체율 등)의 전년 대비는 %p 차이, 금액은 % 변화.
   신용/GDP 갭은 바젤 기준 그대로: +2%p → 0, +10%p → 1.
@@ -20,9 +21,12 @@ from datetime import date, datetime, timedelta
 GROUP_WEIGHTS = {"밸류": 30, "레버리지": 20, "부채 잔고": 30, "가계신용": 20}
 
 # key → 정의. src: ("fred", id) | ("ratio", num_id, den_id, scale) | ("table", table, col) | ("gap", id)
+#             | ("splice", table, col, num_id, den_id, scale): 장기 비율 이력 + 최근 테이블 값
 FRAG_SPEC: dict = {
-    "buffett":          {"name": "Buffett Indicator",       "group": "밸류",     "src": ("table", "valuation_buffett", "buffett_pct"), "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pct", "freq": "M"},
-    "cape":             {"name": "Shiller CAPE",            "group": "밸류",     "src": ("table", "valuation_cape", "cape_ratio"),     "unit": "",   "dir": 1,  "mode": "level+speed", "chg": "pct", "freq": "M"},
+    # 밸류는 수준만 본다 (2026-12-10): 버블은 수준의 문제 — 고점에서 머무는 상태를 속도 0 으로 깎지 않는다.
+    # Buffett 은 일별(W5000/GDP, 2015~) 앞에 Fed Z.1 비금융기업 주식 시가총액/GDP(1945~)를 배율 맞춰 잇는다.
+    "buffett":          {"name": "Buffett Indicator",       "group": "밸류",     "src": ("splice", "valuation_buffett", "buffett_pct", "NCBEILQ027S", "GDP", 0.1), "unit": "%",  "dir": 1,  "mode": "level", "chg": "pct", "freq": "M"},
+    "cape":             {"name": "Shiller CAPE",            "group": "밸류",     "src": ("table", "valuation_cape", "cape_ratio"),     "unit": "",   "dir": 1,  "mode": "level", "chg": "pct", "freq": "M"},
     "margin_gdp":       {"name": "Margin Debt / GDP",       "group": "레버리지", "src": ("table", "leverage_margin_debt", "margin_gdp_pct"), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "M"},
     "net_credit_ratio": {"name": "Net Credit Ratio",        "group": "레버리지", "src": ("table", "leverage_margin_debt", "net_credit_ratio"), "unit": "", "dir": -1, "mode": "level+speed", "chg": "pp", "freq": "M"},
     "fed_debt_gdp":     {"name": "연방부채 / GDP",           "group": "부채 잔고", "src": ("fred", "GFDEGDQ188S"),                    "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
@@ -37,8 +41,15 @@ FRAG_SPEC: dict = {
     "used_car_cpi":     {"name": "CPI 중고차",               "group": "가계신용", "src": ("fred", "CUSR0000SETA02"),                 "unit": "",   "dir": -1, "mode": "speed",       "chg": "pct", "freq": "M"},
 }
 
-FRED_IDS = sorted({sid for v in FRAG_SPEC.values() for sid in v["src"][1:] if isinstance(sid, str)
-                   and v["src"][0] in ("fred", "ratio", "gap")})
+def _fred_ids_of(src):
+    if src[0] in ("fred", "ratio", "gap"):
+        return [x for x in src[1:] if isinstance(x, str)]
+    if src[0] == "splice":
+        return [src[3], src[4]]
+    return []
+
+
+FRED_IDS = sorted({sid for v in FRAG_SPEC.values() for sid in _fred_ids_of(v["src"])})
 
 # 분기 자료 날짜는 분기 시작일 + 발표 시차(Z.1 약 2.5개월) → 다음 발표 직전 최대 ~270일
 STALE_DAYS = {"M": 100, "Q": 300}
@@ -137,7 +148,7 @@ def score_series(series: list, spec: dict, today: date) -> dict | None:
             c = _change(v, p[1], how)
             if c is not None:
                 yoys.append(c)
-    if len(yoys) >= 8 and out["chg_1y"] is not None:
+    if "speed" in spec["mode"] and len(yoys) >= 8 and out["chg_1y"] is not None:
         mu, sd = statistics.mean(yoys), statistics.pstdev(yoys)
         if sd > 0:
             z = (out["chg_1y"] - mu) / sd * sign
@@ -166,6 +177,35 @@ def ratio_series(num: list, den: list, scale: float) -> list:
     return out
 
 
+def splice_series(recent: list, long_ser: list) -> tuple[list, dict]:
+    """장기 분기 이력(long_ser) 앞부분 + 최근 고빈도 자료(recent)를 하나의 분기 시계열로 잇는다.
+
+    두 자료의 정의가 조금 달라(W5000 vs Z.1 시가총액) 겹치는 분기의 비율 중앙값 k 로 장기 이력을 맞춘다.
+    백분위가 최근 일별 자료에 쏠리지 않도록 최근 구간도 분기 시점 값으로 표본을 뽑고, 마지막에 최신값을 붙인다.
+    """
+    if not recent:
+        return list(long_ser), {"k": None, "overlap": 0}
+    r0 = recent[0][0]
+    ks = []
+    for d, v in long_ser:
+        if d >= r0 and v:
+            p = _at_or_before(recent, d)
+            if p and (d - p[0]).days <= 10:
+                ks.append(p[1] / v)
+    if not ks:
+        return list(recent), {"k": None, "overlap": 0}
+    k = statistics.median(ks)
+    out = [(d, v * k) for d, v in long_ser if d < r0]
+    for d, _ in long_ser:
+        if d >= r0:
+            p = _at_or_before(recent, d)
+            if p:
+                out.append((d, p[1]))
+    if recent[-1][0] > out[-1][0]:
+        out.append(recent[-1])
+    return out, {"k": round(k, 4), "overlap": len(ks), "long_from": long_ser[0][0].isoformat() if long_ser else None}
+
+
 def gap_series(xs: list) -> list:
     """BIS 방식 신용/GDP 갭: 각 시점까지 자료로 단측 HP(λ=400,000) 추세를 구해 실제 − 추세. 최근 8분기만."""
     out = []
@@ -191,6 +231,9 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
                 ser = ratio_series(get_series(src[1]), get_series(src[2]), src[3])
             elif src[0] == "gap":
                 ser = gap_series(get_series(src[1]))
+            elif src[0] == "splice":
+                ser, sp = splice_series(get_table_series(src[1], src[2]),
+                                        ratio_series(get_series(src[3]), get_series(src[4]), src[5]))
             else:
                 ser = get_table_series(src[1], src[2])
         except Exception as exc:  # noqa: BLE001
@@ -199,6 +242,8 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
         r = score_series(ser, spec, today)
         if not r:
             continue
+        if src[0] == "splice":
+            r["splice"] = sp
         r.update(name=spec["name"], group=spec["group"], unit=spec["unit"], freq=spec["freq"])
         r["stale"] = (today - _d(r["date"])).days > STALE_DAYS.get(spec["freq"], 100)
         items[key] = r
