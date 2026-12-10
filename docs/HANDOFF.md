@@ -9,7 +9,7 @@
 
 ## 1. 한 줄 요약
 
-"부채 지표를 추가하고 싶다"에서 시작해 TMRS · Lindy Distance · Inverse Turkey 세 축을 다시 설계하고 Fragility 축을 새로 만들었습니다(PR #27~#34). 이후 화면을 정리했고(PR #35~#40), 12-10 에 Fragility 를 개편했습니다(PR #41~#43: 장기 이력 버그 수정, 밸류는 수준만, 금융 레버리지 묶음, 🫧 밸류 극단 표시). 모두 main 에 머지되어 매일 07:15 KST 스냅샷에 반영됩니다.
+"부채 지표를 추가하고 싶다"에서 시작해 TMRS · Lindy Distance · Inverse Turkey 세 축을 다시 설계하고 Fragility 축을 새로 만들었습니다(PR #27~#34). 이후 화면을 정리했고(PR #35~#40), 12-10 에 Fragility 를 개편했습니다(PR #41~#43: 장기 이력 버그 수정, 밸류는 수준만, 금융 레버리지 묶음, 🫧 밸류 극단 표시). 같은 날 💧 Liquidity 관찰 탭(PR #45)을 추가하고 탭 순서를 정리했습니다(PR #46: Signal → Liquidity → Fed Rate → Fed Operation → Credit → Volatility, Data History 탭 제거). 모두 main 에 머지되어 매일 07:15 KST 스냅샷에 반영됩니다.
 
 ## 2. 운영 환경 (중요)
 
@@ -132,9 +132,10 @@
 - **OFR**: `FPF-ALLQHF_GAV_SUM` ÷ `FPF-ALLQHF_NAV_SUM`, 분기, 2013~, 공표 시차 약 2분기.
 - **ETF 날짜**: Yahoo 가 실행 시점에 따라 HYG·LQD·KRE·SPY 의 전일 종가를 빼고 줄 때가 있다(12-10 10:46 실행). 지수(VIX)는 정상. 다음 실행에서 자연 복구되므로 별도 처리 안 함(TW님 결정).
 
-## 9. 최근 실데이터 (2026-12-10 12:49 KST, 개편 후)
+## 9. 최근 실데이터 (2026-12-10 15:16 KST, 개편 후)
 
-- TMRS 19.3 (정상). Lindy 0.575 경계(최약고리 AI 신용 −1.04σ). IT 관찰 1일째(아래 0.24 > 표면 0.20).
+- TMRS 19.4 (정상, L1 5.0 / L2 11.0 / L3 3.0 / Div 0.4). Lindy 0.594 경계(최약고리 AI 신용 −0.99σ). IT 관찰 1일째, 게이지 3.6(아래 0.24 > 표면 0.20). 같은 날 07:15 실행은 19.3 — 차이는 SoftBank 장중 가격(AI 신용 4.81 → 4.85점).
+- Liquidity: 순유동성 $5.77T 정체(13주 +$6B), 역레포 $1B, TGA $0.96T. 유동성 대비 밸류 갭 2009~ 백분위 W5000 97%, NDX 97%(2003~ 기준 W5000 76%). 회수 신호 2/7(역레포 완충 소진, 실질금리 상승).
 - **Fragility F 0.46** (사분면 평온, 경계선 근처) · 🫧 밸류 극단 0.97
   - 밸류 0.97: Buffett 219.7% 100%ile(1960~), CAPE 38.3 89%ile(닷컴이 더 높음), 초과 CAPE 수익률 −0.27%p 99.6%ile, 가계 주식 비중 34.0% 100%ile(1960~ 최고)
   - 시장·금융 레버리지 0.36: Margin/GDP 99%ile, Net Credit 99%ile, 헤지펀드 GAV÷NAV 2.52배 91%ile, 은행 10.5배 51%ile(1년 속도 +1.1σ), 딜러 16.5배 23%ile, NFCI 레버리지 59%ile
@@ -153,3 +154,29 @@
 - [ ] `ai_cds.csv` 는 숫자만 받으므로 "초과" 표기(예: `cds_bp_note` 열)를 추가할지.
 - [ ] Oracle 신용등급 하향 여부 모니터링. 필요하면 지표화를 검토.
 - [ ] 문서 위치: 설계 논의 Claude Doc https://claude.ai/artifact/EHzjuRtge8dp9zfLEhgJTB (상단 '구현 결과' 절이 요약).
+
+## 11. 데이터가 쌓이고 관리되는 방식 (12-10 TW님께 설명한 내용)
+
+1. **원본 데이터는 앱이 쌓지 않는다.** 매 실행마다 빈 DB 에서 출처(FRED, NY Fed, 재무부, OFR, FINRA, Yahoo)로부터 필요한 기간을 통째로 다시 받는다. 장기 이력(Liquidity 2003~, M2 1960~, Buffett Z.1 1950년대~)은 출처가 보관해 주는 셈이고, 백분위·σ 도 매일 새로 계산한다.
+2. **앱이 직접 누적하는 것은 `docs/data/score-history.json` 하나.** 하루 한 줄(같은 날 여러 번 돌리면 마지막 실행이 그날 값), 최대 800일. 총점·L1~L3·Div·IT(게이지·단계·아래)·F·Lindy·지표별 그날 값·등급을 담는다. 전일·7일 전 비교, IT "N일째", 게이지 추이, Regime 60일 궤적이 여기서 나온다. 12-08 부터 쌓이기 시작.
+3. **화면 json(signal-desk, liquidity, main, fedop, nyfed, volatility, history 등)은 매 실행 때 덮어쓴다.** 실행마다 커밋되므로 git 이력이 곧 일별 백업이다(`git show <commit>:docs/data/signal-desk.json`).
+4. 한계: 출처가 과거 값을 개정하면 화면의 과거 차트도 바뀐다(FRED 개정치). 출처에 이력이 없는 값(AI 바스켓 DD, 입찰 tail, 수동 CDS)은 우리가 쌓은 만큼만 남는다 — 지표별 그날 값은 `score-history.json` 의 `snap` 에 있다.
+5. `history.json` 은 Data History 탭 제거(PR #46) 뒤에도 생성을 유지한다(TW님 요청: 쌓인 데이터는 그대로).
+
+## 12. 앱을 확장할 때의 제약과 원칙 (12-10)
+
+- **저장소가 public 이다(Pages 무료).** `docs/data/*.json` 은 누구나 받을 수 있다. 유료 API(FMP·Massive 등) 개인 플랜은 대개 재배포·공개 게시를 금지하므로 원데이터를 json 으로 올리지 않는다. 선택지: 가공값(점수·백분위)만 공개 / 저장소 비공개 전환(GitHub Pro 월 $4, Actions 무료 월 2,000분) / 유료 데이터는 로컬 전용.
+- **하루 1회, 서버 없음.** 실시간·장중 시세, 버튼으로 즉시 재계산, 로그인·입력 저장은 안 된다. cron 을 늘릴 수는 있지만 GitHub 예약 실행은 수십 분 밀릴 수 있다. 출처가 이력을 보관하지 않는 데이터는 `score-history.json` 처럼 파일에 직접 쌓아야 한다.
+- **출처 접근성.** Actions 는 미국 클라우드 IP 다. Yale·multpl·Investing.com 은 막힌다. 한국 공공 API(국토부 실거래가, 한국부동산원 R-ONE)는 키가 필요하고 해외 IP 에서 되는지 실제 실행으로 확인해야 한다. 미국 부동산(Case-Shiller, 착공, 모기지 연체 등)은 FRED 에 있어 바로 된다.
+- **API 키 추가 = repo secret 등록 + 워크플로 `env:` 한 줄.** 클라우드 Claude 세션은 워크플로 파일 push 가 막혀 있으므로 TW님이 직접 넣거나 로컬 Claude Code 로 한다.
+- **저장소 크기.** 매 실행 커밋으로 git 이력이 커진다(현재 하루 수백 KB). 종목 수십~수백 개 데이터를 매일 커밋하면 별도 보관처(릴리스 자산, 별도 브랜치 등)를 검토한다.
+- **코드 복잡도.** `docs/index.html` 3,949줄, `app.py` 5,879줄이고 app.py 에는 같은 이름의 함수가 두 번 정의된 곳이 많다(나중 정의가 이긴다 — 수정 시 둘 다 확인). 새 영역은 Liquidity 처럼 별도 모듈(`xxx.py` → `docs/data/xxx.json`) + 탭 하나로 붙인다.
+- **원칙**: 새 자산시장은 관찰용 탭으로 먼저 → 몇 주 써 본 뒤 점수 연결 여부 결정 → ADR. 공공·무료 원출처 우선. 개별 기업 정보는 앱 목적(시장 전체 사전 감지)과 결이 달라 별도 페이지/앱이 깔끔하다.
+
+## 13. 외부 데이터 서비스 검토 (12-10, 결정: 지금은 도입하지 않음)
+
+- **InvestingPro**: 종목 선별용 완제품 뷰어(Fair Value, 재무건전성, ProPicks). 공식 API 없음, Investing.com 수집은 Actions 에서 반복 실패 → 앱 연동 대상 아님. ProPicks 는 매수 추천 성격이라 원칙(행동 뉘앙스 배제)과도 다르다. 개별 기업을 깊게 볼 때 TW님 개인 도구로만 고려.
+- **Massive(구 Polygon)**: 쓴다면 1순위. 목적은 새 지표가 아니라 **Yahoo(yfinance) 대체로 데이터 안정성 확보**(ETF 종가 누락, 옵션 IV 자리표시값 문제). 옵션 플랜 $29~ 에 공식 IV·그릭스 → AI 바스켓 풋 IV 강화.
+- **FMP**: AI 바스켓 재무 체력(부채·이자보상배율·FCF) 참고 카드(cap 0) 용도. Premium($69/월, 연납 약 $49)은 미국·영국·캐나다만 → SoftBank 는 Ultimate($139/월, 연납 약 $99) 필요. 저가 API 의 Forward EPS 컨센서스는 정확도가 낮아 밸류 교차 확인은 FactSet 무료 주간 리포트가 낫다.
+- Alpha Vantage 는 FRED 와 중복, 기관 피드(FactSet·Bloomberg 등)는 비용 대비 의미 없음.
+- **재검토 조건**: Yahoo 결측·오류가 잦아져 점수가 흔들릴 때(`fetch_diag.yf_close` 로 확인) → Massive 한 달 시험. TW님이 개별 기업을 직접 깊게 보거나 매매할 때 → FMP.
