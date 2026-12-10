@@ -220,6 +220,132 @@ try:
 except Exception as exc:
     log.error(f"  ✗ score-history 갱신 오류: {exc}")
 
+
+# ── Trepp CMBS 연체율 (월간 누적) ─────────────────────────────
+def _update_trepp() -> dict:
+    """Trepp CMBS 연체율 월간 보고서를 TreppTalk 블로그에서 수집·누적한다.
+
+    docs/data/trepp-cmbs.json 에 월별 한 줄씩 쌓는다. 수집 실패 시 기존 파일 유지.
+    Returns: diag dict (signal-desk.json fetch_diag.trepp 에 기록됨)
+    """
+    import re, urllib.request, urllib.error
+    from datetime import date as _date
+
+    trepp_path = OUT_DIR / 'trepp-cmbs.json'
+
+    try:
+        records = json.loads(trepp_path.read_text(encoding='utf-8')) if trepp_path.exists() else []
+    except Exception:
+        records = []
+
+    existing_months = {r['month'] for r in records}
+    today = _date.today()
+
+    # 대상 월: 전월 (Trepp은 전월 보고서를 당월 초에 발행)
+    if today.month == 1:
+        target_month = f"{today.year - 1}-12"
+    else:
+        target_month = f"{today.year}-{today.month - 1:02d}"
+
+    diag: dict = {
+        'target_month': target_month,
+        'status': 'skipped',
+        'latest_month': records[-1]['month'] if records else None,
+        'latest_overall': records[-1]['overall'] if records else None,
+    }
+
+    if target_month in existing_months:
+        diag['status'] = 'already_have'
+        return diag
+
+    # TreppTalk URL 패턴 순서대로 시도
+    month_names = ['january','february','march','april','may','june',
+                   'july','august','september','october','november','december']
+    year = target_month[:4]
+    mn = month_names[int(target_month[5:7]) - 1]
+    urls = [
+        f"https://www.trepp.com/trepptalk/cmbs-delinquency-rate-{mn}-{year}",
+        f"https://www.trepp.com/trepptalk/cmbs-delinquency-report-{mn}-{year}",
+        f"https://www.trepp.com/trepptalk/the-delinquency-report-{mn}-{year}",
+    ]
+    headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'}
+
+    html = None
+    fetched_url = None
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if resp.status == 200:
+                    html = resp.read().decode('utf-8', errors='replace')
+                    fetched_url = url
+                    diag['http_status'] = 200
+                    break
+        except urllib.error.HTTPError as e:
+            diag['last_error'] = f"HTTP {e.code}"
+        except Exception as e:
+            diag['last_error'] = str(e)[:120]
+
+    if html is None:
+        diag['status'] = 'fetch_failed'
+        log.warning(f"[Trepp] 수집 실패 ({target_month}): {diag.get('last_error', 'unknown')}")
+        return diag
+
+    # 본문에서 연체율 파싱
+    overall_m = re.search(r'(?:overall|total)[^.]{0,80}?(\d+\.\d+)\s*%', html, re.IGNORECASE)
+    if not overall_m:
+        overall_m = re.search(r'delinquency rate[^.]{0,40}?(\d+\.\d+)\s*%', html, re.IGNORECASE)
+    office_m = re.search(r'office[^.]{0,80}?(\d+\.\d+)\s*%', html, re.IGNORECASE)
+    mf_m     = re.search(r'(?:multifamily|multi.family)[^.]{0,80}?(\d+\.\d+)\s*%', html, re.IGNORECASE)
+
+    if not overall_m:
+        diag.update(status='parse_failed', url=fetched_url)
+        log.warning(f"[Trepp] 파싱 실패: {fetched_url}")
+        return diag
+
+    record = {
+        'month':       target_month,
+        'overall':     round(float(overall_m.group(1)), 2),
+        'office':      round(float(office_m.group(1)), 2) if office_m else None,
+        'multifamily': round(float(mf_m.group(1)), 2) if mf_m else None,
+        'url':         fetched_url,
+        'fetched':     today.isoformat(),
+    }
+
+    records = [r for r in records if r['month'] != target_month] + [record]
+    records.sort(key=lambda r: r['month'])
+    records = records[-36:]  # 최대 3년치
+    trepp_path.write_text(json.dumps(records, ensure_ascii=False, separators=(',', ':')),
+                          encoding='utf-8')
+
+    diag.update(status='ok', url=fetched_url,
+                latest_month=record['month'], latest_overall=record['overall'])
+    log.info(f"  ✓ Trepp CMBS {target_month}: {record['overall']}%")
+    return diag
+
+
+try:
+    trepp_diag = _update_trepp()
+    # signal-desk.json 에 진단 + cre_delinq trepp_note 주입
+    sd_path = OUT_DIR / 'signal-desk.json'
+    if sd_path.exists():
+        sd = json.loads(sd_path.read_text(encoding='utf-8'))
+        sd.setdefault('fetch_diag', {})['trepp'] = trepp_diag
+        # trepp-cmbs.json 최신값 → fragility.items.cre_delinq.trepp_note
+        tp = OUT_DIR / 'trepp-cmbs.json'
+        if tp.exists():
+            try:
+                recs = json.loads(tp.read_text(encoding='utf-8'))
+                if recs:
+                    cdi = sd.get('fragility', {}).get('items', {}).get('cre_delinq')
+                    if cdi is not None:
+                        cdi['trepp_note'] = recs[-1]
+            except Exception:
+                pass
+        sd_path.write_text(json.dumps(sd, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+except Exception as exc:
+    log.error(f"  ✗ Trepp 갱신 오류: {exc}")
+
 # 메타 파일 저장 (HTML 에서 갱신 시각 표시용)
 with open(OUT_DIR / 'meta.json', 'w', encoding='utf-8') as f:
     json.dump(meta, f)
