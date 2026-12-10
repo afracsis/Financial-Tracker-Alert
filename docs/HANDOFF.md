@@ -84,6 +84,7 @@
 | #41 | Fragility 장기 이력 수정(GDP 1947~), Buffett = Z.1 시가총액/GDP(1960~) 연결, 밸류는 수준만 | 밸류 0.46 → 1.00 |
 | #42 | Fragility 재편: 시장·금융 레버리지 묶음(은행 H.8·딜러 Z.1·헤지펀드 OFR·NFCI), 초과 CAPE 수익률, 가계 주식 비중, BIS 갭 삭제, ABS 참고 카드, CAPE 복구 | 가중 30/25/25/20 |
 | #43 | Regime 카드 🫧 밸류 극단 표시 | |
+| #45 | 💧 Liquidity 탭 (관찰용, 점수 미반영): 순유동성·유동성 대비 밸류 갭·재정·발행 구성·QT·M2·회수 신호 7개 | ADR `2026-12-10-liquidity-tab.md` |
 
 ## 7. 코드 지도
 
@@ -104,6 +105,7 @@
   - `score-history.json` 누적 필드: total, l1~l3, div, it_gauge, it_stage, it_under, frag, lds, snap.
   - IT 보강: days_in_stage, under_pct_1y, history. Regime 보강: trail 60일.
 - `docs/index.html`: 대시보드. `loadSignalDesk`, `renderIndicatorStatus`, `buildIndicatorCard`, `IND_SOURCE`, `updateRegimeMap`.
+- `liquidity.py` → `docs/data/liquidity.json` (`_write_liquidity()` in generate_snapshot). 화면 `pane-liquidity` / `loadLiquidity()`. 점수와 무관.
 - `data/manual/ai_cds.csv`: `date,name,tenor,cds_bp,source`. name 은 CRWV/NBIS/ORCL/9984.T. 숫자만 받는다("400bp 초과"는 400 + source 에 설명).
 
 ## 8. 데이터 소스 메모 (시행착오)
@@ -144,6 +146,7 @@
 - [ ] IT `under_pct_1y` 는 이력 20일(12월 말)부터 표시된다. 그 뒤 단계 기준이 적절한지 점검.
 - [ ] Fragility 60일 궤적이 쌓이면(1~2개월 뒤) 사분면 기준 0.5 가 적절한지 점검. 12-10 개편 전후 값이 섞여 있음에 유의.
 - [ ] 묶음 가중(30/25/25/20)과 🫧 기준 0.8 은 잠정. 몇 주 운영 후 점검.
+- [ ] Liquidity 탭 회수 신호 기준값(QT ±$50억/주, TGA +$1,000억/4주, 역레포 $500억)은 잠정. 몇 주 써 보고 Signal Desk 연결 여부 결정.
 - [ ] 헤지펀드 레버리지는 분기·시차 약 2분기. 최신성이 문제되면 OFR 의 레포·베이시스 관련 시리즈를 보강할지 검토.
 - [x] CAPE 복구 (12-10, datasets CSV). 이 소스가 끊기면 `fetch_diag.cape` 로 확인.
 - [ ] `ai_cds.csv` 는 숫자만 받으므로 "초과" 표기(예: `cds_bp_note` 열)를 추가할지.
