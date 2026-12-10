@@ -724,6 +724,7 @@
                     <div id="regime-dot" style="position:absolute;font-size:16px;line-height:1;transform:translate(-50%,-50%);transition:left 0.8s ease,top 0.8s ease;left:50%;top:50%;color:#64748b;">★</div>
                 </div>
                 <div id="regime-label" style="font-size:10px;font-weight:600;margin-top:4px;color:#64748b;text-align:center;">—</div>
+                <div id="regime-bubble" style="display:none;font-size:10px;margin-top:5px;padding:4px 8px;border-radius:999px;background:#f5f3ff;border:1px solid #ddd6fe;color:#6d28d9;text-align:center;"></div>
                 <div id="regime-groups" style="font-size:10px;color:#64748b;margin-top:6px;"></div>
     </div>
 </div>
@@ -2512,6 +2513,20 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
     label.style.color = q.color;
     dot.style.color   = q.color;
 
+    // 🫧 밸류 극단 표시 — 밸류 묶음 ≥ 0.8 이면 위치(사분면)와 별개로 "버블 영역" 을 알린다 (2026-12-10)
+    const bub = document.getElementById('regime-bubble');
+    if (bub) {
+        const vg = frag && frag.groups ? frag.groups['밸류'] : null;
+        if (vg && vg.score !== null && vg.score !== undefined && vg.score >= 0.8) {
+            const vi = Object.values(frag.items || {}).filter(i => i.group === '밸류' && !i.stale && i.pct_30y !== undefined && i.pct_30y !== null)
+                .map(i => `${i.name.replace(/ \(.*\)$/, '')} ${i.pct_30y.toFixed(0)}%ile`);
+            bub.innerHTML = `🫧 <strong>밸류 극단</strong> ${vg.score.toFixed(2)} — ${vi.join(' · ')}`;
+            bub.style.display = 'block';
+        } else {
+            bub.style.display = 'none';
+        }
+    }
+
     // 최근 60일 궤적 (오래될수록 흐리게)
     const svg = document.getElementById('regime-trail');
     if (svg) {
@@ -2542,7 +2557,7 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
             const v = x.score;
             const w = v === null || v === undefined ? 0 : Math.round(v * 100);
             return `<div style="display:flex;align-items:center;gap:4px;margin-top:2px;">
-                <span style="width:70px;">${n} <span style="color:#94a3b8;">×${x.weight}</span></span>
+                <span style="width:118px;white-space:nowrap;">${n} <span style="color:#94a3b8;">×${x.weight}</span></span>
                 <div style="flex:1;background:#e2e8f0;border-radius:3px;height:6px;overflow:hidden;"><div style="height:100%;width:${w}%;background:${v === null || v === undefined ? '#cbd5e1' : col(v)};"></div></div>
                 <span style="width:30px;text-align:right;">${v === null || v === undefined ? '—' : v.toFixed(2)}</span></div>`;
         }).join('');
