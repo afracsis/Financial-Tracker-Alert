@@ -1562,11 +1562,17 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             note.append("변화: " + " · ".join(parts))
         sub = []
         if it_.get("pct_30y") is not None:
-            sub.append(f"30년 백분위 {it_['pct_30y']:.0f}%")
+            # 실제 비교 구간을 표시 (최근 30년, 이력이 짧으면 이력 시작부터)
+            y0 = max(int((it_.get("hist_from") or it_["date"])[:4]), int(it_["date"][:4]) - 30)
+            sub.append(f"{y0}년~ 백분위 {it_['pct_30y']:.0f}%")
         if it_.get("speed_z") is not None:
             sub.append(f"1년 변화 속도 {it_['speed_z']:+.1f}σ")
         sub.append(f"취약성 점수 {it_['s']:.2f} ({it_['group']})")
         note.append(" · ".join(sub))
+        sp = it_.get("splice") or {}
+        if sp.get("k"):
+            note.append(f"{sp['long_from'][:4]}년~ 이력은 Fed Z.1 비금융기업 주식 시가총액/GDP를 "
+                        f"겹치는 {sp['overlap']}개 분기 배율(×{sp['k']:.2f})로 맞춰 연결 · 밸류는 수준만 반영")
         if it_.get("rec_val") is not None:
             worst = "최고" if FRAG_DIR.get(key, 1) > 0 else "최저"
             rv, uu = it_["rec_val"], it_.get("unit", "")
@@ -2680,7 +2686,8 @@ def _fetch_multpl_pe_history() -> list[tuple[str, float]]:
 
 def _fetch_gdp_history() -> dict[str, float]:
     """FRED GDP 분기별 이력 반환. {date: gdp_billions}"""
-    rows = fetch_fred_observations("GDP", limit=60)
+    # 1947년~ 전체: Buffett·Margin/GDP 장기 이력 (예전 기본값 start=2020 때문에 2020년 이전이 비어 있었음)
+    rows = fetch_fred_observations("GDP", limit=400, start="1947-01-01")
     if not rows:
         return {}
     return {r["date"]: float(r["value"]) for r in rows if r.get("value") not in (None, ".")}

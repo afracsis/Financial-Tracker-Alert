@@ -2259,7 +2259,7 @@ function renderIndicatorStatus(data) {
             const combo = fr.combo_card_usedcar ? '<br>⚠ 카드 연체 상승 + 중고차 가격 하락 동시 발생 (가계 스트레스 조합 신호)' : '';
             html += `<div style="font-size:11px;color:#475569;padding:6px 8px;margin:4px 0 6px;background:#f8fafc;border-radius:6px;">
                 <strong>Fragility F = ${fr.value.toFixed(2)}</strong> (${fr.score100}/100) — ${g}${combo}
-                <div style="color:#94a3b8;margin-top:2px;">지표 점수 = ½ 수준(30년 백분위 50→95%) + ½ 속도(1년 변화가 10년 평균 대비 0→2σ). 잔고 금액 지표는 속도만.</div></div>`;
+                <div style="color:#94a3b8;margin-top:2px;">지표 점수 = ½ 수준(30년 백분위 50→95%) + ½ 속도(1년 변화가 10년 평균 대비 0→2σ). 밸류(Buffett·CAPE)는 수준만, 잔고 금액 지표는 속도만.</div></div>`;
         }
         ref.sort((a, b) => (b[1].layer === 'F') - (a[1].layer === 'F') || (b[1].score ?? 0) - (a[1].score ?? 0));
         for (const [key, ind] of ref)
@@ -2546,7 +2546,7 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
         const acc = items.filter(i => (i.speed_z ?? 0) >= 1).sort((a, b) => b.speed_z - a.speed_z)
             .map(i => `${i.name} ${i.speed_z >= 0 ? '+' : ''}${i.speed_z.toFixed(1)}σ`);
         gEl.innerHTML = bars
-            + `<div style="margin-top:5px;"><strong style="color:#b45309;">극단(30년 90%ile↑)</strong> ${ext.join(' · ') || '없음'}</div>`
+            + `<div style="margin-top:5px;"><strong style="color:#b45309;">극단(최근 30년 90%ile↑)</strong> ${ext.join(' · ') || '없음'}</div>`
             + `<div style="margin-top:2px;"><strong style="color:#dc2626;">가속(1년 변화 +1σ↑)</strong> ${acc.join(' · ') || '없음'}</div>`;
     }
 }
