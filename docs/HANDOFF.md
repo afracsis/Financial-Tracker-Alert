@@ -85,6 +85,7 @@
 | #42 | Fragility 재편: 시장·금융 레버리지 묶음(은행 H.8·딜러 Z.1·헤지펀드 OFR·NFCI), 초과 CAPE 수익률, 가계 주식 비중, BIS 갭 삭제, ABS 참고 카드, CAPE 복구 | 가중 30/25/25/20 |
 | #43 | Regime 카드 🫧 밸류 극단 표시 | |
 | #45 | 💧 Liquidity 탭 (관찰용, 점수 미반영): 순유동성·유동성 대비 밸류 갭·재정·발행 구성·QT·M2·회수 신호 7개 | ADR `2026-12-10-liquidity-tab.md` |
+| #46 | 탭 순서: Signal → Liquidity → Fed Rate → Fed Operation → Credit → Volatility. Data History 탭 제거 | `history.json` 등 데이터 생성은 그대로 유지 |
 
 ## 7. 코드 지도
 
