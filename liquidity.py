@@ -191,6 +191,10 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
                         "walcl": round(w["walcl"] / 1e6, 4), "tga": round(w["tga"] / 1e6, 4),
                         "rrp": round(w["rrp"] / 1e6, 4), "w5000": _r(a, 1), "ndx": _r(b, 1),
                         "qt13": _r(w["qt13"] / 1000 if w["qt13"] is not None else None, 2)})   # $B/주
+        gq = _at(S["GDP"], w["d"])                       # 명목 GDP (분기 시작일 기준, $B 연율) → 계단형
+        if gq:
+            chart_a[-1]["gdp"] = round(gq[1] / 1000, 4)  # $조
+            chart_a[-1]["net_gdp"] = round(w["net"] / (gq[1] * 1000) * 100, 2)   # 순유동성 / 명목 GDP (%)
         if a and w["net"] > 0:
             gap_w5.append(a / (w["net"] / 1e3))          # W5000 포인트 ÷ 순유동성($B)
         else:
@@ -284,6 +288,22 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
         "mmf_total": card("MMMFFAQ027S", "$T", 1 / 1e6),
         "deposits": card("DPSACBW027SBOG", "$T", 1 / 1000),
     }
+    # 순유동성 / 명목 GDP: 경제 규모 대비 유동성 (2009~ 백분위, 2003~ 최고치)
+    ng = [(r["d"], r["net_gdp"]) for r in chart_a if r.get("net_gdp") is not None]
+    if ng:
+        dN, vN = ng[-1]
+        y1 = [v for d_, v in ng if d_ <= (_d(dN) - timedelta(days=365)).isoformat()]
+        post_ng = [v for d_, v in ng if d_ >= "2009-01-01"]
+        pk = max(ng, key=lambda t: t[1])
+        gl = S["GDP"][-1] if S["GDP"] else None
+        reservoir["net_gdp"] = {
+            "value": vN, "date": dN, "unit": "%", "chg_unit": "%p",
+            "chg_prev": _r(vN - ng[-2][1], 2) if len(ng) > 1 else None,
+            "chg_1y": _r(vN - y1[-1], 2) if y1 else None,
+            "pct_2009": _pct_rank(post_ng, vN) if post_ng else None,
+            "peak": pk[1], "peak_date": pk[0],
+            "gdp_q": gl[0].isoformat() if gl else None, "gdp_t": round(gl[1] / 1000, 2) if gl else None,
+            "spark": _thin([[d_, v] for d_, v in ng if d_ >= (_d(dN) - timedelta(days=3 * 365)).isoformat()], 160)}
     price = {
         "real10": card("DFII10", "%", how="pp"),
         "term_premium": card("THREEFYTP10", "%", how="pp"),

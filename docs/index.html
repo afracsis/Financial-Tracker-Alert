@@ -1386,7 +1386,7 @@
         <div id="liq-chk-count" class="liq-big" style="margin-top:6px;">—</div>
         <div id="liq-chk" style="margin-top:6px;font-size:11px;line-height:1.7;"></div></div>
 </div>
-<div class="nyfed-card liq-chart"><div class="liq-k">순유동성 · W5000 · 나스닥100 (2003년 1월 = 100, 로그축)</div><div id="liq-ch-a" style="height:340px;"></div></div>
+<div class="nyfed-card liq-chart"><div class="liq-k">순유동성 · W5000 · 나스닥100 · 명목 GDP (2003년 1월 = 100, 로그축)</div><div id="liq-ch-a" style="height:340px;"></div><div class="liq-sub" id="liq-gdp-note"></div></div>
 <div class="liq-row2">
     <div class="nyfed-card liq-chart"><div class="liq-k">유동성 대비 밸류 갭 (점선 = 2009년~ W5000 중앙값·90%)</div><div id="liq-ch-gap" style="height:260px;"></div></div>
     <div class="nyfed-card liq-chart"><div class="liq-k">연준 총자산 구성 ($조): 순유동성 + TGA + 역레포</div><div id="liq-ch-comp" style="height:260px;"></div></div>
@@ -1687,7 +1687,15 @@ async function loadLiquidity() {
         { x, y: norm('net'), name: '순유동성', line: { color: '#0ea5e9', width: 2.2 } },
         { x, y: norm('w5000'), name: 'W5000 (전체 시가총액)', line: { color: '#475569', width: 1.6 } },
         { x, y: norm('ndx'), name: '나스닥100', line: { color: '#a855f7', width: 1.6 } },
+        { x, y: norm('gdp'), name: '명목 GDP (분기·연율)', line: { color: '#94a3b8', width: 1.8, dash: 'dot', shape: 'hv' } },
     ], base({ shapes: shapes('2003'), yaxis: { type: 'log', gridcolor: '#f1f5f9' } }), cfg);
+    {
+        const ng = (d.reservoir || {}).net_gdp, f = W.find(r => r.gdp), l = [...W].reverse().find(r => r.gdp);
+        const mult = (k) => { const a = W.find(r => r[k]), b = [...W].reverse().find(r => r[k]); return a && b ? (b[k] / a[k]).toFixed(1) : '—'; };
+        document.getElementById('liq-gdp-note').textContent = ng && f && l
+            ? `2003년 이후 배율 · 명목 GDP ×${mult('gdp')} · 순유동성 ×${mult('net')} · W5000 ×${mult('w5000')} · 나스닥100 ×${mult('ndx')} — 명목 GDP 최신 ${ng.gdp_q ? ng.gdp_q.slice(0, 7) : '—'} 분기 $${ng.gdp_t}T (연율, 한 분기 늦게 발표)`
+            : '';
+    }
 
     Plotly.newPlot('liq-ch-gap', [
         { x, y: W.map(r => r.gap_w5), name: 'W5000 ÷ 순유동성', line: { color: '#475569', width: 1.6 } },
@@ -1728,7 +1736,7 @@ async function loadLiquidity() {
 
     // ③ · ④ 카드
     const R = Object.assign({}, d.reservoir || {}, d.price || {});
-    const NAMES = { m2_gdp: 'M2 / GDP', m2: 'M2', mmf_retail: 'MMF (리테일, 주간)', mmf_total: 'MMF 총자산 (Z.1, 분기)', deposits: '은행 예금 (H.8)',
+    const NAMES = { net_gdp: '순유동성 / 명목 GDP', m2_gdp: 'M2 / GDP', m2: 'M2', mmf_retail: 'MMF (리테일, 주간)', mmf_total: 'MMF 총자산 (Z.1, 분기)', deposits: '은행 예금 (H.8)',
                     real10: '10년 실질금리 (TIPS)', term_premium: '10년 텀프리미엄', dollar: '달러 지수 (광의)' };
     const sg = x => x === null || x === undefined ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(2)}`;
     document.getElementById('liq-cards').innerHTML = Object.entries(NAMES).filter(([k]) => R[k]).map(([k, n]) => {
@@ -1738,7 +1746,7 @@ async function loadLiquidity() {
         const ch = c.chg_1y === undefined ? '' : `직전 ${sg(c.chg_prev)}${cu} · 1년 ${sg(c.chg_1y)}${cu}`;
         return `<div class="nyfed-card" style="padding:12px 14px;"><div class="liq-k">${n}</div>
             <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:4px;">${val}</div>
-            <div class="liq-sub">${ch}</div><div class="liq-sub">${c.date}</div>
+            <div class="liq-sub">${ch}</div>${c.pct_2009 !== undefined && c.pct_2009 !== null ? `<div class="liq-sub">2009년~ ${c.pct_2009.toFixed(0)}%ile · 최고 ${c.peak.toFixed(1)}% (${c.peak_date.slice(0, 7)})</div>` : ''}<div class="liq-sub">${c.date}</div>
             ${c.spark ? `<div id="liq-sp-${k}" style="height:42px;margin-top:4px;"></div>` : ''}</div>`;
     }).join('');
     Object.keys(NAMES).forEach(k => {
