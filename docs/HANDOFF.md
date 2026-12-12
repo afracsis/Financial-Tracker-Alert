@@ -14,7 +14,7 @@
 ## 2. 운영 환경 (중요)
 
 - **Replit 은 쓰지 않음.** GitHub Pages(`docs/`) + GitHub Actions(`.github/workflows/update-dashboard.yml`).
-- Actions: 매일 07:15 KST cron + `workflow_dispatch`. **push/머지로는 돌지 않음.**
+- Actions: `workflow_dispatch`(수동 실행)만. **예약(cron) 실행은 없음**(2026-12-12 제거, GitHub 예약이 9~13시간씩 밀려서). 매일 07:15 KST 에 Claude 루틴이 그날 0시 이후 실행이 없으면 대신 실행한다. **push/머지로는 돌지 않음.**
   - `scripts/generate_snapshot.py` 가 **빈 SQLite DB** 에서 시작해 `initial_load()` → `_startup_full_refresh()` → Flask 테스트 클라이언트로 `docs/data/*.json` 생성 후 커밋.
   - 그래서 수동 입력 테이블이나 DB 누적 이력에 의존하는 로직은 Actions 에서 작동하지 않음. 누적이 필요하면 `docs/data/score-history.json`(최대 800일)에 쌓는다.
 - **텔레그램 알람은 쓰지 않음.** TW님이 매일 아침 대시보드를 직접 확인. 워크플로에 텔레그램 시크릿도 없음.
@@ -22,7 +22,7 @@
 - PR 마다 Vercel 프리뷰가 자동 생성됨(정적 미리보기, 데이터는 브랜치의 docs/data).
 - **반영 시점**:
   - 화면 코드(`docs/index.html`)는 머지 후 1~2분 뒤 Pages 에 반영된다.
-  - 데이터(json)는 Actions 가 다시 돌아야 바뀐다. 다음 07:15 실행을 기다리거나 Actions 탭에서 main 으로 Run workflow 를 누른다.
+  - 데이터(json)는 Actions 가 다시 돌아야 바뀐다. 다음 날 07:15 루틴 실행을 기다리거나 Actions 탭에서 main 으로 Run workflow 를 누른다.
 
 ## 3. 작업 방식 (TW님과 합의)
 
@@ -171,7 +171,7 @@
 ## 12. 앱을 확장할 때의 제약과 원칙 (12-10)
 
 - **저장소가 public 이다(Pages 무료).** `docs/data/*.json` 은 누구나 받을 수 있다. 유료 API(FMP·Massive 등) 개인 플랜은 대개 재배포·공개 게시를 금지하므로 원데이터를 json 으로 올리지 않는다. 선택지: 가공값(점수·백분위)만 공개 / 저장소 비공개 전환(GitHub Pro 월 $4, Actions 무료 월 2,000분) / 유료 데이터는 로컬 전용.
-- **하루 1회, 서버 없음.** 실시간·장중 시세, 버튼으로 즉시 재계산, 로그인·입력 저장은 안 된다. cron 을 늘릴 수는 있지만 GitHub 예약 실행은 수십 분 밀릴 수 있다. 출처가 이력을 보관하지 않는 데이터는 `score-history.json` 처럼 파일에 직접 쌓아야 한다.
+- **하루 1회, 서버 없음.** 실시간·장중 시세, 버튼으로 즉시 재계산, 로그인·입력 저장은 안 된다. GitHub 예약(cron) 실행은 실제로 9~13시간씩 밀려서 쓰지 않는다(아침 실행은 Claude 루틴이 맡음). 출처가 이력을 보관하지 않는 데이터는 `score-history.json` 처럼 파일에 직접 쌓아야 한다.
 - **출처 접근성.** Actions 는 미국 클라우드 IP 다. Yale·multpl·Investing.com 은 막힌다. 한국 공공 API(국토부 실거래가, 한국부동산원 R-ONE)는 키가 필요하고 해외 IP 에서 되는지 실제 실행으로 확인해야 한다. 미국 부동산(Case-Shiller, 착공, 모기지 연체 등)은 FRED 에 있어 바로 된다.
 - **API 키 추가 = repo secret 등록 + 워크플로 `env:` 한 줄.** 클라우드 Claude 세션은 워크플로 파일 push 가 막혀 있으므로 TW님이 직접 넣거나 로컬 Claude Code 로 한다.
 - **저장소 크기.** 매 실행 커밋으로 git 이력이 커진다(현재 하루 수백 KB). 종목 수십~수백 개 데이터를 매일 커밋하면 별도 보관처(릴리스 자산, 별도 브랜치 등)를 검토한다.
