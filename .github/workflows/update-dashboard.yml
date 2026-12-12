@@ -1,9 +1,6 @@
 name: Update Dashboard Snapshot
 
 on:
-  schedule:
-    # 매일 오전 7시15분 KST (= 22:15 UTC 전날)
-    - cron: '15 22 * * *'
   workflow_dispatch:   # 수동 실행 허용
 
 permissions:
