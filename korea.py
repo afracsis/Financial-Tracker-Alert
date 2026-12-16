@@ -232,33 +232,58 @@ RONE_PICK = {
 }
 
 
+def _get(http_get, url, timeout=60):
+    try:
+        return http_get(url, timeout=timeout)
+    except TypeError:
+        return http_get(url)
+
+
+def _rone_rows(http_get, key, sid, page=1, size=1000, **flt):
+    q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": size,
+                                "STATBL_ID": sid, "DTACYCLE_CD": "MM", **flt})
+    body = _get(http_get, f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{q}")
+    js = json.loads(body or "{}").get("SttsApiTblData") or []
+    head = next((b["head"] for b in js if "head" in b), [])
+    rows = next((b["row"] for b in js if "row" in b), [])
+    total = next((h.get("list_total_count") for h in head if "list_total_count" in h), None)
+    return total, rows, (body or "<none>")[:200]
+
+
 def _rone_probe(http_get, key: str) -> dict:
-    """선택한 R-ONE 통계표의 첫 페이지: 전체 건수, 필드, 지역(CLS) 이름, 시점 범위."""
+    """선택한 R-ONE 통계표: 최상위 지역(전국·시도)의 CLS_ID, CLS_ID 필터가 통하는지, 시점 범위."""
     res = {}
     for sid, nm in RONE_PICK.items():
-        q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": 1, "pSize": 1000,
-                                    "STATBL_ID": sid, "DTACYCLE_CD": "MM"})
-        body = http_get(f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{q}")
         info = {"name": nm}
         try:
-            js = json.loads(body or "{}").get("SttsApiTblData") or []
-            head = next((b["head"] for b in js if "head" in b), [])
-            rows = next((b["row"] for b in js if "row" in b), [])
-            info["total"] = next((h.get("list_total_count") for h in head if "list_total_count" in h), None)
-            info["fields"] = sorted(rows[0].keys()) if rows else []
-            info["sample"] = rows[:2]
-            info["cls"] = sorted({r.get("CLS_FULLNM") or r.get("CLS_NM") or "" for r in rows})[:60]
-            info["items"] = sorted({r.get("ITM_NM") or "" for r in rows})[:20]
-            t = sorted({r.get("WRTTIME_IDTFR_ID") or "" for r in rows})
-            info["time_in_page"] = [t[0], t[-1]] if t else []
+            total, rows, raw = _rone_rows(http_get, key, sid)
+            info["total"] = total
             if not rows:
-                info["raw"] = (body or "<none>")[:300]
+                info["raw"] = raw
+                res[sid] = info
+                continue
+            info["items"] = sorted({(r.get("ITM_ID"), r.get("ITM_NM")) for r in rows})[:10]
+            top = {}
+            for r in rows:
+                full = r.get("CLS_FULLNM") or r.get("CLS_NM") or ""
+                if ">" not in full:
+                    top[r.get("CLS_ID")] = full or f"(이름없음:{r.get('CLS_NM')})"
+            info["top_cls"] = top
+            # 서울·전국 CLS_ID 로 필터 시험
+            tests = {}
+            for cid, cname in top.items():
+                if any(k in cname for k in ("전국", "서울", "이름없음")) or cname == "":
+                    t2, r2, raw2 = _rone_rows(http_get, key, sid, CLS_ID=cid)
+                    times = sorted({x.get("WRTTIME_IDTFR_ID") for x in r2})
+                    tests[f"{cid}:{cname}"] = {"total": t2, "n": len(r2),
+                                               "time": [times[0], times[-1]] if times else [],
+                                               "cls_in_result": sorted({x.get("CLS_NM") or "" for x in r2})[:5],
+                                               "last": r2[-1] if r2 else raw2}
+            info["filter_test"] = tests
         except Exception as exc:  # noqa: BLE001
             info["error"] = str(exc)[:160]
-            info["raw"] = (body or "<none>")[:300]
         res[sid] = info
     return res
-
 
 def _catalog(http_get, env) -> dict:
     out: dict = {}
@@ -288,7 +313,7 @@ def _catalog(http_get, env) -> dict:
         out["rone_probe"] = _rone_probe(http_get, key)
     key = env.get("ECOS_API_KEY", "").strip()
     if key:
-        body = http_get(f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/1000")
+        body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/1000", 90)
         found, total = [], None
         out["ecos_raw"] = (body or "<none>")[:300]
         try:
