@@ -24,19 +24,18 @@ FRED_KR = [
     {"id": "QKRHAM770A", "label": "가계 신용 / GDP (BIS)",          "group": "debt"},
     {"id": "QKRNAM770A", "label": "비금융기업 신용 / GDP (BIS)",    "group": "debt"},
     {"id": "QKRPAM770A", "label": "민간 비금융 신용 / GDP (BIS)",   "group": "debt"},
-    {"id": "QKRGAM770A", "label": "정부 신용 / GDP (BIS)",          "group": "debt", "unverified": True},
-    {"id": "HDTGPDKRQ163N", "label": "가계부채 / GDP (IMF·BIS)",    "group": "debt", "unverified": True},
+    {"id": "QKRGAM770A", "label": "정부 신용 / GDP (BIS)",          "group": "debt"},
+    {"id": "HDTGPDKRQ163N", "label": "가계부채 / GDP (IMF·BIS)",    "group": "debt"},
     # 부동산 (전국, BIS 주거용 부동산 가격)
     {"id": "QKRN628BIS", "label": "주택가격 명목 (BIS, 전국)",       "group": "housing"},
     {"id": "QKRR628BIS", "label": "주택가격 실질 (BIS, 전국)",       "group": "housing"},
     # 주식·거시 보조
-    {"id": "NGDPRSAXDCKRQ", "label": "실질 GDP (분기)",              "group": "macro", "unverified": True},
-    {"id": "KORCPIALLMINMEI", "label": "소비자물가 (OECD)",          "group": "macro", "unverified": True},
+    {"id": "NGDPRSAXDCKRQ", "label": "실질 GDP (분기)",              "group": "macro"},
+    {"id": "KORCPIALLMINMEI", "label": "소비자물가 (OECD, 2023-11 중단 → ECOS로 대체 예정)", "group": "macro"},
 ]
 
 YF_KR = [
     {"id": "^KS11",  "label": "KOSPI 지수 (Yahoo)",    "group": "equity"},
-    {"id": "^KS200", "label": "KOSPI200 지수 (Yahoo)", "group": "equity"},
 ]
 
 # ── 키가 필요한 출처 (발급 후 secret + 워크플로 env 한 줄) ──────────
@@ -120,14 +119,17 @@ def _check_pykrx() -> list[dict]:
     end = date.today().strftime("%Y%m%d")
     # 1) 지수 PER·PBR (월말 표본으로 이력 길이 확인)
     try:
-        df = stock.get_index_fundamental("20000101", end, "1001", freq="m")
+        # pykrx 최신판은 freq 인자가 없다 → 일별로 받고 월말만 남긴다
+        df = stock.get_index_fundamental("20000101", end, "1001")
         obs = []
         if df is not None and len(df):
             col = "PER" if "PER" in df.columns else df.columns[-1]
+            last_by_month = {}
             for ts, r in df.iterrows():
                 v = r.get(col)
                 if v == v and v:
-                    obs.append((ts.date(), float(v)))
+                    last_by_month[(ts.year, ts.month)] = (ts.date(), float(v))
+            obs = list(last_by_month.values())
         s = _summ(obs)
         rows[0].update(s, status=_status(s), columns=list(map(str, getattr(df, "columns", []))))
     except Exception as exc:  # noqa: BLE001
@@ -136,13 +138,19 @@ def _check_pykrx() -> list[dict]:
     try:
         d = date.today()
         total, got = None, None
+        last_err = None
         for _ in range(10):
             ds = d.strftime("%Y%m%d")
-            df = stock.get_market_cap(ds, market="KOSPI")
+            try:
+                df = stock.get_market_cap(ds, market="KOSPI")
+            except Exception as exc:  # noqa: BLE001  KRX 가 빈 응답을 주면 pykrx 내부에서 KeyError
+                df, last_err = None, str(exc)[:120]
             if df is not None and len(df) and "시가총액" in df.columns:
                 total, got = float(df["시가총액"].sum()), d
                 break
             d -= timedelta(days=1)
+        if not total and last_err:
+            rows[1]["error"] = "KRX 빈 응답 (로그인 정책·IP 차단 추정): " + last_err
         if total:
             rows[1].update(status="ok", n=1, last=got.isoformat(), latest=round(total / 1e12, 1),
                            unit="조원")
