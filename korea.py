@@ -224,12 +224,20 @@ ECOS_KW = ["주식", "시가총액", "신용융자", "예탁금", "주가", "가
 KOSIS_TERMS = ["미분양주택현황", "가계금융복지조사 가구소득", "주택가격 대비 소득", "아파트 실거래가격지수"]
 
 RONE_PICK = {
-    "A_2024_00045": "아파트 매매가격지수(월)",
-    "A_2024_00050": "아파트 전세가격지수(월)",
-    "A_2024_00072": "아파트 평균 매매가 대비 전세가(월)",
-    "A_2024_00554": "행정구역별 아파트매매거래현황(월)",
     "T237973129847263": "미분양주택현황(월)",
 }
+
+# R-ONE 실제 수집 대상 (2026-12-16 탐색으로 CLS_ID 확인). (통계표, CLS_ID, ITM_ID, 이름, 지역)
+RONE_SERIES = [
+    ("A_2024_00045", 500001, None,   "아파트 매매가격지수", "전국"),
+    ("A_2024_00045", 500008, None,   "아파트 매매가격지수", "서울"),
+    ("A_2024_00050", 500001, None,   "아파트 전세가격지수", "전국"),
+    ("A_2024_00050", 500008, None,   "아파트 전세가격지수", "서울"),
+    ("A_2024_00072", 500001, None,   "아파트 매매가 대비 전세가(%)", "전국"),
+    ("A_2024_00072", 500008, None,   "아파트 매매가 대비 전세가(%)", "서울"),
+    ("A_2024_00554", 500001, 100001, "아파트 매매거래(호수)", "전국"),
+    ("A_2024_00554", 500002, 100001, "아파트 매매거래(호수)", "서울"),
+]
 
 
 def _get(http_get, url, timeout=60):
@@ -251,38 +259,76 @@ def _rone_rows(http_get, key, sid, page=1, size=1000, **flt):
 
 
 def _rone_probe(http_get, key: str) -> dict:
-    """선택한 R-ONE 통계표: 최상위 지역(전국·시도)의 CLS_ID, CLS_ID 필터가 통하는지, 시점 범위."""
+    """미분양 표 구조: 지역(CLS)·항목(ITM)·그룹(GRP) 이름과 ID."""
     res = {}
     for sid, nm in RONE_PICK.items():
         info = {"name": nm}
         try:
             total, rows, raw = _rone_rows(http_get, key, sid)
             info["total"] = total
+            info["cls"] = sorted({(r.get("CLS_ID"), r.get("CLS_FULLNM") or r.get("CLS_NM")) for r in rows},
+                                 key=lambda x: str(x))[:80]
+            info["grp"] = sorted({(r.get("GRP_ID"), r.get("GRP_FULLNM") or r.get("GRP_NM")) for r in rows},
+                                 key=lambda x: str(x))[:30]
+            info["items"] = sorted({(r.get("ITM_ID"), r.get("ITM_FULLNM") or r.get("ITM_NM")) for r in rows},
+                                   key=lambda x: str(x))[:30]
+            t = sorted({r.get("WRTTIME_IDTFR_ID") or "" for r in rows})
+            info["time_in_page"] = [t[0], t[-1]] if t else []
+            info["sample"] = rows[:3]
             if not rows:
                 info["raw"] = raw
-                res[sid] = info
-                continue
-            info["items"] = sorted({(r.get("ITM_ID"), r.get("ITM_NM")) for r in rows})[:10]
-            top = {}
-            for r in rows:
-                full = r.get("CLS_FULLNM") or r.get("CLS_NM") or ""
-                if ">" not in full:
-                    top[r.get("CLS_ID")] = full or f"(이름없음:{r.get('CLS_NM')})"
-            info["top_cls"] = top
-            # 서울·전국 CLS_ID 로 필터 시험
-            tests = {}
-            for cid, cname in top.items():
-                if any(k in cname for k in ("전국", "서울", "이름없음")) or cname == "":
-                    t2, r2, raw2 = _rone_rows(http_get, key, sid, CLS_ID=cid)
-                    times = sorted({x.get("WRTTIME_IDTFR_ID") for x in r2})
-                    tests[f"{cid}:{cname}"] = {"total": t2, "n": len(r2),
-                                               "time": [times[0], times[-1]] if times else [],
-                                               "cls_in_result": sorted({x.get("CLS_NM") or "" for x in r2})[:5],
-                                               "last": r2[-1] if r2 else raw2}
-            info["filter_test"] = tests
         except Exception as exc:  # noqa: BLE001
             info["error"] = str(exc)[:160]
         res[sid] = info
+    return res
+
+
+def _rone_series(http_get, key: str) -> list[dict]:
+    out = []
+    for sid, cls_id, itm_id, label, region in RONE_SERIES:
+        row = {"source": "rone", "id": f"{sid}/{cls_id}" + (f"/{itm_id}" if itm_id else ""),
+               "label": f"{label} · {region}", "group": "housing", "region": region}
+        try:
+            flt = {"CLS_ID": cls_id}
+            if itm_id:
+                flt["ITM_ID"] = itm_id
+            total, rows, raw = _rone_rows(http_get, key, sid, **flt)
+            obs = []
+            for r in rows:
+                if itm_id and r.get("ITM_ID") not in (itm_id, str(itm_id)):
+                    continue
+                t, v = r.get("WRTTIME_IDTFR_ID") or "", r.get("DTA_VAL")
+                try:
+                    obs.append((date(int(t[:4]), int(t[4:6]), 1), float(v)))
+                except (ValueError, TypeError):
+                    continue
+            s = _summ(obs)
+            row.update(s, status=_status(s), api_total=total)
+            if not rows:
+                row["raw"] = raw
+        except Exception as exc:  # noqa: BLE001
+            row.update(status="error", error=str(exc)[:160])
+        out.append(row)
+    return out
+
+
+ECOS_ITEM_TABLES = ["901Y014", "802Y001", "151Y005", "200Y105"]
+
+
+def _ecos_items(http_get, key: str) -> dict:
+    """ECOS 통계표의 항목 코드 목록 (시가총액·거래대금·주택담보대출·명목 GDP 항목 찾기)."""
+    res = {}
+    for stat in ECOS_ITEM_TABLES:
+        body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/300/{stat}", 60)
+        try:
+            rows = (json.loads(body or "{}").get("StatisticItemList") or {}).get("row") or []
+            res[stat] = [{"grp": r.get("GRP_NAME"), "code": r.get("ITEM_CODE"), "name": r.get("ITEM_NAME"),
+                          "cycle": r.get("CYCLE"), "start": r.get("START_TIME"), "end": r.get("END_TIME"),
+                          "unit": r.get("UNIT_NAME")} for r in rows][:120]
+            if not rows:
+                res[stat] = [{"raw": (body or "<none>")[:200]}]
+        except Exception as exc:  # noqa: BLE001
+            res[stat] = [{"error": str(exc)[:120]}]
     return res
 
 def _catalog(http_get, env) -> dict:
@@ -327,6 +373,7 @@ def _catalog(http_get, env) -> dict:
         except Exception as exc:  # noqa: BLE001
             found.append({"error": str(exc)[:120]})
         out["ecos"] = {"scanned": total, "matches": found}
+        out["ecos_items"] = _ecos_items(http_get, key)
     key = env.get("KOSIS_API_KEY", "").strip()
     if key:
         res = {}
@@ -366,9 +413,7 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         if k == "ecos":
             series += _ecos(http_get, key)
         elif k == "rone":
-            q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": 1, "pSize": 5})
-            series.append(_ping(http_get, "rone", f"https://www.reb.or.kr/r-one/openapi/SttsApiTbl.do?{q}",
-                                "R-ONE 통계표 목록"))
+            series += _rone_series(http_get, key)
         elif k == "kosis":
             q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "vwCd": "MT_ZTITLE",
                                         "parentListId": "", "format": "json", "jsonVD": "Y"})
