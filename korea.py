@@ -52,6 +52,15 @@ ECOS_SERIES = [
     {"stat": "817Y002", "item": "010200000", "cycle": "D", "label": "국고채 3년",              "group": "debt"},
     {"stat": "817Y002", "item": "010300000", "cycle": "D", "label": "회사채 3년 AA−",          "group": "debt"},
     {"stat": "151Y001", "item": "1000000",   "cycle": "Q", "label": "가계신용 잔액",           "group": "debt"},
+    # 2026-12-16 항목 목록으로 찾은 코드
+    {"stat": "151Y005", "item": "11100A0",   "cycle": "M", "label": "주택관련대출 (예금취급기관)", "group": "debt"},
+    {"stat": "151Y005", "item": "1120094",   "cycle": "M", "label": "예금은행 전세자금대출",   "group": "debt"},
+    {"stat": "200Y105", "item": "1400",      "cycle": "Q", "label": "명목 GDP (원계열, 분기)", "group": "macro", "start": "1960Q1"},
+    {"stat": "901Y014", "item": "1040000",   "cycle": "M", "label": "KOSPI 시가총액",          "group": "equity"},
+    {"stat": "901Y014", "item": "1110000",   "cycle": "M", "label": "KOSPI PER",               "group": "equity"},
+    {"stat": "901Y014", "item": "1100000",   "cycle": "M", "label": "KOSPI 배당수익률",        "group": "equity"},
+    {"stat": "901Y014", "item": "1090000",   "cycle": "M", "label": "KOSPI 상장주식 회전율",   "group": "equity"},
+    {"stat": "901Y014", "item": "1040000",   "cycle": "A", "label": "KOSPI 시가총액 (연간)",   "group": "equity", "start": "1984"},
 ]
 
 
@@ -166,12 +175,12 @@ def _ecos(http_get, key: str) -> list[dict]:
     out = []
     today = date.today()
     for spec in ECOS_SERIES:
-        row = {"source": "ecos", "id": f"{spec['stat']}/{spec['item']}", "label": spec["label"],
+        row = {"source": "ecos", "id": f"{spec['stat']}/{spec['cycle']}/{spec['item']}", "label": spec["label"],
                "group": spec["group"]}
         cyc = spec["cycle"]
-        start = {"D": "20000101", "M": "200001", "Q": "2000Q1"}[cyc]
+        start = spec.get("start") or {"D": "20000101", "M": "200001", "Q": "2000Q1", "A": "1980"}[cyc]
         end = {"D": today.strftime("%Y%m%d"), "M": today.strftime("%Y%m"),
-               "Q": f"{today.year}Q4"}[cyc]
+               "Q": f"{today.year}Q4", "A": str(today.year)}[cyc]
         url = (f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/"
                f"{spec['stat']}/{cyc}/{start}/{end}/{spec['item']}")
         try:
@@ -189,6 +198,8 @@ def _ecos(http_get, key: str) -> list[dict]:
                             d = datetime.strptime(t, "%Y%m%d").date()
                         elif cyc == "M":
                             d = datetime.strptime(t, "%Y%m").date()
+                        elif cyc == "A":
+                            d = date(int(t[:4]), 12, 31)
                         else:
                             d = date(int(t[:4]), (int(t[-1]) - 1) * 3 + 1, 1)
                         obs.append((d, float(r["DATA_VALUE"])))
@@ -247,10 +258,16 @@ def _get(http_get, url, timeout=60):
         return http_get(url)
 
 
-def _rone_rows(http_get, key, sid, page=1, size=1000, **flt):
-    q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": size,
-                                "STATBL_ID": sid, "DTACYCLE_CD": "MM", **flt})
-    body = _get(http_get, f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{q}")
+def _rone_rows(http_get, key, sid, page=1, size=1000, cycle="MM", **flt):
+    p = {"KEY": key, "Type": "json", "pIndex": page, "pSize": size, "STATBL_ID": sid, **flt}
+    if cycle:
+        p["DTACYCLE_CD"] = cycle
+    url = f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{urllib.parse.urlencode(p)}"
+    body = None
+    for _ in range(2):  # 간헐적 무응답 → 1회 재시도
+        body = _get(http_get, url)
+        if body:
+            break
     js = json.loads(body or "{}").get("SttsApiTblData") or []
     head = next((b["head"] for b in js if "head" in b), [])
     rows = next((b["row"] for b in js if "row" in b), [])
@@ -265,6 +282,9 @@ def _rone_probe(http_get, key: str) -> dict:
         info = {"name": nm}
         try:
             total, rows, raw = _rone_rows(http_get, key, sid)
+            if not rows:
+                total, rows, raw = _rone_rows(http_get, key, sid, cycle=None)
+                info["no_cycle_param"] = True
             info["total"] = total
             info["cls"] = sorted({(r.get("CLS_ID"), r.get("CLS_FULLNM") or r.get("CLS_NM")) for r in rows},
                                  key=lambda x: str(x))[:80]
@@ -355,7 +375,7 @@ def _catalog(http_get, env) -> dict:
                     found.append({"id": r.get("STATBL_ID"), "name": nm, "cycle": r.get("DTACYCLE_CD")})
             if len(rows) < 1000:
                 break
-        out["rone"] = {"scanned": total, "matches": found}
+        out["rone"] = {"scanned": total, "matches": len(found)}
         out["rone_probe"] = _rone_probe(http_get, key)
     key = env.get("ECOS_API_KEY", "").strip()
     if key:
