@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T01:48:15Z",
+ "generated": "2026-12-16T01:50:51Z",
  "stage": "1 · 데이터 점검 (화면·점수 없음)",
  "sources": {
   "fred": {
@@ -41,8 +41,8 @@
    "total": 9
   },
   "yahoo": {
-   "ok": 2,
-   "total": 2
+   "ok": 1,
+   "total": 1
   },
   "pykrx": {
    "ok": 0,
@@ -94,7 +94,6 @@
    "id": "QKRGAM770A",
    "label": "정부 신용 / GDP (BIS)",
    "group": "debt",
-   "unverified": true,
    "n": 143,
    "first": "1990-10-01",
    "last": "2026-04-01",
@@ -108,7 +107,6 @@
    "id": "HDTGPDKRQ163N",
    "label": "가계부채 / GDP (IMF·BIS)",
    "group": "debt",
-   "unverified": true,
    "n": 72,
    "first": "2005-10-01",
    "last": "2026-04-01",
@@ -148,7 +146,6 @@
    "id": "NGDPRSAXDCKRQ",
    "label": "실질 GDP (분기)",
    "group": "macro",
-   "unverified": true,
    "n": 267,
    "first": "1960-01-01",
    "last": "2026-07-01",
@@ -160,9 +157,8 @@
   {
    "source": "fred",
    "id": "KORCPIALLMINMEI",
-   "label": "소비자물가 (OECD)",
+   "label": "소비자물가 (OECD, 2023-11 중단 → ECOS로 대체 예정)",
    "group": "macro",
-   "unverified": true,
    "n": 767,
    "first": "1960-01-01",
    "last": "2023-11-01",
@@ -179,22 +175,9 @@
    "n": 361,
    "first": "1996-12-01",
    "last": "2026-12-01",
-   "latest": 4903.8101,
+   "latest": 4907.04,
    "years": 30.0,
    "stale_days": 15,
-   "status": "ok"
-  },
-  {
-   "source": "yahoo",
-   "id": "^KS200",
-   "label": "KOSPI200 지수 (Yahoo)",
-   "group": "equity",
-   "n": 1,
-   "first": "2026-12-16",
-   "last": "2026-12-16",
-   "latest": 748.7,
-   "years": 0.0,
-   "stale_days": 0,
    "status": "ok"
   },
   {
@@ -202,16 +185,18 @@
    "id": "KOSPI_PER_PBR",
    "label": "KOSPI PER·PBR (KRX)",
    "group": "equity",
-   "status": "error",
-   "error": "get_index_fundamental_by_date() got an unexpected keyword argument 'freq'"
+   "n": 0,
+   "status": "empty",
+   "columns": []
   },
   {
    "source": "pykrx",
    "id": "KOSPI_MCAP",
    "label": "KOSPI 시가총액 (KRX)",
    "group": "equity",
-   "status": "error",
-   "error": "\"None of [Index(['종가', '시가총액', '거래량', '거래대금'], dtype='object')] are in the [columns]\""
+   "error": "KRX 빈 응답 (로그인 정책·IP 차단 추정): \"None of [Index(['종가', '시가총액', '거래량', '거래대금'], dtype='object')] are in the [columns]\"",
+   "status": "empty",
+   "n": 0
   }
  ]
 }
