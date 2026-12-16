@@ -1,4 +1,5 @@
 date,name,tenor,cds_bp,source
+2026-12-15,ORCL,5Y,373.9,"ICE 기준 373.9bp, 실적 발표 후 첫 수치(장중 최대 -3.5bp). 같은 출처 최고 12/4 384.87bp, 안도 폭 작음. Nvidia·Meta·SpaceX·Broadcom CDS도 하락했으나 수치 미공개. 직전 보고서 400bp 약간 하회는 출처가 달라 비교 안 함 (AI Credit Watch 12/16)"
 2026-12-04,ORCL,5Y,385,"Reuters 384.87bp 사상 최고 (12/2 356bp, 1년 전 약 80bp). 2036년물 수익률 8.91% 최고. 12/4 이후 값 미보도 (AI Credit Watch 12/13 PM)"
 2026-12-05,9984.T,5Y,585,"약 585bp, 2009년 이후 최고. 12/5 이후 값 미보도 (AI Credit Watch 12/13 PM)"
 # 2026-12-07,ORCL,5Y,400,"FT 등: 400bp 초과 (정확한 값 미공개, Zerohedge 420bp 미확인)" — 12/13 Reuters 확정치(12/4 384.87bp)로 교체
