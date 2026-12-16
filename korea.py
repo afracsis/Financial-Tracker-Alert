@@ -223,6 +223,42 @@ RONE_KW = ["매매가격지수", "전세가격지수", "매매가격 대비 전�
 ECOS_KW = ["주식", "시가총액", "신용융자", "예탁금", "주가", "가계신용", "가계대출", "주택담보", "주택가격", "소비자물가", "국내총생산", "명목"]
 KOSIS_TERMS = ["미분양주택현황", "가계금융복지조사 가구소득", "주택가격 대비 소득", "아파트 실거래가격지수"]
 
+RONE_PICK = {
+    "A_2024_00045": "아파트 매매가격지수(월)",
+    "A_2024_00050": "아파트 전세가격지수(월)",
+    "A_2024_00072": "아파트 평균 매매가 대비 전세가(월)",
+    "A_2024_00554": "행정구역별 아파트매매거래현황(월)",
+    "T237973129847263": "미분양주택현황(월)",
+}
+
+
+def _rone_probe(http_get, key: str) -> dict:
+    """선택한 R-ONE 통계표의 첫 페이지: 전체 건수, 필드, 지역(CLS) 이름, 시점 범위."""
+    res = {}
+    for sid, nm in RONE_PICK.items():
+        q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": 1, "pSize": 1000,
+                                    "STATBL_ID": sid, "DTACYCLE_CD": "MM"})
+        body = http_get(f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{q}")
+        info = {"name": nm}
+        try:
+            js = json.loads(body or "{}").get("SttsApiTblData") or []
+            head = next((b["head"] for b in js if "head" in b), [])
+            rows = next((b["row"] for b in js if "row" in b), [])
+            info["total"] = next((h.get("list_total_count") for h in head if "list_total_count" in h), None)
+            info["fields"] = sorted(rows[0].keys()) if rows else []
+            info["sample"] = rows[:2]
+            info["cls"] = sorted({r.get("CLS_FULLNM") or r.get("CLS_NM") or "" for r in rows})[:60]
+            info["items"] = sorted({r.get("ITM_NM") or "" for r in rows})[:20]
+            t = sorted({r.get("WRTTIME_IDTFR_ID") or "" for r in rows})
+            info["time_in_page"] = [t[0], t[-1]] if t else []
+            if not rows:
+                info["raw"] = (body or "<none>")[:300]
+        except Exception as exc:  # noqa: BLE001
+            info["error"] = str(exc)[:160]
+            info["raw"] = (body or "<none>")[:300]
+        res[sid] = info
+    return res
+
 
 def _catalog(http_get, env) -> dict:
     out: dict = {}
@@ -249,10 +285,12 @@ def _catalog(http_get, env) -> dict:
             if len(rows) < 1000:
                 break
         out["rone"] = {"scanned": total, "matches": found}
+        out["rone_probe"] = _rone_probe(http_get, key)
     key = env.get("ECOS_API_KEY", "").strip()
     if key:
-        body = http_get(f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/10000")
+        body = http_get(f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/1000")
         found, total = [], None
+        out["ecos_raw"] = (body or "<none>")[:300]
         try:
             rows = (json.loads(body or "{}").get("StatisticTableList") or {}).get("row") or []
             total = len(rows)
@@ -271,6 +309,7 @@ def _catalog(http_get, env) -> dict:
             q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "searchNm": term,
                                         "format": "json", "jsonVD": "Y", "resultCount": 15})
             body = http_get(f"https://kosis.kr/openapi/statisticsSearch.do?{q}")
+            out.setdefault("kosis_raw", {})[term] = (body or "<none>")[:300]
             try:
                 rows = json.loads(body or "[]")
                 if isinstance(rows, dict):
