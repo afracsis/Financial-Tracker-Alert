@@ -159,6 +159,36 @@ except Exception as exc:
     log.error(f"  ✗ korea-diag.json 오류: {exc}")
 
 
+# ── 🇰🇷 Korea 관찰 탭 (docs/data/korea.json, 점수 미반영) ──────────
+def _write_korea() -> None:
+    import korea
+    from datetime import datetime as _dt
+
+    def get_fred(sid, start):
+        rows = flask_app.fetch_fred_observations(sid, limit=20000, start=start) or []
+        out = []
+        for o in rows:
+            v = o.get("value")
+            if v in (None, ".", ""):
+                continue
+            try:
+                out.append((_dt.strptime(o["date"][:10], "%Y-%m-%d").date(), float(v)))
+            except (KeyError, ValueError):
+                continue
+        return sorted(out)
+
+    data = korea.build_korea(get_fred, flask_app._http_get)
+    path = OUT_DIR / 'korea.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log.info(f"  ✓ korea.json · counts={data.get('counts')} notes={data.get('notes')}")
+
+
+try:
+    _write_korea()
+except Exception as exc:
+    log.error(f"  ✗ korea.json 오류: {exc}")
+
+
 # ── 일별 점수 이력 누적 (TMRS v2) ────────────────────────────────
 # Actions 는 매일 빈 DB 로 시작하므로, 점수 요약을 docs/data/score-history.json 에
 # 날짜별로 쌓아 두고 signal-desk.json 의 history / prev_snapshot / week_snapshot 을 채운다.

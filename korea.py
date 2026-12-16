@@ -473,3 +473,230 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         if key:
             txt = txt.replace(key, "***")
     return json.loads(txt)
+
+
+# ════════════════════════════════════════════════════════════════
+# 🇰🇷 2단계: 관찰 탭 데이터 (docs/data/korea.json, 점수 없음)
+# ════════════════════════════════════════════════════════════════
+def _ecos_obs(http_get, key, stat, cycle, item, start):
+    today = date.today()
+    end = {"D": today.strftime("%Y%m%d"), "M": today.strftime("%Y%m"),
+           "Q": f"{today.year}Q4", "A": str(today.year)}[cycle]
+    url = (f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/"
+           f"{stat}/{cycle}/{start}/{end}/{item}")
+    body = _get(http_get, url, 60)
+    rows = (json.loads(body or "{}").get("StatisticSearch") or {}).get("row") or []
+    out = {}
+    for r in rows:
+        t = r.get("TIME", "")
+        try:
+            if cycle == "D":
+                d = datetime.strptime(t, "%Y%m%d").date()
+            elif cycle == "M":
+                d = datetime.strptime(t, "%Y%m").date()
+            elif cycle == "Q":
+                d = date(int(t[:4]), (int(t[-1]) - 1) * 3 + 1, 1)
+            else:
+                d = date(int(t[:4]), 12, 1)
+            out[d] = float(r["DATA_VALUE"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def _rone_obs(http_get, key, sid, cls_id, itm_id=None):
+    flt = {"CLS_ID": cls_id}
+    if itm_id:
+        flt["ITM_ID"] = itm_id
+    _, rows, _ = _rone_rows(http_get, key, sid, **flt)
+    out = {}
+    for r in rows:
+        if itm_id and r.get("ITM_ID") not in (itm_id, str(itm_id)):
+            continue
+        t = r.get("WRTTIME_IDTFR_ID") or ""
+        try:
+            out[date(int(t[:4]), int(t[4:6]), 1)] = float(r.get("DTA_VAL"))
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def _pct(series: dict, value) -> float | None:
+    vals = [v for v in series.values() if v is not None]
+    if value is None or len(vals) < 12:
+        return None
+    return round(sum(1 for v in vals if v <= value) / len(vals) * 100, 0)
+
+
+def _yoy(series: dict) -> dict:
+    out = {}
+    for d, v in series.items():
+        prev = series.get(date(d.year - 1, d.month, 1))
+        if prev:
+            out[d] = round((v / prev - 1) * 100, 2)
+    return out
+
+
+def _last(series: dict):
+    if not series:
+        return None, None
+    d = max(series)
+    return d.isoformat(), series[d]
+
+
+def _ser(series: dict, nd=2) -> list:
+    return [[d.isoformat()[:10], round(v, nd)] for d, v in sorted(series.items())]
+
+
+def build_korea(get_fred, http_get, env=os.environ) -> dict:
+    ek = env.get("ECOS_API_KEY", "").strip()
+    rk = env.get("REB_API_KEY", "").strip()
+    S, notes = {}, []
+
+    def safe(name, fn):
+        try:
+            S[name] = fn() or {}
+        except Exception as exc:  # noqa: BLE001
+            S[name] = {}
+            notes.append(f"{name}: {str(exc)[:80]}")
+
+    # ── ECOS ──
+    if ek:
+        safe("mcap_m", lambda: {d: v / 1e9 for d, v in _ecos_obs(http_get, ek, "901Y014", "M", "1040000", "200001").items()})  # 천원→조원
+        safe("mcap_a", lambda: {d: v / 1e9 for d, v in _ecos_obs(http_get, ek, "901Y014", "A", "1040000", "1980").items()})
+        safe("per", lambda: _ecos_obs(http_get, ek, "901Y014", "M", "1110000", "200001"))
+        safe("dy", lambda: _ecos_obs(http_get, ek, "901Y014", "M", "1100000", "200001"))
+        safe("turn", lambda: _ecos_obs(http_get, ek, "901Y014", "M", "1090000", "200001"))
+        safe("gdp_q", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "200Y105", "Q", "1400", "1980Q1").items()})  # 십억원→조원
+        safe("ktb3", lambda: _ecos_obs(http_get, ek, "817Y002", "D", "010200000", "20000101"))
+        safe("aa3", lambda: _ecos_obs(http_get, ek, "817Y002", "D", "010300000", "20000101"))
+        safe("hh_credit", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y001", "Q", "1000000", "2002Q1").items()})  # 십억원→조원
+        safe("mort", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y005", "M", "11100A0", "200001").items()})
+        safe("jeonse_loan", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y005", "M", "1120094", "201501").items()})
+    else:
+        notes.append("ECOS_API_KEY 없음")
+    # ── R-ONE ──
+    if rk:
+        for name, sid, cid, itm in [("px_nat", "A_2024_00045", 500001, None), ("px_seo", "A_2024_00045", 500008, None),
+                                    ("js_nat", "A_2024_00050", 500001, None), ("js_seo", "A_2024_00050", 500008, None),
+                                    ("jr_nat", "A_2024_00072", 500001, None), ("jr_seo", "A_2024_00072", 500008, None),
+                                    ("deal_nat", "A_2024_00554", 500001, 100001), ("deal_seo", "A_2024_00554", 500002, 100001),
+                                    ("unsold_nat", "T237973129847263", 50266, 10001), ("unsold_seo", "T237973129847263", 50018, 10001)]:
+            safe(name, lambda sid=sid, cid=cid, itm=itm: _rone_obs(http_get, rk, sid, cid, itm))
+        # 미분양 전국: CLS 50266 은 2006-12 에서 끊김 → 최근 월 행에서 '전국' 분류를 찾아 바꿔 씀
+        if len(S.get("unsold_nat", {})) < 24 and S.get("unsold_seo"):
+            try:
+                ym = max(S["unsold_seo"]).strftime("%Y%m")
+                _, rows, _ = _rone_rows(http_get, rk, "T237973129847263", WRTTIME_IDTFR_ID=ym, ITM_ID=10001)
+                cands = sorted({(str(r.get("CLS_ID")), r.get("CLS_FULLNM") or r.get("CLS_NM") or "")
+                                for r in rows if "전국" in (r.get("CLS_FULLNM") or r.get("CLS_NM") or "")},
+                               key=lambda x: (len(x[1]), x[0]))
+                S["_unsold_cands"] = {c: n for c, n in cands[:10]}
+                for cid, _nm in cands:
+                    obs = _rone_obs(http_get, rk, "T237973129847263", cid, 10001)
+                    if len(obs) >= 24 and max(obs) >= max(S["unsold_seo"]):
+                        S["unsold_nat"] = obs
+                        notes.append(f"미분양 전국 CLS {cid} ({_nm}) 사용")
+                        break
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"unsold_nat 대체: {str(exc)[:80]}")
+    else:
+        notes.append("REB_API_KEY 없음")
+    # ── FRED (BIS) ──
+    for name, sid in [("bis_hh", "QKRHAM770A"), ("bis_corp", "QKRNAM770A")]:
+        safe(name, lambda sid=sid: {date(d.year, d.month, 1): v for d, v in get_fred(sid, "1960-01-01")})
+
+    # ── 파생 ──
+    # 버핏지표: 월말 시총 ÷ 직전 4분기 명목 GDP 합 (분기 GDP 는 약 2개월 늦게 나옴 → 있는 최신 4분기 사용)
+    gq = S.get("gdp_q", {})
+    qs = sorted(gq)
+
+    def gdp4(d):
+        prior = [q for q in qs if q <= d]
+        if len(prior) < 4:
+            return None
+        return sum(gq[q] for q in prior[-4:])
+
+    buff = {}
+    for d, v in S.get("mcap_m", {}).items():
+        g = gdp4(d)
+        if g:
+            buff[d] = v / g * 100
+    buff_a = {}
+    for d, v in S.get("mcap_a", {}).items():
+        ys = [gq[q] for q in qs if q.year == d.year]
+        if len(ys) == 4:
+            buff_a[d] = v / sum(ys) * 100
+    # 회사채 스프레드: 주간(금요일 기준 마지막 값)
+    wk_last = {}
+    a, k = S.get("aa3", {}), S.get("ktb3", {})
+    for d in sorted(set(a) & set(k)):
+        wk_last[d - timedelta(days=d.weekday())] = d  # 주의 마지막 영업일
+    spr = {d: a[d] - k[d] for d in wk_last.values()}
+    px_seo_y, px_nat_y = _yoy(S.get("px_seo", {})), _yoy(S.get("px_nat", {}))
+
+    def card(series, nd=2):
+        d, v = _last(series)
+        return {"date": d, "value": None if v is None else round(v, nd), "pct": _pct(series, v)}
+
+    def chg(series, months=12):
+        d, v = _last(series)
+        if d is None:
+            return None
+        dd = date.fromisoformat(d)
+        cands = [x for x in series if x <= date(dd.year - months // 12, dd.month, 28)]
+        return None if not cands else round(v - series[max(cands)], 2)
+
+    cards = {
+        "buffett": card(buff, 1), "per": card(S.get("per", {})), "dy": card(S.get("dy", {})), "turn": card(S.get("turn", {})),
+        "mcap": card(S.get("mcap_m", {}), 0),
+        "px_seo_yoy": card(px_seo_y), "px_nat_yoy": card(px_nat_y),
+        "jr_seo": card(S.get("jr_seo", {}), 1), "jr_nat": card(S.get("jr_nat", {}), 1),
+        "deal_seo": card(S.get("deal_seo", {}), 0), "deal_nat": card(S.get("deal_nat", {}), 0),
+        "unsold_nat": card(S.get("unsold_nat", {}), 0), "unsold_seo": card(S.get("unsold_seo", {}), 0),
+        "bis_hh": card(S.get("bis_hh", {}), 1), "bis_corp": card(S.get("bis_corp", {}), 1),
+        "bis_hh_chg1y": chg(S.get("bis_hh", {})),
+        "hh_credit": card(S.get("hh_credit", {}), 0), "mort": card(S.get("mort", {}), 0),
+        "spread": card(spr, 2),
+    }
+
+    # 상태 문구 (행동 뉘앙스 없음)
+    def lvl(p):
+        if p is None:
+            return None
+        return "이력 최고권" if p >= 90 else "높은 편" if p >= 70 else "낮은 편" if p <= 30 else "중간"
+
+    b = cards["buffett"]
+    sy = cards["px_seo_yoy"]["value"]
+    hc = cards["bis_hh_chg1y"]
+    badges = {
+        "equity": (f"시총/GDP {lvl(b['pct'])}", "hi" if (b["pct"] or 0) >= 90 else "mid" if (b["pct"] or 0) >= 70 else "lo") if b["pct"] is not None else ("데이터 없음", "na"),
+        "housing": (("서울 빠른 상승", "hi") if sy is not None and sy >= 5 else ("서울 상승", "mid") if sy is not None and sy > 0
+                    else ("서울 하락", "lo") if sy is not None else ("데이터 없음", "na")),
+        "debt": (("레버리지 확대", "hi") if hc is not None and hc > 1 else ("레버리지 둔화", "lo") if hc is not None and hc < -1
+                 else ("레버리지 횡보", "mid") if hc is not None else ("데이터 없음", "na")),
+    }
+
+    charts = {
+        "buff": _ser(buff, 1), "buff_a": _ser(buff_a, 1), "per": _ser(S.get("per", {})), "dy": _ser(S.get("dy", {})),
+        "px_seo": _ser(S.get("px_seo", {})), "px_nat": _ser(S.get("px_nat", {})),
+        "px_seo_yoy": _ser(px_seo_y), "px_nat_yoy": _ser(px_nat_y),
+        "jr_seo": _ser(S.get("jr_seo", {}), 1), "jr_nat": _ser(S.get("jr_nat", {}), 1),
+        "deal_seo": _ser(S.get("deal_seo", {}), 0), "deal_nat": _ser(S.get("deal_nat", {}), 0),
+        "unsold_nat": _ser(S.get("unsold_nat", {}), 0),
+        "bis_hh": _ser(S.get("bis_hh", {}), 1), "bis_corp": _ser(S.get("bis_corp", {}), 1),
+        "spread": _ser(spr, 2),
+        "mort_yoy": _ser(_yoy(S.get("mort", {}))), "jeonse_loan_yoy": _ser(_yoy(S.get("jeonse_loan", {}))),
+    }
+    for kk in (ek, rk):
+        if kk:
+            notes = [n.replace(kk, "***") for n in notes]
+    return {
+        "generated": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "cards": cards, "badges": badges, "charts": charts,
+        "bands": {"hot": [["2007-06-01", "2008-09-30"], ["2021-01-01", "2021-12-31"]],
+                  "cool": [["2008-10-01", "2009-06-30"], ["2022-06-01", "2023-06-30"]]},
+        "counts": {k: len(v) for k, v in S.items() if not k.startswith("_")},
+        "unsold_cls_candidates": S.get("_unsold_cands"),
+        "notes": notes,
+    }

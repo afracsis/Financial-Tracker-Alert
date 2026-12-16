@@ -339,6 +339,13 @@
         .liq-pill { font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#e2e8f0; color:#475569; }
         .liq-h { font-size:14px; font-weight:700; color:#334155; margin:18px 0 10px; }
         @media (max-width: 900px) { .liq-row3, .liq-row2, .liq-row4 { grid-template-columns:1fr; } }
+        .kr-row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:14px; }
+        .kr-pill { font-size:11px; font-weight:700; padding:2px 9px; border-radius:999px; background:#e2e8f0; color:#475569; }
+        .kr-pill.hi { background:#fee2e2; color:#b91c1c; } .kr-pill.mid { background:#fef3c7; color:#b45309; } .kr-pill.lo { background:#dcfce7; color:#15803d; }
+        .kr-title { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; font-weight:700; }
+        .kr-line { display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:5px 0; border-top:1px dashed #eef2f7; }
+        .kr-line .r { color:#64748b; font-size:11px; margin-left:6px; }
+        @media (max-width: 900px) { .kr-row3 { grid-template-columns:1fr; } }
         .nyfed-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
@@ -596,6 +603,7 @@
 <div class="tab-nav">
     <button class="tab-btn active" id="tab-btn-signal"    onclick="switchTab('signal');loadSignalDesk();" style="color:#059669;border-color:rgba(5,150,105,0.4);">⚡ Signal Desk</button>
     <button class="tab-btn"        id="tab-btn-liquidity" onclick="switchTab('liquidity')">💧 Liquidity</button>
+    <button class="tab-btn"        id="tab-btn-korea"     onclick="switchTab('korea')">🇰🇷 Korea</button>
     <button class="tab-btn"        id="tab-btn-fedrate"   onclick="switchTab('fedrate')">Fed Rate</button>
     <button class="tab-btn"        id="tab-btn-fedop"     onclick="switchTab('fedop')">Fed Operation</button>
     <button class="tab-btn"        id="tab-btn-credit"    onclick="switchTab('credit')">Credit</button>
@@ -1409,6 +1417,60 @@
 </main>
 </div>
 
+<!-- ── 🇰🇷 Korea 탭 (관찰용, 점수 미반영) ───────────────────────── -->
+<div id="pane-korea" style="display:none;">
+<main>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+    <div>
+        <h2 style="margin:0;font-size:18px;font-weight:700;color:#1e293b;">🇰🇷 Korea · 주식·부동산·부채는 얼마나 달아올랐나</h2>
+        <p style="margin:4px 0 0;font-size:12px;color:#64748b;">관찰용 탭 (TMRS·Fragility 점수 미반영) · 출처 한국은행 ECOS · 한국부동산원 R-ONE · FRED(BIS) · 백분위 = 각 지표 이력 전체 기준 · 배경 띠: 빨강 = 과열기(2007~08, 2021), 회색 = 냉각기(2008~09, 2022~23)</p>
+    </div>
+    <div id="kr-asof" style="font-size:11px;color:#94a3b8;">—</div>
+</div>
+<div id="kr-notes" style="display:none;font-size:11px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin-bottom:12px;"></div>
+
+<div class="kr-row3">
+    <div class="nyfed-card">
+        <div class="kr-title">📈 주식 <span id="kr-b-equity" class="kr-pill">—</span></div>
+        <div class="liq-k">한국판 버핏지표 (KOSPI 시총 ÷ 명목 GDP 4분기 합)</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px;"><div id="kr-buff" class="liq-big">—</div><div id="kr-buff-sub" class="liq-sub">—</div></div>
+        <div id="kr-eq-lines"></div>
+    </div>
+    <div class="nyfed-card">
+        <div class="kr-title">🏠 부동산 <span id="kr-b-housing" class="kr-pill">—</span></div>
+        <div class="liq-k">아파트 매매가격지수 전년비 (서울)</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px;"><div id="kr-pxy" class="liq-big">—</div><div id="kr-pxy-sub" class="liq-sub">—</div></div>
+        <div id="kr-hs-lines"></div>
+    </div>
+    <div class="nyfed-card">
+        <div class="kr-title">💳 부채 <span id="kr-b-debt" class="kr-pill">—</span></div>
+        <div class="liq-k">가계 신용 / GDP (BIS)</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px;"><div id="kr-hh" class="liq-big">—</div><div id="kr-hh-sub" class="liq-sub">—</div></div>
+        <div id="kr-dt-lines"></div>
+    </div>
+</div>
+
+<h3 class="liq-h">① 주식 · 경제 크기 대비 시장이 얼마나 커졌나</h3>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">한국판 버핏지표 (%) · 월간 (선) + 연간 1984~ (점)</div><div id="kr-ch-buff" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">KOSPI PER (배, 왼쪽) · 배당수익률 (%, 오른쪽)</div><div id="kr-ch-per" style="height:250px;"></div></div>
+</div>
+<h3 class="liq-h">② 부동산 · 전국과 서울을 나눠서</h3>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">아파트 매매가격지수 · 전국 vs 서울</div><div id="kr-ch-px" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">매매가격 전년비 (%) · 속도</div><div id="kr-ch-yoy" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">전세가율 (%) · 매매가 대비 전세가</div><div id="kr-ch-jr" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">아파트 매매거래 (호, 막대) · 전국 미분양 (호, 선)</div><div id="kr-ch-deal" style="height:250px;"></div></div>
+</div>
+<h3 class="liq-h">③ 부채 · 빚이 얼마나 쌓였고, 신용은 조이고 있나</h3>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">가계·기업 신용 / GDP (%, BIS 분기)</div><div id="kr-ch-bis" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">회사채 AA− − 국고채 3년 (%p, 주간)</div><div id="kr-ch-spr" style="height:250px;"></div></div>
+    <div class="nyfed-card liq-chart" style="grid-column:1 / -1;"><div class="liq-k">주택관련대출 · 예금은행 전세자금대출 전년비 (%)</div><div id="kr-ch-loan" style="height:220px;"></div></div>
+</div>
+</main>
+</div>
+
 <div id="pane-jpy" style="display:none;">
 <main>
 
@@ -1603,7 +1665,7 @@ function toggleAccordion(id) {
 }
 
 // ── 탭 전환 ──────────────────────────────────────────────────
-const ALL_TABS = ['signal', 'liquidity', 'fedrate', 'fedop', 'credit', 'volatility', 'jpy'];
+const ALL_TABS = ['signal', 'liquidity', 'korea', 'fedrate', 'fedop', 'credit', 'volatility', 'jpy'];
 // Data History 탭은 2026-12-10 제거 (docs/data/history.json 등 누적 데이터는 유지)
 // 'portfolio', 'ers' 탭은 현재 비활성화 (백엔드 코드 유지)
 let historyLoaded     = false;
@@ -1636,6 +1698,79 @@ function switchTab(tab) {
     if (tab === 'liquidity') {
         loadLiquidity();
     }
+    if (tab === 'korea') {
+        loadKorea();
+    }
+}
+
+// ── 🇰🇷 Korea 탭 (관찰용, 점수 미반영) ───────────────────────────
+let koreaLoaded = false;
+async function loadKorea() {
+    if (koreaLoaded) return;
+    let d;
+    try { d = await (await fetch('./data/korea.json')).json(); } catch (e) { return; }
+    koreaLoaded = true;
+    const C = d.cards || {}, B = d.badges || {}, H = d.charts || {};
+    const nf = (x, nd = 1) => x === null || x === undefined ? '—' : Number(x).toLocaleString('ko-KR', { minimumFractionDigits: nd, maximumFractionDigits: nd });
+    const sg = (x, nd = 1) => x === null || x === undefined ? '—' : `${x >= 0 ? '+' : ''}${nf(x, nd)}`;
+    const pc = c => c && c.pct !== null && c.pct !== undefined ? `${c.pct.toFixed(0)}%ile` : '';
+    const ym = c => c && c.date ? c.date.slice(0, 7) : '';
+    const v = k => (C[k] || {}).value;
+    const line = (name, val, right) => `<div class="kr-line"><span>${name}</span><span><b>${val}</b>${right ? `<span class="r">${right}</span>` : ''}</span></div>`;
+    const pill = (id, b) => { const el = document.getElementById(id); if (!b) return; el.textContent = b[0]; el.className = 'kr-pill ' + (b[1] || ''); };
+    pill('kr-b-equity', B.equity); pill('kr-b-housing', B.housing); pill('kr-b-debt', B.debt);
+    document.getElementById('kr-asof').textContent = `기준 ${ym(C.px_seo_yoy) || '—'} (월간) · ${(C.spread || {}).date || '—'} (회사채)`;
+    if ((d.notes || []).length) { const n = document.getElementById('kr-notes'); n.style.display = ''; n.textContent = '수집 메모: ' + d.notes.join(' · '); }
+
+    document.getElementById('kr-buff').textContent = v('buffett') == null ? '—' : `${nf(v('buffett'), 0)}%`;
+    document.getElementById('kr-buff-sub').textContent = [pc(C.buffett), ym(C.buffett)].filter(Boolean).join(' · ');
+    document.getElementById('kr-eq-lines').innerHTML =
+        line('KOSPI PER', v('per') == null ? '—' : `${nf(v('per'), 1)}배`, pc(C.per)) +
+        line('배당수익률', v('dy') == null ? '—' : `${nf(v('dy'), 2)}%`, '낮을수록 비쌈') +
+        line('상장주식 회전율 (월)', v('turn') == null ? '—' : `${nf(v('turn'), 1)}%`, pc(C.turn)) +
+        line('KOSPI 시가총액', v('mcap') == null ? '—' : `${nf(v('mcap'), 0)}조원`, ym(C.mcap));
+
+    document.getElementById('kr-pxy').textContent = v('px_seo_yoy') == null ? '—' : `${sg(v('px_seo_yoy'))}%`;
+    document.getElementById('kr-pxy-sub').textContent = `전국 ${v('px_nat_yoy') == null ? '—' : sg(v('px_nat_yoy')) + '%'} · ${ym(C.px_seo_yoy)}`;
+    document.getElementById('kr-hs-lines').innerHTML =
+        line('전세가율 (서울 / 전국)', `${nf(v('jr_seo'))}% / ${nf(v('jr_nat'))}%`, '낮을수록 매매가 앞섬') +
+        line(`아파트 매매거래 ${ym(C.deal_nat)} (서울 / 전국)`, `${nf(v('deal_seo'), 0)} / ${nf(v('deal_nat'), 0)}호`, pc(C.deal_nat)) +
+        line(`미분양 ${ym(C.unsold_nat)} (서울 / 전국)`, `${nf(v('unsold_seo'), 0)} / ${nf(v('unsold_nat'), 0)}호`, '많을수록 공급 과잉');
+
+    document.getElementById('kr-hh').textContent = v('bis_hh') == null ? '—' : `${nf(v('bis_hh'))}%`;
+    document.getElementById('kr-hh-sub').textContent = [C.bis_hh_chg1y == null ? '' : `1년 ${sg(C.bis_hh_chg1y)}%p`, pc(C.bis_hh), ym(C.bis_hh)].filter(Boolean).join(' · ');
+    document.getElementById('kr-dt-lines').innerHTML =
+        line('기업 신용 / GDP (BIS)', v('bis_corp') == null ? '—' : `${nf(v('bis_corp'))}%`, pc(C.bis_corp)) +
+        line('가계신용 잔액 · 주택관련대출', `${nf(v('hh_credit'), 0)}조 · ${nf(v('mort'), 0)}조`, '') +
+        line('회사채 AA− − 국고 3년', v('spread') == null ? '—' : `${nf(v('spread'), 2)}%p`, '벌어지면 신용 경계');
+
+    const BD = d.bands || {};
+    const peaks = [].concat(
+        (BD.hot || []).map(b => ({ type: 'rect', xref: 'x', yref: 'paper', x0: b[0], x1: b[1], y0: 0, y1: 1, fillcolor: 'rgba(239,68,68,0.10)', line: { width: 0 }, layer: 'below' })),
+        (BD.cool || []).map(b => ({ type: 'rect', xref: 'x', yref: 'paper', x0: b[0], x1: b[1], y0: 0, y1: 1, fillcolor: 'rgba(100,116,139,0.12)', line: { width: 0 }, layer: 'below' })));
+    const zero = { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0, y1: 0, line: { color: '#cbd5e1', width: 1 } };
+    const L = (extra) => Object.assign({
+        margin: { l: 44, r: 44, t: 30, b: 28 }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { size: 10, color: '#64748b' }, legend: { orientation: 'h', y: 1.0, yanchor: 'bottom', x: 0, font: { size: 10 } },
+        xaxis: { gridcolor: '#f1f5f9' }, yaxis: { gridcolor: '#f1f5f9', zeroline: false }, hovermode: 'x unified', shapes: peaks,
+    }, extra || {});
+    const cfg = { displayModeBar: false, responsive: true };
+    const xs = a => (a || []).map(p => p[0]), ys = a => (a || []).map(p => p[1]);
+    const tr = (a, name, color, extra) => Object.assign({ x: xs(a), y: ys(a), name, type: 'scatter', mode: 'lines', line: { color, width: 2 } }, extra || {});
+    const y2 = { overlaying: 'y', side: 'right', showgrid: false };
+    const S = '#2563eb', N = '#94a3b8';
+    Plotly.newPlot('kr-ch-buff', [tr(H.buff, '월간', '#7c3aed'), tr(H.buff_a, '연간', '#c4b5fd', { mode: 'markers', marker: { color: '#a78bfa', size: 5 } })], L(), cfg);
+    Plotly.newPlot('kr-ch-per', [tr(H.per, 'PER', '#0f172a'), tr(H.dy, '배당수익률', '#f59e0b', { yaxis: 'y2', line: { color: '#f59e0b', width: 1.5 } })], L({ yaxis2: y2 }), cfg);
+    Plotly.newPlot('kr-ch-px', [tr(H.px_seo, '서울', S), tr(H.px_nat, '전국', N)], L(), cfg);
+    Plotly.newPlot('kr-ch-yoy', [tr(H.px_seo_yoy, '서울', S), tr(H.px_nat_yoy, '전국', N)], L({ shapes: peaks.concat([zero]) }), cfg);
+    Plotly.newPlot('kr-ch-jr', [tr(H.jr_seo, '서울', S), tr(H.jr_nat, '전국', N)], L(), cfg);
+    Plotly.newPlot('kr-ch-deal', [
+        tr(H.deal_nat, '거래 전국', '#cbd5e1', { type: 'bar', mode: undefined, marker: { color: '#cbd5e1' } }),
+        tr(H.deal_seo, '거래 서울', '#93c5fd', { type: 'bar', mode: undefined, marker: { color: '#93c5fd' } }),
+        tr(H.unsold_nat, '미분양 전국', '#dc2626', { yaxis: 'y2', line: { color: '#dc2626', width: 1.8 } })], L({ barmode: 'overlay', yaxis2: y2 }), cfg);
+    Plotly.newPlot('kr-ch-bis', [tr(H.bis_hh, '가계', '#db2777'), tr(H.bis_corp, '기업', '#0891b2')], L(), cfg);
+    Plotly.newPlot('kr-ch-spr', [tr(H.spread, 'AA− − 국고3년', '#ea580c', { line: { color: '#ea580c', width: 1.6 } })], L(), cfg);
+    Plotly.newPlot('kr-ch-loan', [tr(H.mort_yoy, '주택관련대출', '#be123c'), tr(H.jeonse_loan_yoy, '전세자금대출', '#a16207', { line: { color: '#a16207', width: 1.6 } })], L({ shapes: peaks.concat([zero]) }), cfg);
 }
 
 // ── 💧 Liquidity 탭 (관찰용, 점수 미반영) ─────────────────────────
