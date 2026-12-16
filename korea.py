@@ -248,6 +248,8 @@ RONE_SERIES = [
     ("A_2024_00072", 500008, None,   "아파트 매매가 대비 전세가(%)", "서울"),
     ("A_2024_00554", 500001, 100001, "아파트 매매거래(호수)", "전국"),
     ("A_2024_00554", 500002, 100001, "아파트 매매거래(호수)", "서울"),
+    ("T237973129847263", 50266, None, "미분양주택(호)", "전국"),   # 2000-12~
+    ("T237973129847263", 50018, None, "미분양주택(호)", "서울"),
 ]
 
 
@@ -376,7 +378,6 @@ def _catalog(http_get, env) -> dict:
             if len(rows) < 1000:
                 break
         out["rone"] = {"scanned": total, "matches": len(found)}
-        out["rone_probe"] = _rone_probe(http_get, key)
     key = env.get("ECOS_API_KEY", "").strip()
     if key:
         body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/1000", 90)
