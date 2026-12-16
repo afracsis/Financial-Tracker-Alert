@@ -37,6 +37,9 @@ jobs:
       - name: Generate data snapshot
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          REB_API_KEY: ${{ secrets.REB_API_KEY }}
           SECRET_KEY: snapshot-static-key
           GENERATE_SNAPSHOT: '1'
           GOOGLE_CLIENT_ID: placeholder
