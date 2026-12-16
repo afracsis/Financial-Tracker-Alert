@@ -588,8 +588,10 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
             try:
                 ym = max(S["unsold_seo"]).strftime("%Y%m")
                 _, rows, _ = _rone_rows(http_get, rk, "T237973129847263", WRTTIME_IDTFR_ID=ym, ITM_ID=10001)
-                cands = sorted({(str(r.get("CLS_ID")), r.get("CLS_FULLNM") or r.get("CLS_NM") or "")
-                                for r in rows if "전국" in (r.get("CLS_FULLNM") or r.get("CLS_NM") or "")},
+                allc = sorted({(str(r.get("CLS_ID")), r.get("CLS_FULLNM") or r.get("CLS_NM") or "") for r in rows})
+                S["_unsold_probe"] = {"ym": ym, "rows": len(rows), "cls": allc[:60],
+                                      "times": sorted({r.get("WRTTIME_IDTFR_ID") for r in rows})[:5]}
+                cands = sorted([c for c in allc if c[1].startswith(("전국", "전체", "계"))],
                                key=lambda x: (len(x[1]), x[0]))
                 S["_unsold_cands"] = {c: n for c, n in cands[:10]}
                 for cid, _nm in cands:
@@ -678,7 +680,7 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
     }
 
     charts = {
-        "buff": _ser(buff, 1), "buff_a": _ser(buff_a, 1), "per": _ser(S.get("per", {})), "dy": _ser(S.get("dy", {})),
+        "buff": _ser(buff, 1), "buff_a": _ser(buff_a, 1), "mcap": _ser(S.get("mcap_m", {}), 0), "per": _ser(S.get("per", {})), "dy": _ser(S.get("dy", {})),
         "px_seo": _ser(S.get("px_seo", {})), "px_nat": _ser(S.get("px_nat", {})),
         "px_seo_yoy": _ser(px_seo_y), "px_nat_yoy": _ser(px_nat_y),
         "jr_seo": _ser(S.get("jr_seo", {}), 1), "jr_nat": _ser(S.get("jr_nat", {}), 1),
@@ -698,5 +700,6 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
                   "cool": [["2008-10-01", "2009-06-30"], ["2022-06-01", "2023-06-30"]]},
         "counts": {k: len(v) for k, v in S.items() if not k.startswith("_")},
         "unsold_cls_candidates": S.get("_unsold_cands"),
+        "unsold_probe": S.get("_unsold_probe"),
         "notes": notes,
     }
