@@ -8,3 +8,4 @@ yfinance
 openpyxl
 authlib
 xlrd
+pykrx

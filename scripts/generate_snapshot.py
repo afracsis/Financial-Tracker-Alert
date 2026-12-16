@@ -124,6 +124,41 @@ except Exception as exc:
     log.error(f"  ✗ liquidity.json 오류: {exc}")
 
 
+# ── 🇰🇷 한국 탭 1단계: 데이터 점검 (화면·점수 없음) ──────────────
+def _write_korea_diag() -> None:
+    import korea
+    from datetime import datetime as _dt
+
+    def get_fred(sid, start):
+        rows = flask_app.fetch_fred_observations(sid, limit=20000, start=start) or []
+        out = []
+        for o in rows:
+            v = o.get("value")
+            if v in (None, ".", ""):
+                continue
+            try:
+                out.append((_dt.strptime(o["date"][:10], "%Y-%m-%d").date(), float(v)))
+            except (KeyError, ValueError):
+                continue
+        return sorted(out)
+
+    def get_yf(sym, start):
+        import yfinance as yf
+        h = yf.Ticker(sym).history(start=start, interval="1mo")
+        return [(ts.date(), float(r["Close"])) for ts, r in h.iterrows() if r["Close"] == r["Close"]]
+
+    data = korea.build_korea_diag(get_fred, get_yf, flask_app._http_get)
+    path = OUT_DIR / 'korea-diag.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+    log.info(f"  ✓ korea-diag.json · {data.get('summary')}")
+
+
+try:
+    _write_korea_diag()
+except Exception as exc:
+    log.error(f"  ✗ korea-diag.json 오류: {exc}")
+
+
 # ── 일별 점수 이력 누적 (TMRS v2) ────────────────────────────────
 # Actions 는 매일 빈 DB 로 시작하므로, 점수 요약을 docs/data/score-history.json 에
 # 날짜별로 쌓아 두고 signal-desk.json 의 history / prev_snapshot / week_snapshot 을 채운다.
