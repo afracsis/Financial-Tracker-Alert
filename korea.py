@@ -583,23 +583,27 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
                                     ("deal_nat", "A_2024_00554", 500001, 100001), ("deal_seo", "A_2024_00554", 500002, 100001),
                                     ("unsold_nat", "T237973129847263", 50266, 10001), ("unsold_seo", "T237973129847263", 50018, 10001)]:
             safe(name, lambda sid=sid, cid=cid, itm=itm: _rone_obs(http_get, rk, sid, cid, itm))
-        # 미분양 전국: CLS 50266 은 2006-12 에서 끊김 → 최근 월 행에서 '전국' 분류를 찾아 바꿔 씀
-        if len(S.get("unsold_nat", {})) < 24 and S.get("unsold_seo"):
+        # 미분양 전국: 표에 '전국' 분류가 없음(CLS 50266 은 2006-12 연말값만) → 시도별 '>계' 합으로 만든다
+        if S.get("unsold_seo"):
             try:
                 ym = max(S["unsold_seo"]).strftime("%Y%m")
                 _, rows, _ = _rone_rows(http_get, rk, "T237973129847263", WRTTIME_IDTFR_ID=ym, ITM_ID=10001)
-                cands = sorted({(str(r.get("CLS_ID")), r.get("CLS_FULLNM") or r.get("CLS_NM") or "")
-                                for r in rows if "전국" in (r.get("CLS_FULLNM") or r.get("CLS_NM") or "")},
-                               key=lambda x: (len(x[1]), x[0]))
-                S["_unsold_cands"] = {c: n for c, n in cands[:10]}
-                for cid, _nm in cands:
-                    obs = _rone_obs(http_get, rk, "T237973129847263", cid, 10001)
-                    if len(obs) >= 24 and max(obs) >= max(S["unsold_seo"]):
-                        S["unsold_nat"] = obs
-                        notes.append(f"미분양 전국 CLS {cid} ({_nm}) 사용")
-                        break
+                sido = sorted({(str(r.get("CLS_ID")), r.get("CLS_FULLNM") or "") for r in rows
+                               if (r.get("CLS_FULLNM") or "").endswith(">계")})
+                tot, cnt = {}, {}
+                for cid, _nm in sido:
+                    for d, v in _rone_obs(http_get, rk, "T237973129847263", cid, 10001).items():
+                        tot[d] = tot.get(d, 0) + v
+                        cnt[d] = cnt.get(d, 0) + 1
+                need = max(15, len(sido) - 2)  # 세종(2012~) 등 신설 시도 감안
+                nat = {d: v for d, v in tot.items() if cnt[d] >= need}
+                S["_unsold_sido"] = {"n_sido": len(sido), "names": [n for _, n in sido], "months": len(nat)}
+                if len(nat) >= 24:
+                    S["unsold_nat"] = nat
+                else:
+                    notes.append(f"미분양 전국 합계 부족: 시도 {len(sido)}개, {len(nat)}개월")
             except Exception as exc:  # noqa: BLE001
-                notes.append(f"unsold_nat 대체: {str(exc)[:80]}")
+                notes.append(f"unsold_nat 시도합: {str(exc)[:80]}")
     else:
         notes.append("REB_API_KEY 없음")
     # ── FRED (BIS) ──
@@ -678,7 +682,7 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
     }
 
     charts = {
-        "buff": _ser(buff, 1), "buff_a": _ser(buff_a, 1), "per": _ser(S.get("per", {})), "dy": _ser(S.get("dy", {})),
+        "buff": _ser(buff, 1), "buff_a": _ser(buff_a, 1), "mcap": _ser(S.get("mcap_m", {}), 0), "per": _ser(S.get("per", {})), "dy": _ser(S.get("dy", {})),
         "px_seo": _ser(S.get("px_seo", {})), "px_nat": _ser(S.get("px_nat", {})),
         "px_seo_yoy": _ser(px_seo_y), "px_nat_yoy": _ser(px_nat_y),
         "jr_seo": _ser(S.get("jr_seo", {}), 1), "jr_nat": _ser(S.get("jr_nat", {}), 1),
@@ -697,6 +701,6 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
         "bands": {"hot": [["2007-06-01", "2008-09-30"], ["2021-01-01", "2021-12-31"]],
                   "cool": [["2008-10-01", "2009-06-30"], ["2022-06-01", "2023-06-30"]]},
         "counts": {k: len(v) for k, v in S.items() if not k.startswith("_")},
-        "unsold_cls_candidates": S.get("_unsold_cands"),
+        "unsold_sido": S.get("_unsold_sido"),
         "notes": notes,
     }
