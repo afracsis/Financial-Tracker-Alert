@@ -89,6 +89,8 @@
 | #49 | Fragility 점수 항목 추가: 가계부채/GDP (`hh_debt_gdp`, 부채 잔고), 모기지 연체율 (`mortgage_delinq`, 가계신용) | CMDEBT/GDP 65.65% 30%ile, DRSFRMACBS 1.81% 22.5%ile. ADR `2026-12-10-fragility-housing.md` |
 | #50 | Fragility 참고 카드 3종: CRE 연체율 (`cre_delinq`), 주택 자기자본 비율 (`home_equity_share`), 주택가격/임대료 (`price_rent`) | F 미반영. DRCRELEXFACBS 1991~, 자기자본 비율 71.9%로 역사적 최고(dir -1 → 위험 낮음), price_rent 74.1%ile |
 | #51 | Trepp CMBS 연체율 메모: `docs/data/trepp-cmbs.json` 월별 누적, `_update_trepp()` 스크래핑, `cre_delinq` 카드 배너 표시 | TreppTalk 블로그 3개 URL 패턴 시도 → graceful fallback. 초기값 2026-11 overall 7.73% |
+| #58·#59 | 🇰🇷 한국 데이터 점검 `korea.py` → `korea-diag.json` (FRED BIS·Yahoo·ECOS·R-ONE·KOSIS), 출처 코드 확정 | pykrx 는 Actions 에서 빈 응답 → 제외. ADR `2026-12-16-korea-tab-plan.md` |
+| (2단계) | 🇰🇷 Korea 관찰 탭 (점수 미반영): `korea.build_korea()` → `docs/data/korea.json`, Liquidity 다음 탭. 주식·부동산(전국/서울)·부채 카드 3개 + 차트 9개, 과열기/냉각기 배경 띠 | 배지는 상태 문구만. 게이지 점수화는 3단계 |
 
 ## 7. 코드 지도
 
