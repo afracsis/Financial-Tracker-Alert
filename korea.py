@@ -46,7 +46,7 @@ KEYED_SOURCES = {
     "datagokr": {"env": "DATA_GO_KR_KEY", "name": "공공데이터포털 (아파트 실거래가)"},
 }
 
-# ECOS 통계표 코드. 키 발급 후 첫 실행에서 확인한다 (unverified).
+# ECOS 통계표 코드 (2026-12-16 실행으로 4개 모두 확인).
 ECOS_SERIES = [
     {"stat": "722Y001", "item": "0101000",   "cycle": "M", "label": "한국은행 기준금리",       "group": "debt"},
     {"stat": "817Y002", "item": "010200000", "cycle": "D", "label": "국고채 3년",              "group": "debt"},
@@ -167,7 +167,7 @@ def _ecos(http_get, key: str) -> list[dict]:
     today = date.today()
     for spec in ECOS_SERIES:
         row = {"source": "ecos", "id": f"{spec['stat']}/{spec['item']}", "label": spec["label"],
-               "group": spec["group"], "unverified": True}
+               "group": spec["group"]}
         cyc = spec["cycle"]
         start = {"D": "20000101", "M": "200001", "Q": "2000Q1"}[cyc]
         end = {"D": today.strftime("%Y%m%d"), "M": today.strftime("%Y%m"),
@@ -218,6 +218,73 @@ def _ping(http_get, source: str, url: str, label: str) -> dict:
     return row
 
 
+# ── 통계표 찾기 (키 연결 후 1회성 탐색, 결과는 diag["catalog"]) ─────────
+RONE_KW = ["매매가격지수", "전세가격지수", "매매가격 대비 전세가격", "전세가율", "거래현황", "거래량", "미분양"]
+ECOS_KW = ["주식", "시가총액", "신용융자", "예탁금", "주가", "가계신용", "가계대출", "주택담보", "주택가격", "소비자물가", "국내총생산", "명목"]
+KOSIS_TERMS = ["미분양주택현황", "가계금융복지조사 가구소득", "주택가격 대비 소득", "아파트 실거래가격지수"]
+
+
+def _catalog(http_get, env) -> dict:
+    out: dict = {}
+    key = env.get("REB_API_KEY", "").strip()
+    if key:
+        found, total = [], None
+        for page in range(1, 4):
+            q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": 1000})
+            body = http_get(f"https://www.reb.or.kr/r-one/openapi/SttsApiTbl.do?{q}")
+            if not body:
+                break
+            try:
+                js = json.loads(body).get("SttsApiTbl") or []
+                rows = next((b["row"] for b in js if "row" in b), [])
+            except Exception:  # noqa: BLE001
+                break
+            if total is None:
+                total = 0
+            total += len(rows)
+            for r in rows:
+                nm = r.get("STATBL_NM", "")
+                if any(k in nm for k in RONE_KW):
+                    found.append({"id": r.get("STATBL_ID"), "name": nm, "cycle": r.get("DTACYCLE_CD")})
+            if len(rows) < 1000:
+                break
+        out["rone"] = {"scanned": total, "matches": found}
+    key = env.get("ECOS_API_KEY", "").strip()
+    if key:
+        body = http_get(f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/10000")
+        found, total = [], None
+        try:
+            rows = (json.loads(body or "{}").get("StatisticTableList") or {}).get("row") or []
+            total = len(rows)
+            for r in rows:
+                nm = r.get("STAT_NAME", "")
+                if any(k in nm for k in ECOS_KW):
+                    found.append({"id": r.get("STAT_CODE"), "name": nm, "cycle": r.get("CYCLE"),
+                                  "searchable": r.get("SRCH_YN")})
+        except Exception as exc:  # noqa: BLE001
+            found.append({"error": str(exc)[:120]})
+        out["ecos"] = {"scanned": total, "matches": found}
+    key = env.get("KOSIS_API_KEY", "").strip()
+    if key:
+        res = {}
+        for term in KOSIS_TERMS:
+            q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "searchNm": term,
+                                        "format": "json", "jsonVD": "Y", "resultCount": 15})
+            body = http_get(f"https://kosis.kr/openapi/statisticsSearch.do?{q}")
+            try:
+                rows = json.loads(body or "[]")
+                if isinstance(rows, dict):
+                    res[term] = [{"msg": str(rows)[:160]}]
+                    continue
+                res[term] = [{k: (str(v)[:80]) for k, v in r.items()
+                              if k in ("ORG_ID", "ORG_NM", "TBL_ID", "TBL_NM", "STAT_ID", "STAT_NM",
+                                       "STRT_PRD_DE", "END_PRD_DE", "PRD_SE")} for r in rows[:15]]
+            except Exception as exc:  # noqa: BLE001
+                res[term] = [{"error": str(exc)[:120], "raw": (body or "")[:120]}]
+        out["kosis"] = res
+    return out
+
+
 def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
     series: list[dict] = []
     series += _check_fred(get_fred)
@@ -265,6 +332,10 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         "summary": summary,
         "series": series,
     }
+    try:
+        out["catalog"] = _catalog(http_get, env)
+    except Exception as exc:  # noqa: BLE001
+        out["catalog"] = {"error": str(exc)[:160]}
     # 응답 본문·오류 문구에 키가 섞여 공개 저장소에 올라가지 않도록 가린다
     txt = json.dumps(out, ensure_ascii=False)
     for meta in KEYED_SOURCES.values():
