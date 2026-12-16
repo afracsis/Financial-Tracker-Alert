@@ -1,0 +1,274 @@
+"""🇰🇷 한국 탭 1단계: 데이터 점검 (수집 가능 여부와 이력 길이만 확인, 점수·화면 없음).
+
+결정 (2026-12-16, TW님):
+- 게이지 셋(주식 과열·부동산 과열·부채 취약성) 모두 필요. 점검은 부채 → 부동산 → 주식 순.
+- 부동산은 전국·서울 분리. 점수 기준은 2007·2021 고점, 2008·2022 저점으로 검증한 뒤 확정.
+- TMRS·Fragility 에는 넣지 않는 관찰 전용 탭.
+- API 키(ECOS·R-ONE·KOSIS·data.go.kr)는 TW님이 발급 예정. 키가 없으면 해당 출처는
+  status="no_key" 로 건너뛰고, 키 없이 되는 출처(FRED BIS, Yahoo, pykrx)부터 점검한다.
+
+결과는 docs/data/korea-diag.json 하나로 쓴다. 각 시리즈: 상태, 관측 수, 첫·마지막 날짜, 최신값.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.parse
+from datetime import date, datetime, timedelta
+
+# ── 키 없이 되는 출처 ────────────────────────────────────────────
+# FRED 에 올라온 BIS·IMF 한국 시리즈 (기존 FRED_API_KEY 사용).
+# unverified=True 는 시리즈 ID 를 실제 실행으로 아직 확인하지 못한 것.
+FRED_KR = [
+    # 부채 취약성
+    {"id": "QKRHAM770A", "label": "가계 신용 / GDP (BIS)",          "group": "debt"},
+    {"id": "QKRNAM770A", "label": "비금융기업 신용 / GDP (BIS)",    "group": "debt"},
+    {"id": "QKRPAM770A", "label": "민간 비금융 신용 / GDP (BIS)",   "group": "debt"},
+    {"id": "QKRGAM770A", "label": "정부 신용 / GDP (BIS)",          "group": "debt"},
+    {"id": "HDTGPDKRQ163N", "label": "가계부채 / GDP (IMF·BIS)",    "group": "debt"},
+    # 부동산 (전국, BIS 주거용 부동산 가격)
+    {"id": "QKRN628BIS", "label": "주택가격 명목 (BIS, 전국)",       "group": "housing"},
+    {"id": "QKRR628BIS", "label": "주택가격 실질 (BIS, 전국)",       "group": "housing"},
+    # 주식·거시 보조
+    {"id": "NGDPRSAXDCKRQ", "label": "실질 GDP (분기)",              "group": "macro"},
+    {"id": "KORCPIALLMINMEI", "label": "소비자물가 (OECD, 2023-11 중단 → ECOS로 대체 예정)", "group": "macro"},
+]
+
+YF_KR = [
+    {"id": "^KS11",  "label": "KOSPI 지수 (Yahoo)",    "group": "equity"},
+]
+
+# ── 키가 필요한 출처 (발급 후 secret + 워크플로 env 한 줄) ──────────
+KEYED_SOURCES = {
+    "ecos":   {"env": "ECOS_API_KEY",    "name": "한국은행 ECOS"},
+    "rone":   {"env": "REB_API_KEY",     "name": "한국부동산원 R-ONE"},
+    "kosis":  {"env": "KOSIS_API_KEY",   "name": "통계청 KOSIS"},
+    "datagokr": {"env": "DATA_GO_KR_KEY", "name": "공공데이터포털 (아파트 실거래가)"},
+}
+
+# ECOS 통계표 코드. 키 발급 후 첫 실행에서 확인한다 (unverified).
+ECOS_SERIES = [
+    {"stat": "722Y001", "item": "0101000",   "cycle": "M", "label": "한국은행 기준금리",       "group": "debt"},
+    {"stat": "817Y002", "item": "010200000", "cycle": "D", "label": "국고채 3년",              "group": "debt"},
+    {"stat": "817Y002", "item": "010300000", "cycle": "D", "label": "회사채 3년 AA−",          "group": "debt"},
+    {"stat": "151Y001", "item": "1000000",   "cycle": "Q", "label": "가계신용 잔액",           "group": "debt"},
+]
+
+
+def _summ(obs: list[tuple[date, float]]) -> dict:
+    if not obs:
+        return {"n": 0}
+    obs = sorted(obs)
+    return {
+        "n": len(obs),
+        "first": obs[0][0].isoformat(),
+        "last": obs[-1][0].isoformat(),
+        "latest": round(obs[-1][1], 4),
+        "years": round((obs[-1][0] - obs[0][0]).days / 365.25, 1),
+        "stale_days": (date.today() - obs[-1][0]).days,
+    }
+
+
+def _status(s: dict) -> str:
+    if s.get("n", 0) == 0:
+        return "empty"
+    return "ok"
+
+
+def _check_fred(get_fred) -> list[dict]:
+    out = []
+    for spec in FRED_KR:
+        row = {"source": "fred", **spec}
+        try:
+            obs = get_fred(spec["id"], "1960-01-01")
+            s = _summ(obs)
+            row.update(s, status=_status(s))
+        except Exception as exc:  # noqa: BLE001
+            row.update(status="error", error=str(exc)[:160])
+        out.append(row)
+    return out
+
+
+def _check_yf(get_yf) -> list[dict]:
+    out = []
+    for spec in YF_KR:
+        row = {"source": "yahoo", **spec}
+        try:
+            obs = get_yf(spec["id"], "1990-01-01")
+            s = _summ(obs)
+            row.update(s, status=_status(s))
+        except Exception as exc:  # noqa: BLE001
+            row.update(status="error", error=str(exc)[:160])
+        out.append(row)
+    return out
+
+
+def _check_pykrx() -> list[dict]:
+    """KRX(pykrx): KOSPI 시가총액·PER·PBR. Actions(미국 IP)·KRX 로그인 정책에 막힐 수 있어 점검 대상."""
+    rows = [
+        {"source": "pykrx", "id": "KOSPI_PER_PBR", "label": "KOSPI PER·PBR (KRX)", "group": "equity"},
+        {"source": "pykrx", "id": "KOSPI_MCAP",    "label": "KOSPI 시가총액 (KRX)", "group": "equity"},
+    ]
+    try:
+        from pykrx import stock  # type: ignore
+    except Exception as exc:  # noqa: BLE001
+        for r in rows:
+            r.update(status="not_installed", error=str(exc)[:160])
+        return rows
+
+    end = date.today().strftime("%Y%m%d")
+    # 1) 지수 PER·PBR (월말 표본으로 이력 길이 확인)
+    try:
+        # pykrx 최신판은 freq 인자가 없다 → 일별로 받고 월말만 남긴다
+        df = stock.get_index_fundamental("20000101", end, "1001")
+        obs = []
+        if df is not None and len(df):
+            col = "PER" if "PER" in df.columns else df.columns[-1]
+            last_by_month = {}
+            for ts, r in df.iterrows():
+                v = r.get(col)
+                if v == v and v:
+                    last_by_month[(ts.year, ts.month)] = (ts.date(), float(v))
+            obs = list(last_by_month.values())
+        s = _summ(obs)
+        rows[0].update(s, status=_status(s), columns=list(map(str, getattr(df, "columns", []))))
+    except Exception as exc:  # noqa: BLE001
+        rows[0].update(status="error", error=str(exc)[:160])
+    # 2) 시가총액: 최근 영업일 하루치 합계만 (전 종목 이력은 무거우므로 2단계에서)
+    try:
+        d = date.today()
+        total, got = None, None
+        last_err = None
+        for _ in range(10):
+            ds = d.strftime("%Y%m%d")
+            try:
+                df = stock.get_market_cap(ds, market="KOSPI")
+            except Exception as exc:  # noqa: BLE001  KRX 가 빈 응답을 주면 pykrx 내부에서 KeyError
+                df, last_err = None, str(exc)[:120]
+            if df is not None and len(df) and "시가총액" in df.columns:
+                total, got = float(df["시가총액"].sum()), d
+                break
+            d -= timedelta(days=1)
+        if not total and last_err:
+            rows[1]["error"] = "KRX 빈 응답 (로그인 정책·IP 차단 추정): " + last_err
+        if total:
+            rows[1].update(status="ok", n=1, last=got.isoformat(), latest=round(total / 1e12, 1),
+                           unit="조원")
+        else:
+            rows[1].update(status="empty", n=0)
+    except Exception as exc:  # noqa: BLE001
+        rows[1].update(status="error", error=str(exc)[:160])
+    return rows
+
+
+# ── 키 필요 출처 ────────────────────────────────────────────────
+def _ecos(http_get, key: str) -> list[dict]:
+    out = []
+    today = date.today()
+    for spec in ECOS_SERIES:
+        row = {"source": "ecos", "id": f"{spec['stat']}/{spec['item']}", "label": spec["label"],
+               "group": spec["group"], "unverified": True}
+        cyc = spec["cycle"]
+        start = {"D": "20000101", "M": "200001", "Q": "2000Q1"}[cyc]
+        end = {"D": today.strftime("%Y%m%d"), "M": today.strftime("%Y%m"),
+               "Q": f"{today.year}Q4"}[cyc]
+        url = (f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/"
+               f"{spec['stat']}/{cyc}/{start}/{end}/{spec['item']}")
+        try:
+            body = http_get(url)
+            if body is None:
+                row.update(status="fetch_failed")
+            else:
+                js = json.loads(body)
+                rows = (js.get("StatisticSearch") or {}).get("row") or []
+                obs = []
+                for r in rows:
+                    t = r.get("TIME", "")
+                    try:
+                        if cyc == "D":
+                            d = datetime.strptime(t, "%Y%m%d").date()
+                        elif cyc == "M":
+                            d = datetime.strptime(t, "%Y%m").date()
+                        else:
+                            d = date(int(t[:4]), (int(t[-1]) - 1) * 3 + 1, 1)
+                        obs.append((d, float(r["DATA_VALUE"])))
+                    except (ValueError, KeyError):
+                        continue
+                s = _summ(obs)
+                row.update(s, status=_status(s))
+                if not rows:
+                    row["api_msg"] = str(js.get("RESULT") or js)[:160]
+        except Exception as exc:  # noqa: BLE001
+            row.update(status="error", error=str(exc)[:160])
+        out.append(row)
+    return out
+
+
+def _ping(http_get, source: str, url: str, label: str) -> dict:
+    """키가 통하는지만 본다 (통계표 ID 는 키 발급 후 목록 조회로 확정)."""
+    row = {"source": source, "id": "ping", "label": label, "group": "housing"}
+    try:
+        body = http_get(url)
+        if body is None:
+            row.update(status="fetch_failed")
+        else:
+            row.update(status="reachable", sample=body[:200])
+    except Exception as exc:  # noqa: BLE001
+        row.update(status="error", error=str(exc)[:160])
+    return row
+
+
+def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
+    series: list[dict] = []
+    series += _check_fred(get_fred)
+    series += _check_yf(get_yf)
+    series += _check_pykrx()
+
+    sources = {"fred": {"name": "FRED (BIS·IMF·OECD)", "status": "key_ok" if env.get("FRED_API_KEY") else "no_key"},
+               "yahoo": {"name": "Yahoo Finance", "status": "no_key_needed"},
+               "pykrx": {"name": "KRX (pykrx)", "status": "no_key_needed"}}
+    for k, meta in KEYED_SOURCES.items():
+        key = env.get(meta["env"], "").strip()
+        sources[k] = {"name": meta["name"], "env": meta["env"], "status": "key_set" if key else "no_key"}
+        if not key:
+            continue
+        if k == "ecos":
+            series += _ecos(http_get, key)
+        elif k == "rone":
+            q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": 1, "pSize": 5})
+            series.append(_ping(http_get, "rone", f"https://www.reb.or.kr/r-one/openapi/SttsApiTbl.do?{q}",
+                                "R-ONE 통계표 목록"))
+        elif k == "kosis":
+            q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "vwCd": "MT_ZTITLE",
+                                        "parentListId": "", "format": "json", "jsonVD": "Y"})
+            series.append(_ping(http_get, "kosis", f"https://kosis.kr/openapi/statisticsList.do?{q}",
+                                "KOSIS 통계 목록"))
+        elif k == "datagokr":
+            ym = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y%m")
+            q = urllib.parse.urlencode({"serviceKey": key, "LAWD_CD": "11110", "DEAL_YMD": ym,
+                                        "numOfRows": 5, "pageNo": 1})
+            series.append(_ping(http_get, "datagokr",
+                                "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade?" + q,
+                                "아파트 실거래가 (서울 종로구, 전월)"))
+
+    summary = {}
+    for r in series:
+        g = summary.setdefault(r["source"], {"ok": 0, "total": 0})
+        g["total"] += 1
+        if r.get("status") in ("ok", "reachable"):
+            g["ok"] += 1
+
+    out = {
+        "generated": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "stage": "1 · 데이터 점검 (화면·점수 없음)",
+        "sources": sources,
+        "summary": summary,
+        "series": series,
+    }
+    # 응답 본문·오류 문구에 키가 섞여 공개 저장소에 올라가지 않도록 가린다
+    txt = json.dumps(out, ensure_ascii=False)
+    for meta in KEYED_SOURCES.values():
+        key = env.get(meta["env"], "").strip()
+        if key:
+            txt = txt.replace(key, "***")
+    return json.loads(txt)
