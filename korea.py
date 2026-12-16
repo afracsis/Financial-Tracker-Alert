@@ -46,12 +46,21 @@ KEYED_SOURCES = {
     "datagokr": {"env": "DATA_GO_KR_KEY", "name": "공공데이터포털 (아파트 실거래가)"},
 }
 
-# ECOS 통계표 코드. 키 발급 후 첫 실행에서 확인한다 (unverified).
+# ECOS 통계표 코드 (2026-12-16 실행으로 4개 모두 확인).
 ECOS_SERIES = [
     {"stat": "722Y001", "item": "0101000",   "cycle": "M", "label": "한국은행 기준금리",       "group": "debt"},
     {"stat": "817Y002", "item": "010200000", "cycle": "D", "label": "국고채 3년",              "group": "debt"},
     {"stat": "817Y002", "item": "010300000", "cycle": "D", "label": "회사채 3년 AA−",          "group": "debt"},
     {"stat": "151Y001", "item": "1000000",   "cycle": "Q", "label": "가계신용 잔액",           "group": "debt"},
+    # 2026-12-16 항목 목록으로 찾은 코드
+    {"stat": "151Y005", "item": "11100A0",   "cycle": "M", "label": "주택관련대출 (예금취급기관)", "group": "debt"},
+    {"stat": "151Y005", "item": "1120094",   "cycle": "M", "label": "예금은행 전세자금대출",   "group": "debt"},
+    {"stat": "200Y105", "item": "1400",      "cycle": "Q", "label": "명목 GDP (원계열, 분기)", "group": "macro", "start": "1960Q1"},
+    {"stat": "901Y014", "item": "1040000",   "cycle": "M", "label": "KOSPI 시가총액",          "group": "equity"},
+    {"stat": "901Y014", "item": "1110000",   "cycle": "M", "label": "KOSPI PER",               "group": "equity"},
+    {"stat": "901Y014", "item": "1100000",   "cycle": "M", "label": "KOSPI 배당수익률",        "group": "equity"},
+    {"stat": "901Y014", "item": "1090000",   "cycle": "M", "label": "KOSPI 상장주식 회전율",   "group": "equity"},
+    {"stat": "901Y014", "item": "1040000",   "cycle": "A", "label": "KOSPI 시가총액 (연간)",   "group": "equity", "start": "1984"},
 ]
 
 
@@ -166,12 +175,12 @@ def _ecos(http_get, key: str) -> list[dict]:
     out = []
     today = date.today()
     for spec in ECOS_SERIES:
-        row = {"source": "ecos", "id": f"{spec['stat']}/{spec['item']}", "label": spec["label"],
-               "group": spec["group"], "unverified": True}
+        row = {"source": "ecos", "id": f"{spec['stat']}/{spec['cycle']}/{spec['item']}", "label": spec["label"],
+               "group": spec["group"]}
         cyc = spec["cycle"]
-        start = {"D": "20000101", "M": "200001", "Q": "2000Q1"}[cyc]
+        start = spec.get("start") or {"D": "20000101", "M": "200001", "Q": "2000Q1", "A": "1980"}[cyc]
         end = {"D": today.strftime("%Y%m%d"), "M": today.strftime("%Y%m"),
-               "Q": f"{today.year}Q4"}[cyc]
+               "Q": f"{today.year}Q4", "A": str(today.year)}[cyc]
         url = (f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/"
                f"{spec['stat']}/{cyc}/{start}/{end}/{spec['item']}")
         try:
@@ -189,6 +198,8 @@ def _ecos(http_get, key: str) -> list[dict]:
                             d = datetime.strptime(t, "%Y%m%d").date()
                         elif cyc == "M":
                             d = datetime.strptime(t, "%Y%m").date()
+                        elif cyc == "A":
+                            d = date(int(t[:4]), 12, 31)
                         else:
                             d = date(int(t[:4]), (int(t[-1]) - 1) * 3 + 1, 1)
                         obs.append((d, float(r["DATA_VALUE"])))
@@ -218,6 +229,194 @@ def _ping(http_get, source: str, url: str, label: str) -> dict:
     return row
 
 
+# ── 통계표 찾기 (키 연결 후 1회성 탐색, 결과는 diag["catalog"]) ─────────
+RONE_KW = ["매매가격지수", "전세가격지수", "매매가격 대비 전세가격", "전세가율", "거래현황", "거래량", "미분양"]
+ECOS_KW = ["주식", "시가총액", "신용융자", "예탁금", "주가", "가계신용", "가계대출", "주택담보", "주택가격", "소비자물가", "국내총생산", "명목"]
+KOSIS_TERMS = ["미분양주택현황", "가계금융복지조사 가구소득", "주택가격 대비 소득", "아파트 실거래가격지수"]
+
+RONE_PICK = {
+    "T237973129847263": "미분양주택현황(월)",
+}
+
+# R-ONE 실제 수집 대상 (2026-12-16 탐색으로 CLS_ID 확인). (통계표, CLS_ID, ITM_ID, 이름, 지역)
+RONE_SERIES = [
+    ("A_2024_00045", 500001, None,   "아파트 매매가격지수", "전국"),
+    ("A_2024_00045", 500008, None,   "아파트 매매가격지수", "서울"),
+    ("A_2024_00050", 500001, None,   "아파트 전세가격지수", "전국"),
+    ("A_2024_00050", 500008, None,   "아파트 전세가격지수", "서울"),
+    ("A_2024_00072", 500001, None,   "아파트 매매가 대비 전세가(%)", "전국"),
+    ("A_2024_00072", 500008, None,   "아파트 매매가 대비 전세가(%)", "서울"),
+    ("A_2024_00554", 500001, 100001, "아파트 매매거래(호수)", "전국"),
+    ("A_2024_00554", 500002, 100001, "아파트 매매거래(호수)", "서울"),
+    ("T237973129847263", 50266, None, "미분양주택(호)", "전국"),   # 2000-12~
+    ("T237973129847263", 50018, None, "미분양주택(호)", "서울"),
+]
+
+
+def _get(http_get, url, timeout=60):
+    try:
+        return http_get(url, timeout=timeout)
+    except TypeError:
+        return http_get(url)
+
+
+def _rone_rows(http_get, key, sid, page=1, size=1000, cycle="MM", **flt):
+    p = {"KEY": key, "Type": "json", "pIndex": page, "pSize": size, "STATBL_ID": sid, **flt}
+    if cycle:
+        p["DTACYCLE_CD"] = cycle
+    url = f"https://www.reb.or.kr/r-one/openapi/SttsApiTblData.do?{urllib.parse.urlencode(p)}"
+    body = None
+    for _ in range(2):  # 간헐적 무응답 → 1회 재시도
+        body = _get(http_get, url)
+        if body:
+            break
+    js = json.loads(body or "{}").get("SttsApiTblData") or []
+    head = next((b["head"] for b in js if "head" in b), [])
+    rows = next((b["row"] for b in js if "row" in b), [])
+    total = next((h.get("list_total_count") for h in head if "list_total_count" in h), None)
+    return total, rows, (body or "<none>")[:200]
+
+
+def _rone_probe(http_get, key: str) -> dict:
+    """미분양 표 구조: 지역(CLS)·항목(ITM)·그룹(GRP) 이름과 ID."""
+    res = {}
+    for sid, nm in RONE_PICK.items():
+        info = {"name": nm}
+        try:
+            total, rows, raw = _rone_rows(http_get, key, sid)
+            if not rows:
+                total, rows, raw = _rone_rows(http_get, key, sid, cycle=None)
+                info["no_cycle_param"] = True
+            info["total"] = total
+            info["cls"] = sorted({(r.get("CLS_ID"), r.get("CLS_FULLNM") or r.get("CLS_NM")) for r in rows},
+                                 key=lambda x: str(x))[:80]
+            info["grp"] = sorted({(r.get("GRP_ID"), r.get("GRP_FULLNM") or r.get("GRP_NM")) for r in rows},
+                                 key=lambda x: str(x))[:30]
+            info["items"] = sorted({(r.get("ITM_ID"), r.get("ITM_FULLNM") or r.get("ITM_NM")) for r in rows},
+                                   key=lambda x: str(x))[:30]
+            t = sorted({r.get("WRTTIME_IDTFR_ID") or "" for r in rows})
+            info["time_in_page"] = [t[0], t[-1]] if t else []
+            info["sample"] = rows[:3]
+            if not rows:
+                info["raw"] = raw
+        except Exception as exc:  # noqa: BLE001
+            info["error"] = str(exc)[:160]
+        res[sid] = info
+    return res
+
+
+def _rone_series(http_get, key: str) -> list[dict]:
+    out = []
+    for sid, cls_id, itm_id, label, region in RONE_SERIES:
+        row = {"source": "rone", "id": f"{sid}/{cls_id}" + (f"/{itm_id}" if itm_id else ""),
+               "label": f"{label} · {region}", "group": "housing", "region": region}
+        try:
+            flt = {"CLS_ID": cls_id}
+            if itm_id:
+                flt["ITM_ID"] = itm_id
+            total, rows, raw = _rone_rows(http_get, key, sid, **flt)
+            obs = []
+            for r in rows:
+                if itm_id and r.get("ITM_ID") not in (itm_id, str(itm_id)):
+                    continue
+                t, v = r.get("WRTTIME_IDTFR_ID") or "", r.get("DTA_VAL")
+                try:
+                    obs.append((date(int(t[:4]), int(t[4:6]), 1), float(v)))
+                except (ValueError, TypeError):
+                    continue
+            s = _summ(obs)
+            row.update(s, status=_status(s), api_total=total)
+            if not rows:
+                row["raw"] = raw
+        except Exception as exc:  # noqa: BLE001
+            row.update(status="error", error=str(exc)[:160])
+        out.append(row)
+    return out
+
+
+ECOS_ITEM_TABLES = ["901Y014", "802Y001", "151Y005", "200Y105"]
+
+
+def _ecos_items(http_get, key: str) -> dict:
+    """ECOS 통계표의 항목 코드 목록 (시가총액·거래대금·주택담보대출·명목 GDP 항목 찾기)."""
+    res = {}
+    for stat in ECOS_ITEM_TABLES:
+        body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/300/{stat}", 60)
+        try:
+            rows = (json.loads(body or "{}").get("StatisticItemList") or {}).get("row") or []
+            res[stat] = [{"grp": r.get("GRP_NAME"), "code": r.get("ITEM_CODE"), "name": r.get("ITEM_NAME"),
+                          "cycle": r.get("CYCLE"), "start": r.get("START_TIME"), "end": r.get("END_TIME"),
+                          "unit": r.get("UNIT_NAME")} for r in rows][:120]
+            if not rows:
+                res[stat] = [{"raw": (body or "<none>")[:200]}]
+        except Exception as exc:  # noqa: BLE001
+            res[stat] = [{"error": str(exc)[:120]}]
+    return res
+
+def _catalog(http_get, env) -> dict:
+    out: dict = {}
+    key = env.get("REB_API_KEY", "").strip()
+    if key:
+        found, total = [], None
+        for page in range(1, 4):
+            q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": 1000})
+            body = http_get(f"https://www.reb.or.kr/r-one/openapi/SttsApiTbl.do?{q}")
+            if not body:
+                break
+            try:
+                js = json.loads(body).get("SttsApiTbl") or []
+                rows = next((b["row"] for b in js if "row" in b), [])
+            except Exception:  # noqa: BLE001
+                break
+            if total is None:
+                total = 0
+            total += len(rows)
+            for r in rows:
+                nm = r.get("STATBL_NM", "")
+                if any(k in nm for k in RONE_KW):
+                    found.append({"id": r.get("STATBL_ID"), "name": nm, "cycle": r.get("DTACYCLE_CD")})
+            if len(rows) < 1000:
+                break
+        out["rone"] = {"scanned": total, "matches": len(found)}
+    key = env.get("ECOS_API_KEY", "").strip()
+    if key:
+        body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticTableList/{key}/json/kr/1/1000", 90)
+        found, total = [], None
+        out["ecos_raw"] = (body or "<none>")[:300]
+        try:
+            rows = (json.loads(body or "{}").get("StatisticTableList") or {}).get("row") or []
+            total = len(rows)
+            for r in rows:
+                nm = r.get("STAT_NAME", "")
+                if any(k in nm for k in ECOS_KW):
+                    found.append({"id": r.get("STAT_CODE"), "name": nm, "cycle": r.get("CYCLE"),
+                                  "searchable": r.get("SRCH_YN")})
+        except Exception as exc:  # noqa: BLE001
+            found.append({"error": str(exc)[:120]})
+        out["ecos"] = {"scanned": total, "matches": found}
+        out["ecos_items"] = _ecos_items(http_get, key)
+    key = env.get("KOSIS_API_KEY", "").strip()
+    if key:
+        res = {}
+        for term in KOSIS_TERMS:
+            q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "searchNm": term,
+                                        "format": "json", "jsonVD": "Y", "resultCount": 15})
+            body = http_get(f"https://kosis.kr/openapi/statisticsSearch.do?{q}")
+            out.setdefault("kosis_raw", {})[term] = (body or "<none>")[:300]
+            try:
+                rows = json.loads(body or "[]")
+                if isinstance(rows, dict):
+                    res[term] = [{"msg": str(rows)[:160]}]
+                    continue
+                res[term] = [{k: (str(v)[:80]) for k, v in r.items()
+                              if k in ("ORG_ID", "ORG_NM", "TBL_ID", "TBL_NM", "STAT_ID", "STAT_NM",
+                                       "STRT_PRD_DE", "END_PRD_DE", "PRD_SE")} for r in rows[:15]]
+            except Exception as exc:  # noqa: BLE001
+                res[term] = [{"error": str(exc)[:120], "raw": (body or "")[:120]}]
+        out["kosis"] = res
+    return out
+
+
 def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
     series: list[dict] = []
     series += _check_fred(get_fred)
@@ -235,9 +434,7 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         if k == "ecos":
             series += _ecos(http_get, key)
         elif k == "rone":
-            q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": 1, "pSize": 5})
-            series.append(_ping(http_get, "rone", f"https://www.reb.or.kr/r-one/openapi/SttsApiTbl.do?{q}",
-                                "R-ONE 통계표 목록"))
+            series += _rone_series(http_get, key)
         elif k == "kosis":
             q = urllib.parse.urlencode({"method": "getList", "apiKey": key, "vwCd": "MT_ZTITLE",
                                         "parentListId": "", "format": "json", "jsonVD": "Y"})
@@ -265,6 +462,10 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         "summary": summary,
         "series": series,
     }
+    try:
+        out["catalog"] = _catalog(http_get, env)
+    except Exception as exc:  # noqa: BLE001
+        out["catalog"] = {"error": str(exc)[:160]}
     # 응답 본문·오류 문구에 키가 섞여 공개 저장소에 올라가지 않도록 가린다
     txt = json.dumps(out, ensure_ascii=False)
     for meta in KEYED_SOURCES.values():
