@@ -30,6 +30,61 @@ TGA_REFILL = 100_000.0         # TGA 4주 +$1,000억 이상 = 재충전 ($M)
 RRP_DEPLETED = 50.0            # 역레포 $500억 미만 = 완충 소진 ($B)
 
 
+# ── 카드별 갱신 주기 (2026-12-17 TW님 요청) ─────────────────────────────
+# interval = 데이터 간격, cadence = 공표 주기, max_lag = 데이터 날짜부터 오늘까지 정상으로 보는 최대 일수.
+# max_lag 를 넘으면 화면에 ⚠ 갱신 지연. 다음 공표일은 FRED release/dates 로 받는다.
+CARD_SCHEDULE = {
+    "net_gdp":      {"sid": "WALCL",          "interval": "주간 값", "cadence": "매주 목 공표 (H.4.1)", "max_lag": 14},
+    "m2_gdp":       {"sid": "M2SL",           "interval": "월간 값", "cadence": "월 1회 공표 (H.6)", "max_lag": 90},
+    "m2":           {"sid": "M2SL",           "interval": "월간 값", "cadence": "월 1회 공표 (H.6)", "max_lag": 90},
+    "mmf_retail":   {"sid": "WRMFNS",         "interval": "주간 값", "cadence": "월 1회 공표 (H.6)", "max_lag": 65},
+    "mmf_total":    {"sid": "MMMFFAQ027S",    "interval": "분기 값", "cadence": "분기 1회 공표 (Z.1)", "max_lag": 260},
+    "deposits":     {"sid": "DPSACBW027SBOG", "interval": "주간 값", "cadence": "매주 금 공표 (H.8)", "max_lag": 18},
+    "real10":       {"sid": "DFII10",         "interval": "일간 값", "cadence": "매 영업일 공표 (H.15)", "max_lag": 6},
+    "term_premium": {"sid": "THREEFYTP10",    "interval": "일간 값", "cadence": "주 1회 공표", "max_lag": 14},
+    "dollar":       {"sid": "DTWEXBGS",       "interval": "일간 값", "cadence": "매주 월 공표 (H.10)", "max_lag": 14},
+}
+
+
+def _next_release(http_get, sid, today, api_key, cache):
+    """FRED 에서 그 시리즈가 속한 발표의 다음 공표일 (YYYY-MM-DD). 실패하면 None."""
+    if not api_key or http_get is None:
+        return None
+    try:
+        base = "https://api.stlouisfed.org/fred"
+        if sid not in cache:
+            b = http_get(f"{base}/series/release?series_id={sid}&api_key={api_key}&file_type=json", timeout=20)
+            rel = (json.loads(b or "{}").get("releases") or [{}])[0]
+            cache[sid] = rel.get("id")
+        rid = cache[sid]
+        if rid is None:
+            return None
+        key = f"rid:{rid}"
+        if key not in cache:
+            q = urllib.parse.urlencode({"release_id": rid, "api_key": api_key, "file_type": "json",
+                                        "realtime_start": today.isoformat(), "realtime_end": "9999-12-31",
+                                        "include_release_dates_with_no_data": "true", "sort_order": "asc", "limit": 5})
+            b = http_get(f"{base}/release/dates?{q}", timeout=20)
+            ds = [r.get("date") for r in (json.loads(b or "{}").get("release_dates") or [])]
+            cache[key] = next((x for x in ds if x and x >= today.isoformat()), None)
+        return cache[key]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _apply_schedule(cards: dict, http_get, today: date, api_key: str | None) -> None:
+    cache: dict = {}
+    for k, c in cards.items():
+        m = CARD_SCHEDULE.get(k)
+        if not c or not m:
+            continue
+        lag = (today - _d(c["date"])).days if c.get("date") else None
+        c["interval"], c["cadence"] = m["interval"], m["cadence"]
+        c["lag_days"], c["max_lag"] = lag, m["max_lag"]
+        c["stale"] = lag is not None and lag > m["max_lag"]
+        c["next_release"] = _next_release(http_get, m["sid"], today, api_key, cache)
+
+
 def _d(s) -> date:
     return datetime.strptime(str(s)[:10], "%Y-%m-%d").date()
 
@@ -343,6 +398,9 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
     qe = [(w["d"], (w["qt13"] or 0) > QE_QT_BAND) for w in W]
     qt = [(w["d"], (w["qt13"] or 0) < -QE_QT_BAND) for w in W]
     bands = {"recession": _bands(rec), "qe": _smooth(_bands(qe)), "qt": _smooth(_bands(qt))}
+
+    import os
+    _apply_schedule({**reservoir, **price}, http_get, today, os.environ.get("FRED_API_KEY"))
 
     return {
         "generated": today.isoformat(),

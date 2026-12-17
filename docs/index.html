@@ -1871,7 +1871,7 @@ async function loadLiquidity() {
 
     // ③ · ④ 카드
     const R = Object.assign({}, d.reservoir || {}, d.price || {});
-    const NAMES = { net_gdp: '순유동성 / 명목 GDP', m2_gdp: 'M2 / GDP', m2: 'M2', mmf_retail: 'MMF (리테일, 주간)', mmf_total: 'MMF 총자산 (Z.1, 분기)', deposits: '은행 예금 (H.8)',
+    const NAMES = { net_gdp: '순유동성 / 명목 GDP', m2_gdp: 'M2 / GDP', m2: 'M2', mmf_retail: 'MMF (리테일)', mmf_total: 'MMF 총자산 (Z.1)', deposits: '은행 예금 (H.8)',
                     real10: '10년 실질금리 (TIPS)', term_premium: '10년 텀프리미엄', dollar: '달러 지수 (광의)' };
     const sg = x => x === null || x === undefined ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(2)}`;
     document.getElementById('liq-cards').innerHTML = Object.entries(NAMES).filter(([k]) => R[k]).map(([k, n]) => {
@@ -1881,7 +1881,8 @@ async function loadLiquidity() {
         const ch = c.chg_1y === undefined ? '' : `직전 ${sg(c.chg_prev)}${cu} · 1년 ${sg(c.chg_1y)}${cu}`;
         return `<div class="nyfed-card" style="padding:12px 14px;"><div class="liq-k">${n}</div>
             <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:4px;">${val}</div>
-            <div class="liq-sub">${ch}</div>${c.pct_2009 !== undefined && c.pct_2009 !== null ? `<div class="liq-sub">2009년~ ${c.pct_2009.toFixed(0)}%ile · 최고 ${c.peak.toFixed(1)}% (${c.peak_date.slice(0, 7)})</div>` : ''}<div class="liq-sub">${c.date}</div>
+            <div class="liq-sub">${ch}</div>${c.pct_2009 !== undefined && c.pct_2009 !== null ? `<div class="liq-sub">2009년~ ${c.pct_2009.toFixed(0)}%ile · 최고 ${c.peak.toFixed(1)}% (${c.peak_date.slice(0, 7)})</div>` : ''}<div class="liq-sub">${c.date}${c.stale ? ` <span style="color:#b45309;font-weight:700;" title="정상 지연 ${c.max_lag}일을 넘음">⚠ 갱신 지연 (${c.lag_days}일)</span>` : ''}</div>
+            ${c.cadence ? `<div class="liq-sub" style="color:#64748b;">${c.interval} · ${c.cadence}${c.next_release ? ` · 다음 ${c.next_release.slice(5)}` : ''}</div>` : ''}
             ${c.spark ? `<div id="liq-sp-${k}" style="height:42px;margin-top:4px;"></div>` : ''}</div>`;
     }).join('');
     Object.keys(NAMES).forEach(k => {
