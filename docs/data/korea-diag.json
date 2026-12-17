@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T22:23:00Z",
+ "generated": "2026-12-17T02:14:42Z",
  "stage": "1 · 데이터 점검 (화면·점수 없음)",
  "sources": {
   "fred": {
@@ -72,7 +72,7 @@
    "last": "2026-04-01",
    "latest": 81.0,
    "years": 63.5,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -85,7 +85,7 @@
    "last": "2026-04-01",
    "latest": 102.4,
    "years": 63.5,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -98,7 +98,7 @@
    "last": "2026-04-01",
    "latest": 183.5,
    "years": 63.5,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -111,7 +111,7 @@
    "last": "2026-04-01",
    "latest": 42.3,
    "years": 35.5,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -124,7 +124,7 @@
    "last": "2026-04-01",
    "latest": 73.7098,
    "years": 20.5,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -137,7 +137,7 @@
    "last": "2026-04-01",
    "latest": 145.9224,
    "years": 51.2,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -150,7 +150,7 @@
    "last": "2026-04-01",
    "latest": 105.2414,
    "years": 51.2,
-   "stale_days": 259,
+   "stale_days": 260,
    "status": "ok"
   },
   {
@@ -163,7 +163,7 @@
    "last": "2026-07-01",
    "latest": 606848300.0,
    "years": 66.5,
-   "stale_days": 168,
+   "stale_days": 169,
    "status": "ok"
   },
   {
@@ -176,7 +176,7 @@
    "last": "2023-11-01",
    "latest": 118.8477,
    "years": 63.8,
-   "stale_days": 1141,
+   "stale_days": 1142,
    "status": "ok"
   },
   {
@@ -187,9 +187,9 @@
    "n": 361,
    "first": "1996-12-01",
    "last": "2026-12-01",
-   "latest": 5039.6899,
+   "latest": 5143.5601,
    "years": 30.0,
-   "stale_days": 15,
+   "stale_days": 16,
    "status": "ok"
   },
   {
@@ -220,7 +220,7 @@
    "last": "2026-11-01",
    "latest": 3.25,
    "years": 26.8,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok"
   },
   {
@@ -233,7 +233,7 @@
    "last": "2026-12-16",
    "latest": 3.475,
    "years": 26.9,
-   "stale_days": 0,
+   "stale_days": 1,
    "status": "ok"
   },
   {
@@ -246,7 +246,7 @@
    "last": "2026-12-16",
    "latest": 4.171,
    "years": 26.9,
-   "stale_days": 0,
+   "stale_days": 1,
    "status": "ok"
   },
   {
@@ -259,7 +259,7 @@
    "last": "2026-07-01",
    "latest": 2030536.8,
    "years": 23.7,
-   "stale_days": 168,
+   "stale_days": 169,
    "status": "ok"
   },
   {
@@ -272,7 +272,7 @@
    "last": "2026-10-01",
    "latest": 942279.4,
    "years": 18.8,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -285,7 +285,7 @@
    "last": "2026-10-01",
    "latest": 160735.0,
    "years": 10.8,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -298,7 +298,7 @@
    "last": "2026-07-01",
    "latest": 876888.8,
    "years": 66.5,
-   "stale_days": 168,
+   "stale_days": 169,
    "status": "ok"
   },
   {
@@ -311,7 +311,7 @@
    "last": "2026-10-01",
    "latest": 4730184454596.0,
    "years": 21.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -324,7 +324,7 @@
    "last": "2026-10-01",
    "latest": 9.54,
    "years": 22.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -337,7 +337,7 @@
    "last": "2026-10-01",
    "latest": 1.11,
    "years": 22.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -350,7 +350,7 @@
    "last": "2026-10-01",
    "latest": 9.73,
    "years": 21.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok"
   },
   {
@@ -363,7 +363,7 @@
    "last": "2025-12-31",
    "latest": 3477839534743.0,
    "years": 41.0,
-   "stale_days": 350,
+   "stale_days": 351,
    "status": "ok"
   },
   {
@@ -377,7 +377,7 @@
    "last": "2026-11-01",
    "latest": 101.7893,
    "years": 23.0,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 277
   },
@@ -392,7 +392,7 @@
    "last": "2026-11-01",
    "latest": 103.8893,
    "years": 23.0,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 277
   },
@@ -407,7 +407,7 @@
    "last": "2026-11-01",
    "latest": 102.1956,
    "years": 23.0,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 277
   },
@@ -422,7 +422,7 @@
    "last": "2026-11-01",
    "latest": 104.5661,
    "years": 23.0,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 277
   },
@@ -437,7 +437,7 @@
    "last": "2026-11-01",
    "latest": 69.3284,
    "years": 14.8,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 179
   },
@@ -452,7 +452,7 @@
    "last": "2026-11-01",
    "latest": 52.612,
    "years": 14.8,
-   "stale_days": 45,
+   "stale_days": 46,
    "status": "ok",
    "api_total": 179
   },
@@ -467,7 +467,7 @@
    "last": "2026-10-01",
    "latest": 41965.0,
    "years": 20.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok",
    "api_total": 250
   },
@@ -482,7 +482,7 @@
    "last": "2026-10-01",
    "latest": 4231.0,
    "years": 20.7,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok",
    "api_total": 250
   },
@@ -497,7 +497,7 @@
    "last": "2006-12-01",
    "latest": 73772.0,
    "years": 6.0,
-   "stale_days": 7320,
+   "stale_days": 7321,
    "status": "ok",
    "api_total": 7
   },
@@ -512,7 +512,7 @@
    "last": "2026-10-01",
    "latest": 796.0,
    "years": 25.8,
-   "stale_days": 76,
+   "stale_days": 77,
    "status": "ok",
    "api_total": 245
   },
@@ -527,8 +527,8 @@
  ],
  "catalog": {
   "rone": {
-   "scanned": 770,
-   "matches": 185
+   "scanned": null,
+   "matches": 0
   },
   "ecos_raw": "{\"StatisticTableList\":{\"list_total_count\":844,\"row\":[{\"P_STAT_CODE\":\"*\",\"STAT_CODE\":\"0000000001\",\"STAT_NAME\":\"1. 통화\\/금융\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_STAT_CODE\":\"0000000001\",\"STAT_CODE\":\"0000000620\",\"STAT_NAME\":\"1.1. 통화\\/유동성(신지표)\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_ST",
   "ecos": {
