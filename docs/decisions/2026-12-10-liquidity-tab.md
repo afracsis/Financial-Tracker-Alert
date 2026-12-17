@@ -28,3 +28,8 @@ TW님 해석: 극단적 레버리지 없이 극단적 밸류가 유지되는 것
 ## 구현
 `liquidity.py`(순수 계산 + MSPD 수집) → `scripts/generate_snapshot.py` 의 `_write_liquidity()` 가 `docs/data/liquidity.json` 생성.
 화면은 `docs/index.html` 의 `pane-liquidity`, `loadLiquidity()`. 진단은 `liquidity.json` 의 `diag`.
+
+## 2026-12-17 · 카드 갱신 주기 표기 (TW님 요청)
+- 'MMF (리테일, 주간)'이 11-02 에서 멈춘 것처럼 보인 문제: WRMFNS 는 주간 값이지만 H.6 에 묶여 월 1회 공표된다(FRED 확인, 다음 12-22). 수집은 정상.
+- 카드마다 `데이터 간격 · 공표 주기 · 다음 공표일` 표시. 다음 공표일은 FRED `series/release` → `release/dates` 로 받는다(실패하면 생략).
+- 출처별 정상 지연(`liquidity.CARD_SCHEDULE.max_lag`, 데이터 날짜→오늘 일수)을 넘을 때만 ⚠ 갱신 지연.
