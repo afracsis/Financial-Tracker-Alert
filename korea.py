@@ -599,6 +599,107 @@ def _equity_frame(mcap: dict, per: dict, buff: dict) -> dict:
     }
 
 
+
+# ── ④ 부채 부담 (2026-12-18 점검 PR #64 로 확인한 코드) ─────────────
+def _bis_dsr_obs(http_get, sec: str) -> dict:
+    """BIS 부채상환비율(DSR) 분기. sec: H 가계, N 비금융기업, P 민간."""
+    for url in (f"https://stats.bis.org/api/v1/data/WS_DSR/Q.KR.{sec}/all?format=csv",
+                f"https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/Q.KR.{sec}?format=csv"):
+        lines = [ln for ln in (_get(http_get, url, 60) or "").splitlines() if ln.strip()]
+        if len(lines) <= 2:
+            continue
+        hdr = [h.strip('"') for h in lines[0].split(",")]
+        ti = next((i for i, h in enumerate(hdr) if h.upper() in ("TIME_PERIOD", "TIME")), None)
+        vi = next((i for i, h in enumerate(hdr) if h.upper() in ("OBS_VALUE", "VALUE")), None)
+        out = {}
+        for ln in lines[1:]:
+            c = [x.strip('"') for x in ln.split(",")]
+            try:
+                t = c[ti]
+                out[date(int(t[:4]), (int(t[-1]) - 1) * 3 + 1, 1)] = float(c[vi])
+            except (TypeError, ValueError, IndexError):
+                continue
+        if out:
+            return out
+    return {}
+
+
+def _ecos_try(http_get, key, stat, cycle, items: list, start):
+    """다차원 표는 항목 순서가 표마다 달라서, 데이터가 나오는 순서를 쓴다."""
+    for it in items:
+        obs = _ecos_obs(http_get, key, stat, cycle, it, start)
+        if obs:
+            return obs
+    return {}
+
+
+def _chg(series: dict, months=12):
+    if not series:
+        return None
+    d = max(series)
+    back = date(d.year - months // 12, d.month, 1)
+    prev = [x for x in series if x <= back]
+    return None if not prev else round(series[d] - series[max(prev)], 2)
+
+
+BURDEN_ROWS = [
+    # (key, 이름, 해석)
+    ("stack",   "쌓임",  "빚의 크기 · 가계신용/GDP"),
+    ("burden",  "부담",  "갚는 데 드는 몫 · 가계 DSR·대출금리"),
+    ("tighten", "조임",  "은행이 보는 위험 · 대출행태서베이"),
+    ("arrears", "연체",  "실제로 못 갚는 몫 · 가계·카드 연체율"),
+]
+
+
+def _burden_frame(S: dict) -> dict:
+    """쌓임 → 부담 → 조임 → 연체 순서로 번지는지 본다 (관찰용, 점수 없음)."""
+    def st(series, nd=2, up_bad=True):
+        d, v = _last(series)
+        c = _chg(series)
+        p = _pct(series, v)
+        lv = None if p is None else ("높음" if p >= 70 else "낮음" if p <= 30 else "중간")
+        trend = None if c is None else ("상승" if c > 0 else "하락" if c < 0 else "보합")
+        return {"date": d, "value": None if v is None else round(v, nd), "pct": p, "lv": lv, "chg1y": c, "trend": trend}
+
+    now = {
+        "stack":   st(S.get("bis_hh", {}), 1),
+        "burden":  st(S.get("dsr_hh", {}), 1),
+        "rate":    st(S.get("rate_hh_new", {}), 2),
+        "tighten": st(S.get("svy_risk_hh", {}), 0),
+        "attitude": st(S.get("svy_att_hh", {}), 0),
+        "arrears": st(S.get("arr_hh", {}), 2),
+        "arr_card": st(S.get("arr_card", {}), 2),
+        "arr_corp": st(S.get("arr_corp", {}), 2),
+    }
+    up = lambda k: (now[k]["chg1y"] or 0) > 0  # noqa: E731
+    b_up = up("burden") or up("rate")
+    a_up = up("arrears") or up("arr_card")
+    t_up = (now["tighten"]["value"] or 0) > 0
+    if b_up and a_up:
+        key = "spread"
+    elif a_up:
+        key = "arrears_only"
+    elif b_up or t_up:
+        key = "pre"
+    else:
+        key = "easing"
+    verdicts = {
+        "spread": ("부담이 연체로 번지는 중", "DSR·금리가 오르고 연체율도 1년 전보다 높습니다. 다음은 비은행·카드 쪽 확산 여부."),
+        "arrears_only": ("부담은 안정, 연체만 상승", "갚는 몫은 늘지 않았는데 연체가 오릅니다. 소득 쪽(경기) 약화 신호일 수 있음."),
+        "pre": ("부담 상승, 아직 연체 전", "DSR·금리 또는 은행의 위험 인식이 올라가는 단계. 연체는 보통 몇 분기 늦게 따라옴."),
+        "easing": ("빚은 쌓였지만 부담은 완화", "잔고 수준과 별개로 DSR·금리·연체가 1년 전보다 낮거나 같습니다."),
+    }
+    why = []
+    for k, nm in [("burden", "가계 DSR"), ("rate", "가계대출 금리"), ("arrears", "가계 연체율"), ("arr_card", "카드 연체율")]:
+        c = now[k]["chg1y"]
+        if c is not None:
+            why.append(f"{nm} 1년 {'+' if c > 0 else ''}{c:g}{'%p' if k != 'tighten' else ''}")
+    if now["tighten"]["value"] is not None:
+        why.append(f"서베이 가계 신용위험 {now['tighten']['value']:+g} ({'위험 증가' if now['tighten']['value'] > 0 else '위험 감소'} 응답 우세)")
+    return {"now": now, "current": key, "name": verdicts[key][0], "text": verdicts[key][1], "why": why,
+            "steps": [list(r) for r in BURDEN_ROWS]}
+
+
 def build_korea(get_fred, http_get, env=os.environ) -> dict:
     ek = env.get("ECOS_API_KEY", "").strip()
     rk = env.get("REB_API_KEY", "").strip()
@@ -624,6 +725,21 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
         safe("hh_credit", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y001", "Q", "1000000", "2002Q1").items()})  # 십억원→조원
         safe("mort", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y005", "M", "11100A0", "200001").items()})
         safe("jeonse_loan", lambda: {d: v / 1e3 for d, v in _ecos_obs(http_get, ek, "151Y005", "M", "1120094", "201501").items()})
+        # ④ 부채 부담
+        safe("rate_hh_new", lambda: _ecos_obs(http_get, ek, "121Y006", "M", "BECBLA03", "199601"))
+        safe("rate_mort_new", lambda: _ecos_obs(http_get, ek, "121Y006", "M", "BECBLA0302", "200101"))
+        safe("rate_hh_bal", lambda: _ecos_obs(http_get, ek, "121Y015", "M", "BECBLB0202", "200101"))
+        safe("arr_hh", lambda: _ecos_obs(http_get, ek, "901Y054", "M", "MO3AB/AB", "200001"))
+        safe("arr_card", lambda: _ecos_obs(http_get, ek, "901Y054", "M", "MO3AC/AB", "200001"))
+        safe("arr_corp", lambda: _ecos_obs(http_get, ek, "901Y054", "M", "MO3AA/AB", "200001"))
+        safe("arr_hh_a", lambda: _ecos_obs(http_get, ek, "901Y054", "A", "MO3AB/AB", "1998"))
+        safe("loan_bank", lambda: _ecos_obs(http_get, ek, "151Y002", "M", "1111000", "200301"))
+        safe("loan_nonbank", lambda: _ecos_obs(http_get, ek, "151Y002", "M", "11A0000", "200301"))
+        safe("svy_risk_hh", lambda: _ecos_obs(http_get, ek, "514Y002", "Q", "BB03", "2002Q1"))
+        safe("svy_att_hh", lambda: _ecos_obs(http_get, ek, "514Y001", "Q", "AA03", "2002Q1"))
+        for nm, acct, al in [("fa_hh", "F00B", "A"), ("fl_hh", "F00B", "L"), ("eq_hh", "F07ZZB", "A")]:
+            safe(nm, lambda acct=acct, al=al: _ecos_try(http_get, ek, "281Y002", "Q",
+                 [f"S14/{acct}/{al}", f"{acct}/S14/{al}", f"S14/{al}/{acct}", f"{al}/S14/{acct}"], "2008Q4"))
     else:
         notes.append("ECOS_API_KEY 없음")
     # ── R-ONE ──
@@ -660,6 +776,9 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
     # ── FRED (BIS) ──
     for name, sid in [("bis_hh", "QKRHAM770A"), ("bis_corp", "QKRNAM770A")]:
         safe(name, lambda sid=sid: {date(d.year, d.month, 1): v for d, v in get_fred(sid, "1960-01-01")})
+    # ── BIS DSR (stats.bis.org, 키 불필요) ──
+    for name, sec in [("dsr_hh", "H"), ("dsr_corp", "N"), ("dsr_pnfs", "P")]:
+        safe(name, lambda sec=sec: _bis_dsr_obs(http_get, sec))
 
     # ── 파생 ──
     # 버핏지표: 월말 시총 ÷ 직전 4분기 명목 GDP 합 (분기 GDP 는 약 2개월 늦게 나옴 → 있는 최신 4분기 사용)
@@ -749,6 +868,7 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
     return {
         "generated": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "equity_frame": _equity_frame(S.get("mcap_m", {}), S.get("per", {}), buff),
+        "burden": _burden_block(S),
         "cards": cards, "badges": badges, "charts": charts,
         "bands": {"hot": [["2007-06-01", "2008-09-30"], ["2021-01-01", "2021-12-31"]],
                   "cool": [["2008-10-01", "2009-06-30"], ["2022-06-01", "2023-06-30"]]},
@@ -756,3 +876,30 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
         "unsold_sido": S.get("_unsold_sido"),
         "notes": notes,
     }
+
+
+def _burden_block(S: dict) -> dict:
+    lb, ln = S.get("loan_bank", {}), S.get("loan_nonbank", {})
+    nb_share = {d: ln[d] / (ln[d] + lb[d]) * 100 for d in set(lb) & set(ln) if (ln[d] + lb[d])}
+    fa, fl, eq = S.get("fa_hh", {}), S.get("fl_hh", {}), S.get("eq_hh", {})
+    lev = {d: fl[d] / fa[d] * 100 for d in set(fa) & set(fl) if fa[d]}
+    eqs = {d: eq[d] / fa[d] * 100 for d in set(fa) & set(eq) if fa[d]}
+    out = {"frame": _burden_frame(S)}
+    out["extra"] = {
+        "nb_share": {"date": _last(nb_share)[0], "value": None if not nb_share else round(nb_share[max(nb_share)], 1),
+                     "pct": _pct(nb_share, nb_share[max(nb_share)]) if nb_share else None, "chg1y": _chg(nb_share)},
+        "hh_lev": {"date": _last(lev)[0], "value": None if not lev else round(lev[max(lev)], 1),
+                   "pct": _pct(lev, lev[max(lev)]) if lev else None},
+        "hh_eq": {"date": _last(eqs)[0], "value": None if not eqs else round(eqs[max(eqs)], 1),
+                  "pct": _pct(eqs, eqs[max(eqs)]) if eqs else None},
+    }
+    out["charts"] = {
+        "dsr_hh": _ser(S.get("dsr_hh", {}), 1), "dsr_corp": _ser(S.get("dsr_corp", {}), 1), "dsr_pnfs": _ser(S.get("dsr_pnfs", {}), 1),
+        "rate_hh_new": _ser(S.get("rate_hh_new", {})), "rate_mort_new": _ser(S.get("rate_mort_new", {})),
+        "rate_hh_bal": _ser(S.get("rate_hh_bal", {})),
+        "arr_hh": _ser(S.get("arr_hh", {})), "arr_card": _ser(S.get("arr_card", {})), "arr_corp": _ser(S.get("arr_corp", {})),
+        "arr_hh_a": _ser(S.get("arr_hh_a", {})),
+        "svy_risk_hh": _ser(S.get("svy_risk_hh", {}), 0), "svy_att_hh": _ser(S.get("svy_att_hh", {}), 0),
+        "nb_share": _ser(nb_share, 1), "hh_lev": _ser(lev, 1), "hh_eq": _ser(eqs, 1),
+    }
+    return out
