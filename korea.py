@@ -232,6 +232,11 @@ def _ping(http_get, source: str, url: str, label: str) -> dict:
 # ── 통계표 찾기 (키 연결 후 1회성 탐색, 결과는 diag["catalog"]) ─────────
 RONE_KW = ["매매가격지수", "전세가격지수", "매매가격 대비 전세가격", "전세가율", "거래현황", "거래량", "미분양"]
 ECOS_KW = ["주식", "시가총액", "신용융자", "예탁금", "주가", "가계신용", "가계대출", "주택담보", "주택가격", "소비자물가", "국내총생산", "명목"]
+# 2026-12-18 부채 부담·레버리지 점검용 키워드 (대출금리·대출행태서베이·자금순환·연체 등)
+ECOS_KW2 = ["대출금리", "가중평균", "대출행태", "서베이", "자금순환", "금융자산", "금융부채", "처분가능", "연체", "신용카드", "업권별"]
+# BIS 부채상환비율(DSR): 가계(H)·비금융기업(N)·민간(P). 키 불필요, 두 API 버전을 모두 시도
+BIS_DSR = {"H": "가계 DSR", "N": "비금융기업 DSR", "P": "민간 DSR"}
+
 KOSIS_TERMS = ["미분양주택현황", "가계금융복지조사 가구소득", "주택가격 대비 소득", "아파트 실거래가격지수"]
 
 RONE_PICK = {
@@ -353,6 +358,55 @@ def _ecos_items(http_get, key: str) -> dict:
             res[stat] = [{"error": str(exc)[:120]}]
     return res
 
+def _bis_dsr(http_get) -> dict:
+    out = {}
+    for sec, nm in BIS_DSR.items():
+        tried = []
+        for url in (f"https://stats.bis.org/api/v1/data/WS_DSR/Q.KR.{sec}/all?format=csv",
+                    f"https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/Q.KR.{sec}?format=csv"):
+            body = _get(http_get, url, 60)
+            lines = [ln for ln in (body or "").splitlines() if ln.strip()]
+            tried.append({"url": url.split("stats.bis.org")[1], "lines": len(lines), "head": (body or "<none>")[:200]})
+            if len(lines) > 2:
+                hdr = [h.strip('"') for h in lines[0].split(",")]
+                ti = next((i for i, h in enumerate(hdr) if h.upper() in ("TIME_PERIOD", "TIME")), None)
+                vi = next((i for i, h in enumerate(hdr) if h.upper() in ("OBS_VALUE", "VALUE")), None)
+                obs = []
+                for ln in lines[1:]:
+                    c = [x.strip('"') for x in ln.split(",")]
+                    try:
+                        obs.append((c[ti], float(c[vi])))
+                    except (TypeError, ValueError, IndexError):
+                        continue
+                if obs:
+                    obs.sort()
+                    out[sec] = {"name": nm, "status": "ok", "n": len(obs), "first": obs[0][0], "last": obs[-1][0],
+                                "latest": obs[-1][1], "tail": obs[-6:]}
+                    break
+        out.setdefault(sec, {"name": nm, "status": "fail", "tried": tried})
+    return out
+
+
+def _ecos_burden(http_get, key: str, table_rows: list) -> dict:
+    """새 키워드에 걸린 ECOS 통계표와 그 항목 목록(최대 16개 표, 표당 80개 항목)."""
+    hits = [r for r in table_rows if any(k in (r.get("STAT_NAME") or "") for k in ECOS_KW2)]
+    res = {"matches": [{"id": r.get("STAT_CODE"), "name": r.get("STAT_NAME"), "cycle": r.get("CYCLE"),
+                        "searchable": r.get("SRCH_YN")} for r in hits]}
+    items = {}
+    for r in [h for h in hits if h.get("SRCH_YN") == "Y"][:16]:
+        stat = r.get("STAT_CODE")
+        body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/300/{stat}", 60)
+        try:
+            rows = (json.loads(body or "{}").get("StatisticItemList") or {}).get("row") or []
+            items[stat] = [{"grp": x.get("GRP_NAME"), "code": x.get("ITEM_CODE"), "name": x.get("ITEM_NAME"),
+                            "cycle": x.get("CYCLE"), "start": x.get("START_TIME"), "end": x.get("END_TIME"),
+                            "unit": x.get("UNIT_NAME")} for x in rows][:80]
+        except Exception as exc:  # noqa: BLE001
+            items[stat] = [{"error": str(exc)[:120]}]
+    res["items"] = items
+    return res
+
+
 def _catalog(http_get, env) -> dict:
     out: dict = {}
     key = env.get("REB_API_KEY", "").strip()
@@ -395,6 +449,10 @@ def _catalog(http_get, env) -> dict:
             found.append({"error": str(exc)[:120]})
         out["ecos"] = {"scanned": total, "matches": found}
         out["ecos_items"] = _ecos_items(http_get, key)
+        try:
+            out["ecos_burden"] = _ecos_burden(http_get, key, rows)
+        except Exception as exc:  # noqa: BLE001
+            out["ecos_burden"] = {"error": str(exc)[:160]}
     key = env.get("KOSIS_API_KEY", "").strip()
     if key:
         res = {}
@@ -462,6 +520,10 @@ def build_korea_diag(get_fred, get_yf, http_get, env=os.environ) -> dict:
         "summary": summary,
         "series": series,
     }
+    try:
+        out["bis_dsr"] = _bis_dsr(http_get)
+    except Exception as exc:  # noqa: BLE001
+        out["bis_dsr"] = {"error": str(exc)[:160]}
     try:
         out["catalog"] = _catalog(http_get, env)
     except Exception as exc:  # noqa: BLE001
