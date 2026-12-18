@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T04:04:02Z",
+ "generated": "2026-12-18T04:11:47Z",
  "stage": "1 · 데이터 점검 (화면·점수 없음)",
  "sources": {
   "fred": {
@@ -49,8 +49,8 @@
    "total": 2
   },
   "ecos": {
-   "ok": 12,
-   "total": 12
+   "ok": 23,
+   "total": 24
   },
   "rone": {
    "ok": 10,
@@ -187,7 +187,7 @@
    "n": 361,
    "first": "1996-12-01",
    "last": "2026-12-01",
-   "latest": 5171.1401,
+   "latest": 5165.3599,
    "years": 30.0,
    "stale_days": 17,
    "status": "ok"
@@ -364,6 +364,158 @@
    "latest": 3477839534743.0,
    "years": 41.0,
    "stale_days": 352,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "901Y054/M/MO3AB/AB",
+   "label": "은행 가계대출 연체율 (1일+)",
+   "group": "burden",
+   "n": 257,
+   "first": "2005-05-01",
+   "last": "2026-09-01",
+   "latest": 0.4,
+   "years": 21.3,
+   "stale_days": 108,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "901Y054/M/AB/MO3AB",
+   "label": "은행 가계대출 연체율 (순서B)",
+   "group": "burden",
+   "n": 0,
+   "status": "empty",
+   "api_msg": "{'CODE': 'INFO-200', 'MESSAGE': '해당하는 데이터가 없습니다.'}"
+  },
+  {
+   "source": "ecos",
+   "id": "901Y054/M/MO3AC/AB",
+   "label": "은행 신용카드대출 연체율",
+   "group": "burden",
+   "n": 257,
+   "first": "2005-05-01",
+   "last": "2026-09-01",
+   "latest": 1.7,
+   "years": 21.3,
+   "stale_days": 108,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "901Y054/M/MO3AA/AB",
+   "label": "은행 기업대출 연체율",
+   "group": "burden",
+   "n": 257,
+   "first": "2005-05-01",
+   "last": "2026-09-01",
+   "latest": 0.8,
+   "years": 21.3,
+   "stale_days": 108,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "901Y054/A/MO3AB/AB",
+   "label": "은행 가계대출 연체율 (연간)",
+   "group": "burden",
+   "n": 28,
+   "first": "1998-12-31",
+   "last": "2025-12-31",
+   "latest": 0.4,
+   "years": 27.0,
+   "stale_days": 352,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "121Y006/M/BECBLA03",
+   "label": "가계대출 금리 (신규)",
+   "group": "burden",
+   "n": 370,
+   "first": "1996-01-01",
+   "last": "2026-10-01",
+   "latest": 5.02,
+   "years": 30.7,
+   "stale_days": 78,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "121Y006/M/BECBLA0302",
+   "label": "주담대 금리 (신규)",
+   "group": "burden",
+   "n": 302,
+   "first": "2001-09-01",
+   "last": "2026-10-01",
+   "latest": 4.98,
+   "years": 25.1,
+   "stale_days": 78,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "121Y015/M/BECBLB0202",
+   "label": "가계대출 금리 (잔액)",
+   "group": "burden",
+   "n": 302,
+   "first": "2001-09-01",
+   "last": "2026-10-01",
+   "latest": 4.65,
+   "years": 25.1,
+   "stale_days": 78,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "151Y002/M/11A0000",
+   "label": "비은행 가계대출 잔액",
+   "group": "burden",
+   "n": 277,
+   "first": "2003-10-01",
+   "last": "2026-10-01",
+   "latest": 328075.6,
+   "years": 23.0,
+   "stale_days": 78,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "151Y002/M/1111000",
+   "label": "예금은행 가계대출 잔액",
+   "group": "burden",
+   "n": 277,
+   "first": "2003-10-01",
+   "last": "2026-10-01",
+   "latest": 1036254.3,
+   "years": 23.0,
+   "stale_days": 78,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "151Y001/Q/11A0000",
+   "label": "비은행 가계대출 (분기)",
+   "group": "burden",
+   "n": 96,
+   "first": "2002-10-01",
+   "last": "2026-07-01",
+   "latest": 327552.1,
+   "years": 23.7,
+   "stale_days": 170,
+   "status": "ok"
+  },
+  {
+   "source": "ecos",
+   "id": "141Y005/M/R5AB00/X00",
+   "label": "지역별 가계 연체율 전국 (1M+)",
+   "group": "burden",
+   "n": 82,
+   "first": "2019-12-01",
+   "last": "2026-09-01",
+   "latest": 0.41,
+   "years": 6.8,
+   "stale_days": 108,
    "status": "ok"
   },
   {
@@ -631,8 +783,8 @@
  },
  "catalog": {
   "rone": {
-   "scanned": 770,
-   "matches": 185
+   "scanned": null,
+   "matches": 0
   },
   "ecos_raw": "{\"StatisticTableList\":{\"list_total_count\":867,\"row\":[{\"P_STAT_CODE\":\"*\",\"STAT_CODE\":\"0000000001\",\"STAT_NAME\":\"1. 통화\\/금융\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_STAT_CODE\":\"0000000001\",\"STAT_CODE\":\"0000000620\",\"STAT_NAME\":\"1.1. 통화\\/유동성(신지표)\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_ST",
   "ecos": {
@@ -3216,20 +3368,1324 @@
     }
    ],
    "items": {
+    "281Y002": [
+     {
+      "grp": "제도부문코드",
+      "code": "S",
+      "name": "합계",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1",
+      "name": "국내",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S12",
+      "name": "금융법인",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S121",
+      "name": "한국은행",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S122",
+      "name": "예금취급기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1221",
+      "name": "은행",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S12211",
+      "name": "국내일반은행",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S12212",
+      "name": "특수은행",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1222",
+      "name": "비은행",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S12221",
+      "name": "신탁",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S12222",
+      "name": "서민금융기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S123",
+      "name": "투자펀드",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1231",
+      "name": "MMF",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1232",
+      "name": "Non-MMF",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S124",
+      "name": "보험기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1241",
+      "name": "생명보험",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1242",
+      "name": "손해보험",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1243",
+      "name": "재보험",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S125",
+      "name": "연금기금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S126",
+      "name": "기타금융중개기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1261",
+      "name": "증권기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1262",
+      "name": "여신전문기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S1263",
+      "name": "공적금융기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S127",
+      "name": "금융보조기관",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S128",
+      "name": "전속금융기관 및 대부업체",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S13",
+      "name": "일반정부",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S11",
+      "name": "비금융법인",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S111",
+      "name": "공기업",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S112",
+      "name": "민간기업",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S14",
+      "name": "가계 및 비영리단체",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "제도부문코드",
+      "code": "S2",
+      "name": "국외",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "계정항목",
+      "code": "F00B",
+      "name": "합 계",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F01ZZB",
+      "name": "1. 금과 SDRs",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F02TZB",
+      "name": "2. 현금 및 예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F021ZWB",
+      "name": "1) 현금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F022ZTB",
+      "name": "2) 결제성 예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0221ZTB",
+      "name": "(1) 예금취급기관 결제성예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0222ZTB",
+      "name": "(2) 한은예수금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0223ZTB",
+      "name": "(3) 정부예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F023TTB",
+      "name": "3) 비결제성 예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0231STB",
+      "name": "(1) 예금취급기관 단기저축성예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0231LTB",
+      "name": "(2) 예금취급기관 장기저축성예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0233ZZB",
+      "name": "(3) 표지어음",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0234ZTB",
+      "name": "(4) 양도성예금증서",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0235ZTB",
+      "name": "(5) 환매조건부채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0236ZZB",
+      "name": "(6) 금전신탁",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0237ZZB",
+      "name": "(7) 기타예금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F03ZTB",
+      "name": "3. 보험 및 연금 준비금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F04TTB",
+      "name": "4. 채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F04STB",
+      "name": "1) 단기채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F041STB",
+      "name": "(1) 국채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F042STB",
+      "name": "(2) 금융채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F043SZB",
+      "name": "(3) 기업어음",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F044STB",
+      "name": "(4) 지방채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F045STB",
+      "name": "(5) 회사채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F046SZB",
+      "name": "(6) 유동화증권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F047STB",
+      "name": "(7) 해외채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F04LTB",
+      "name": "2) 장기채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F041LTB",
+      "name": "(1) 국채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F042LTB",
+      "name": "(2) 금융채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F043LTB",
+      "name": "(3) 기업어음",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F044LTB",
+      "name": "(4) 지방채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F045LTB",
+      "name": "(5) 회사채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F046LTB",
+      "name": "(6) 유동화증권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F047LDB",
+      "name": "(7) 해외채권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F048ZZB",
+      "name": "3) 파생결합증권",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F05TTB",
+      "name": "5. 대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F05STB",
+      "name": "1) 단기대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F051STB",
+      "name": "(1) 한은대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F052STB",
+      "name": "(2) 예금취급기관대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F053STB",
+      "name": "(3) 보험 및 연금기금 대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F054STB",
+      "name": "(4) 기타금융중개기관대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F055STB",
+      "name": "(5) 콜론콜머니",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0566STB",
+      "name": "(6) 기타대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F05LTB",
+      "name": "2) 장기대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F052LTB",
+      "name": "(1) 예금취급기관 대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F053LTB",
+      "name": "(2) 보험 및 연금기금 대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F054LTB",
+      "name": "(3) 기타금융중개기관 대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F0567LTB",
+      "name": "(4) 기타대출금",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F06ZTB",
+      "name": "6. 정부융자",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F07ZZB",
+      "name": "7. 지분증권 및 투자펀드",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F071ZZB",
+      "name": "1) 거주자 발행주식 및 출자지분",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F072ZZB",
+      "name": "2) 비거주자 발행주식",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F073ZZB",
+      "name": "3) 투자펀드 지분",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F08ZZB",
+      "name": "8. 파생금융상품",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F09ZTB",
+      "name": "9. 상거래신용",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F11ZDB",
+      "name": "10. 직접투자",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F12ZDB",
+      "name": "11. 기타대외채권채무",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F13ZZB",
+      "name": "12. 기타금융자산부채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "F99B",
+      "name": "차 액",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": "십억원"
+     },
+     {
+      "grp": "자산/부채",
+      "code": "A",
+      "name": "자산",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     },
+     {
+      "grp": "자산/부채",
+      "code": "L",
+      "name": "부채",
+      "cycle": "Q",
+      "start": "2008Q4",
+      "end": "2026Q2",
+      "unit": null
+     }
+    ],
+    "514Y001": [
+     {
+      "grp": "계정코드",
+      "code": "AA",
+      "name": "국내은행-차주가중종합지수",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "AA01",
+      "name": "국내은행-대기업",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "AA02",
+      "name": "국내은행-중소기업",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "AA03",
+      "name": "국내은행-가계(일반)",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "AA04",
+      "name": "국내은행-가계(주택)",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "JJ",
+      "name": "상호저축은행",
+      "cycle": "Q",
+      "start": "2013Q4",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "KK",
+      "name": "신용카드회사",
+      "cycle": "Q",
+      "start": "2013Q4",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "QQ",
+      "name": "상호금융조합",
+      "cycle": "Q",
+      "start": "2014Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "RR",
+      "name": "생명보험회사",
+      "cycle": "Q",
+      "start": "2014Q1",
+      "end": "2026Q4",
+      "unit": null
+     }
+    ],
+    "514Y002": [
+     {
+      "grp": "계정코드",
+      "code": "BB",
+      "name": "국내은행-차주가중종합지수",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "BB01",
+      "name": "국내은행-대기업",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "BB02",
+      "name": "국내은행-중소기업",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "BB03",
+      "name": "국내은행-가계",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "LL",
+      "name": "상호저축은행",
+      "cycle": "Q",
+      "start": "2013Q4",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "MM",
+      "name": "신용카드회사",
+      "cycle": "Q",
+      "start": "2013Q4",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "TT",
+      "name": "상호금융조합",
+      "cycle": "Q",
+      "start": "2014Q1",
+      "end": "2026Q4",
+      "unit": null
+     },
+     {
+      "grp": "계정코드",
+      "code": "UU",
+      "name": "생명보험회사",
+      "cycle": "Q",
+      "start": "2014Q1",
+      "end": "2026Q4",
+      "unit": null
+     }
+    ],
+    "601Y003": [
+     {
+      "grp": "계정항목",
+      "code": "100000",
+      "name": "전체 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "100000",
+      "name": "전체 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101000",
+      "name": "개인 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101000",
+      "name": "개인 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101010",
+      "name": "개인 일반구매 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101010",
+      "name": "개인 일반구매 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101020",
+      "name": "개인 할부구매 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101020",
+      "name": "개인 할부구매 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101030",
+      "name": "개인 현금서비스 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "101030",
+      "name": "개인 현금서비스 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "102000",
+      "name": "법인 이용건수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "102000",
+      "name": "법인 이용건수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천건"
+     },
+     {
+      "grp": "계정항목",
+      "code": "200000",
+      "name": "전체 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "200000",
+      "name": "전체 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201000",
+      "name": "개인 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201000",
+      "name": "개인 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201010",
+      "name": "개인 일반구매 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201010",
+      "name": "개인 일반구매 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201020",
+      "name": "개인 할부구매 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201020",
+      "name": "개인 할부구매 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201030",
+      "name": "개인 현금서비스 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "201030",
+      "name": "개인 현금서비스 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "202000",
+      "name": "법인 이용금액",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "202000",
+      "name": "법인 이용금액",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "백만원"
+     },
+     {
+      "grp": "계정항목",
+      "code": "300000",
+      "name": "전체 신용카드 발급장수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천장 "
+     },
+     {
+      "grp": "계정항목",
+      "code": "300000",
+      "name": "전체 신용카드 발급장수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천장 "
+     },
+     {
+      "grp": "계정항목",
+      "code": "301000",
+      "name": "개인 신용카드 발급장수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천장 "
+     },
+     {
+      "grp": "계정항목",
+      "code": "301000",
+      "name": "개인 신용카드 발급장수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천장 "
+     },
+     {
+      "grp": "계정항목",
+      "code": "302000",
+      "name": "법인 신용카드 발급장수",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": "천장 "
+     },
+     {
+      "grp": "계정항목",
+      "code": "302000",
+      "name": "법인 신용카드 발급장수",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": "천장 "
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "00",
+      "name": "합계",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": null
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "00",
+      "name": "합계",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q3",
+      "unit": null
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "10",
+      "name": "은행계",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": null
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "10",
+      "name": "은행계",
+      "cycle": "Q",
+      "start": "1997Q1",
+      "end": "2026Q3",
+      "unit": null
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "20",
+      "name": "비은행계",
+      "cycle": "M",
+      "start": "200301",
+      "end": "202609",
+      "unit": null
+     },
+     {
+      "grp": "금융기관 유형코드",
+      "code": "20",
+      "name": "비은행계",
+      "cycle": "Q",
+      "start": "2002Q1",
+      "end": "2026Q3",
+      "unit": null
+     }
+    ],
     "141Y005": [
      {
       "grp": "계정항목",
       "code": "R8AB00",
       "name": "원화대출금연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R8AB00",
-      "name": "원화대출금연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3248,15 +4704,6 @@
       "grp": "계정항목",
       "code": "R5AB00",
       "name": "가계대출 연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R5AB00",
-      "name": "가계대출 연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3275,15 +4722,6 @@
       "grp": "계정항목",
       "code": "R5AB0C",
       "name": "주택관련대출 연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R5AB0C",
-      "name": "주택관련대출 연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3302,15 +4740,6 @@
       "grp": "계정항목",
       "code": "R4AB11",
       "name": "대기업대출 연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R4AB11",
-      "name": "대기업대출 연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3329,15 +4758,6 @@
       "grp": "계정항목",
       "code": "R4AB12",
       "name": "중소기업대출 연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R4AB12",
-      "name": "중소기업대출 연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3356,15 +4776,6 @@
       "grp": "계정항목",
       "code": "R4AB00",
       "name": "기업대출 연체율(전체1M)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "R4AB00",
-      "name": "기업대출 연체율(전체1M)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3383,15 +4794,6 @@
       "grp": "지역코드",
       "code": "X00",
       "name": "전국",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "X00",
-      "name": "전국",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3410,15 +4812,6 @@
       "grp": "지역코드",
       "code": "A00",
       "name": "서울",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "A00",
-      "name": "서울",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3437,15 +4830,6 @@
       "grp": "지역코드",
       "code": "B00",
       "name": "부산",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "B00",
-      "name": "부산",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3464,15 +4848,6 @@
       "grp": "지역코드",
       "code": "C00",
       "name": "대구",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "C00",
-      "name": "대구",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3491,15 +4866,6 @@
       "grp": "지역코드",
       "code": "D00",
       "name": "인천",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "D00",
-      "name": "인천",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3518,15 +4884,6 @@
       "grp": "지역코드",
       "code": "F00",
       "name": "광주",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "F00",
-      "name": "광주",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3545,15 +4902,6 @@
       "grp": "지역코드",
       "code": "E00",
       "name": "대전",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "E00",
-      "name": "대전",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3572,15 +4920,6 @@
       "grp": "지역코드",
       "code": "G00",
       "name": "울산",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "G00",
-      "name": "울산",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3599,15 +4938,6 @@
       "grp": "지역코드",
       "code": "L00",
       "name": "경기",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "L00",
-      "name": "경기",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3626,15 +4956,6 @@
       "grp": "지역코드",
       "code": "M00",
       "name": "강원",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "M00",
-      "name": "강원",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3653,15 +4974,6 @@
       "grp": "지역코드",
       "code": "N00",
       "name": "충북",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "N00",
-      "name": "충북",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3680,15 +4992,6 @@
       "grp": "지역코드",
       "code": "P00",
       "name": "충남",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "P00",
-      "name": "충남",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3707,15 +5010,6 @@
       "grp": "지역코드",
       "code": "Q00",
       "name": "전북",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "Q00",
-      "name": "전북",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3734,15 +5028,6 @@
       "grp": "지역코드",
       "code": "R00",
       "name": "전남",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "R00",
-      "name": "전남",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3761,15 +5046,6 @@
       "grp": "지역코드",
       "code": "S00",
       "name": "경북",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "S00",
-      "name": "경북",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3788,15 +5064,6 @@
       "grp": "지역코드",
       "code": "T00",
       "name": "경남",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "T00",
-      "name": "경남",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3815,15 +5082,6 @@
       "grp": "지역코드",
       "code": "U00",
       "name": "제주",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "U00",
-      "name": "제주",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3836,15 +5094,6 @@
       "cycle": "Q",
       "start": "2019Q4",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "지역코드",
-      "code": "H00",
-      "name": "세종",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
       "unit": null
      },
      {
@@ -3887,15 +5136,6 @@
       "grp": "보고기관",
       "code": "0960",
       "name": "국내은행(수출입은행 포함)",
-      "cycle": "A",
-      "start": "2019",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "보고기관",
-      "code": "0960",
-      "name": "국내은행(수출입은행 포함)",
       "cycle": "M",
       "start": "201912",
       "end": "202609",
@@ -3916,27 +5156,9 @@
       "grp": "계정항목",
       "code": "1000000",
       "name": "가계신용",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1000000",
-      "name": "가계신용",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1100000",
-      "name": "가계대출",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -3952,27 +5174,9 @@
       "grp": "계정항목",
       "code": "1110000",
       "name": "예금취급기관",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1110000",
-      "name": "예금취급기관",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1111000",
-      "name": "예금은행",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -3988,27 +5192,9 @@
       "grp": "계정항목",
       "code": "11A0000",
       "name": "비은행예금취급기관",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "11A0000",
-      "name": "비은행예금취급기관",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1112000",
-      "name": "상호저축은행",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4024,27 +5210,9 @@
       "grp": "계정항목",
       "code": "1113100",
       "name": "신용협동조합",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113100",
-      "name": "신용협동조합",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113200",
-      "name": "상호금융",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4060,27 +5228,9 @@
       "grp": "계정항목",
       "code": "1113300",
       "name": "새마을금고",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113300",
-      "name": "새마을금고",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1120000",
-      "name": "기타금융기관 등",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4096,27 +5246,9 @@
       "grp": "계정항목",
       "code": "1122000",
       "name": "여신전문기관",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1122000",
-      "name": "여신전문기관",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1122300",
-      "name": "공적금융기관",
-      "cycle": "A",
-      "start": "2004",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4132,27 +5264,9 @@
       "grp": "계정항목",
       "code": "1122400",
       "name": "기타금융중개회사",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1122400",
-      "name": "기타금융중개회사",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1123000",
-      "name": "기타",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4168,27 +5282,9 @@
       "grp": "계정항목",
       "code": "1200000",
       "name": "판매신용",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1200000",
-      "name": "판매신용",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1210000",
-      "name": "여신전문기관",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4204,15 +5300,6 @@
       "grp": "계정항목",
       "code": "1220000",
       "name": "판매회사",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1220000",
-      "name": "판매회사",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
@@ -4222,27 +5309,9 @@
       "grp": "계정항목",
       "code": "1114000",
       "name": "우체국 등",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1114000",
-      "name": "우체국 등",
       "cycle": "Q",
       "start": "2002Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1121500",
-      "name": "보험 및 연금기금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4260,15 +5329,6 @@
       "grp": "계정항목",
       "code": "1110000",
       "name": "예금취급기관",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1110000",
-      "name": "예금취급기관",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4287,15 +5347,6 @@
       "grp": "계정항목",
       "code": "1111000",
       "name": "예금은행",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1111000",
-      "name": "예금은행",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4314,15 +5365,6 @@
       "grp": "계정항목",
       "code": "11A0000",
       "name": "비은행예금취급기관",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "11A0000",
-      "name": "비은행예금취급기관",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4341,15 +5383,6 @@
       "grp": "계정항목",
       "code": "1112000",
       "name": "상호저축은행",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1112000",
-      "name": "상호저축은행",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4368,15 +5401,6 @@
       "grp": "계정항목",
       "code": "1113100",
       "name": "신용협동조합",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113100",
-      "name": "신용협동조합",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4395,15 +5419,6 @@
       "grp": "계정항목",
       "code": "1113200",
       "name": "상호금융",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113200",
-      "name": "상호금융",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4422,15 +5437,6 @@
       "grp": "계정항목",
       "code": "1113300",
       "name": "새마을금고",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1113300",
-      "name": "새마을금고",
       "cycle": "M",
       "start": "200310",
       "end": "202610",
@@ -4443,15 +5449,6 @@
       "cycle": "Q",
       "start": "2003Q4",
       "end": "2026Q3",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1114000",
-      "name": "우체국예금 등",
-      "cycle": "A",
-      "start": "2003",
-      "end": "2025",
       "unit": "십억원"
      },
      {
@@ -4478,27 +5475,9 @@
       "grp": "계정항목",
       "code": "MO3AA",
       "name": "기업대출",
-      "cycle": "A",
-      "start": "1998",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "MO3AA",
-      "name": "기업대출",
       "cycle": "M",
       "start": "200505",
       "end": "202609",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "MO3AB",
-      "name": "가계대출",
-      "cycle": "A",
-      "start": "1998",
-      "end": "2025",
       "unit": "%"
      },
      {
@@ -4514,28 +5493,10 @@
       "grp": "계정항목",
       "code": "MO3AC",
       "name": "신용카드대출 2)",
-      "cycle": "A",
-      "start": "1999",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "MO3AC",
-      "name": "신용카드대출 2)",
       "cycle": "M",
       "start": "200505",
       "end": "202609",
       "unit": "%"
-     },
-     {
-      "grp": "구분코드",
-      "code": "AB",
-      "name": "은행전체 1)",
-      "cycle": "A",
-      "start": "1998",
-      "end": "2025",
-      "unit": null
      },
      {
       "grp": "구분코드",
@@ -4550,27 +5511,9 @@
       "grp": "구분코드",
       "code": "DB",
       "name": "일반은행",
-      "cycle": "A",
-      "start": "1998",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "구분코드",
-      "code": "DB",
-      "name": "일반은행",
       "cycle": "M",
       "start": "200505",
       "end": "202609",
-      "unit": null
-     },
-     {
-      "grp": "구분코드",
-      "code": "SB",
-      "name": "특수은행",
-      "cycle": "A",
-      "start": "1998",
-      "end": "2025",
       "unit": null
      },
      {
@@ -4588,27 +5531,9 @@
       "grp": "은행대출금 연체율 계정코드",
       "code": "MO3AA",
       "name": "기업대출",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "은행대출금 연체율 계정코드",
-      "code": "MO3AA",
-      "name": "기업대출",
       "cycle": "M",
       "start": "202312",
       "end": "202609",
-      "unit": "%"
-     },
-     {
-      "grp": "은행대출금 연체율 계정코드",
-      "code": "MO3AB",
-      "name": "가계대출",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
       "unit": "%"
      },
      {
@@ -4624,28 +5549,10 @@
       "grp": "은행대출금 연체율 계정코드",
       "code": "MO3AC",
       "name": "신용카드대출 2)",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
-      "unit": "%"
-     },
-     {
-      "grp": "은행대출금 연체율 계정코드",
-      "code": "MO3AC",
-      "name": "신용카드대출 2)",
       "cycle": "M",
       "start": "202312",
       "end": "202609",
       "unit": "%"
-     },
-     {
-      "grp": "은행대출금 연체율 구분코드",
-      "code": "AB",
-      "name": "은행전체 1)",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
-      "unit": null
      },
      {
       "grp": "은행대출금 연체율 구분코드",
@@ -4660,27 +5567,9 @@
       "grp": "은행대출금 연체율 구분코드",
       "code": "DB",
       "name": "일반은행",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "은행대출금 연체율 구분코드",
-      "code": "DB",
-      "name": "일반은행",
       "cycle": "M",
       "start": "202312",
       "end": "202609",
-      "unit": null
-     },
-     {
-      "grp": "은행대출금 연체율 구분코드",
-      "code": "SB",
-      "name": "특수은행",
-      "cycle": "A",
-      "start": "2022",
-      "end": "2025",
       "unit": null
      },
      {
@@ -4698,15 +5587,6 @@
       "grp": "계정항목",
       "code": "BECBLA01",
       "name": "대출평균 1)",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA01",
-      "name": "대출평균 1)",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4725,15 +5605,6 @@
       "grp": "계정항목",
       "code": "BECBLA02",
       "name": "기업대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA02",
-      "name": "기업대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4752,15 +5623,6 @@
       "grp": "계정항목",
       "code": "BECBLA0201",
       "name": "대기업대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0201",
-      "name": "대기업대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4779,15 +5641,6 @@
       "grp": "계정항목",
       "code": "BECBLA0202",
       "name": "중소기업대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0202",
-      "name": "중소기업대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4806,15 +5659,6 @@
       "grp": "계정항목",
       "code": "BECBLA0203",
       "name": "운전자금대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0203",
-      "name": "운전자금대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4833,15 +5677,6 @@
       "grp": "계정항목",
       "code": "BECBLA0204",
       "name": "시설자금대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0204",
-      "name": "시설자금대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -4854,15 +5689,6 @@
       "cycle": "Q",
       "start": "1996Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA03",
-      "name": "가계대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -4887,15 +5713,6 @@
       "grp": "계정항목",
       "code": "BECBLA0301",
       "name": "소액대출 (500만원 이하)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0301",
-      "name": "소액대출 (500만원 이하)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -4914,15 +5731,6 @@
       "grp": "계정항목",
       "code": "BECBLA0302",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0302",
-      "name": "주택담보대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -4941,15 +5749,6 @@
       "grp": "계정항목",
       "code": "BECBLA0303",
       "name": "예·적금담보대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0303",
-      "name": "예·적금담보대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -4968,15 +5767,6 @@
       "grp": "계정항목",
       "code": "BECBLA0304",
       "name": "보증대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA0304",
-      "name": "보증대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -4989,15 +5779,6 @@
       "cycle": "Q",
       "start": "2001Q4",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA03051",
-      "name": "일반신용대출 2)",
-      "cycle": "A",
-      "start": "2005",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5022,15 +5803,6 @@
       "grp": "계정항목",
       "code": "BECBLA03052",
       "name": "집단대출 2)",
-      "cycle": "A",
-      "start": "2005",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA03052",
-      "name": "집단대출 2)",
       "cycle": "M",
       "start": "200410",
       "end": "202610",
@@ -5049,15 +5821,6 @@
       "grp": "계정항목",
       "code": "BECBLA04",
       "name": "공공및기타부문대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA04",
-      "name": "공공및기타부문대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -5076,15 +5839,6 @@
       "grp": "계정항목",
       "code": "BECBLA05",
       "name": "상업어음할인",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA05",
-      "name": "상업어음할인",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -5103,15 +5857,6 @@
       "grp": "계정항목",
       "code": "BECBLA07",
       "name": "기업일반자금대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA07",
-      "name": "기업일반자금대출",
       "cycle": "M",
       "start": "199601",
       "end": "202610",
@@ -5124,15 +5869,6 @@
       "cycle": "Q",
       "start": "1996Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA030201",
-      "name": "고정형 주택담보대출 3)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5157,15 +5893,6 @@
       "grp": "계정항목",
       "code": "BECBLA030202",
       "name": "변동형 주택담보대출 3)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA030202",
-      "name": "변동형 주택담보대출 3)",
       "cycle": "M",
       "start": "201301",
       "end": "202610",
@@ -5178,15 +5905,6 @@
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLA03041",
-      "name": "전세자금대출",
-      "cycle": "A",
-      "start": "2015",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5213,15 +5931,6 @@
       "grp": "계정항목",
       "code": "BECBLB01",
       "name": "총대출 1)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB01",
-      "name": "총대출 1)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5240,15 +5949,6 @@
       "grp": "계정항목",
       "code": "BECBLB02",
       "name": "총대출(당좌대출 제외)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB02",
-      "name": "총대출(당좌대출 제외)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5267,15 +5967,6 @@
       "grp": "계정항목",
       "code": "BECBLB0201",
       "name": "기업대출 2)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB0201",
-      "name": "기업대출 2)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5294,15 +5985,6 @@
       "grp": "계정항목",
       "code": "BECBLB020101",
       "name": "대기업대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020101",
-      "name": "대기업대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5321,15 +6003,6 @@
       "grp": "계정항목",
       "code": "BECBLB020102",
       "name": "중소기업대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020102",
-      "name": "중소기업대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5348,15 +6021,6 @@
       "grp": "계정항목",
       "code": "BECBLB020103",
       "name": "운전자금대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020103",
-      "name": "운전자금대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5375,15 +6039,6 @@
       "grp": "계정항목",
       "code": "BECBLB020104",
       "name": "시설자금대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020104",
-      "name": "시설자금대출",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5402,15 +6057,6 @@
       "grp": "계정항목",
       "code": "BECBLB0202",
       "name": "가계대출 2)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB0202",
-      "name": "가계대출 2)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5429,15 +6075,6 @@
       "grp": "계정항목",
       "code": "BECBLB020201",
       "name": "소액대출 (500만원 이하)",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020201",
-      "name": "소액대출 (500만원 이하)",
       "cycle": "M",
       "start": "200109",
       "end": "202610",
@@ -5456,15 +6093,6 @@
       "grp": "계정항목",
       "code": "BECBLB020202",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2009",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020202",
-      "name": "주택담보대출",
       "cycle": "M",
       "start": "200909",
       "end": "202610",
@@ -5483,15 +6111,6 @@
       "grp": "계정항목",
       "code": "BECBLB020203",
       "name": "예·적금담보대출",
-      "cycle": "A",
-      "start": "2009",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020203",
-      "name": "예·적금담보대출",
       "cycle": "M",
       "start": "200909",
       "end": "202610",
@@ -5510,15 +6129,6 @@
       "grp": "계정항목",
       "code": "BECBLB020204",
       "name": "보증대출",
-      "cycle": "A",
-      "start": "2009",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020204",
-      "name": "보증대출",
       "cycle": "M",
       "start": "200909",
       "end": "202610",
@@ -5537,15 +6147,6 @@
       "grp": "계정항목",
       "code": "BECBLB020206",
       "name": "일반신용대출 3)",
-      "cycle": "A",
-      "start": "2009",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020206",
-      "name": "일반신용대출 3)",
       "cycle": "M",
       "start": "200909",
       "end": "202610",
@@ -5564,15 +6165,6 @@
       "grp": "계정항목",
       "code": "BECBLB020207",
       "name": "집단대출 3)",
-      "cycle": "A",
-      "start": "2009",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020207",
-      "name": "집단대출 3)",
       "cycle": "M",
       "start": "200909",
       "end": "202610",
@@ -5585,15 +6177,6 @@
       "cycle": "Q",
       "start": "2009Q3",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB03",
-      "name": "공공및기타부문대출",
-      "cycle": "A",
-      "start": "2001",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5612,15 +6195,6 @@
       "cycle": "Q",
       "start": "2001Q3",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB04",
-      "name": "당좌대출 4)",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5645,15 +6219,6 @@
       "grp": "계정항목",
       "code": "BECBLB020208",
       "name": "고정형 주택담보대출 5)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020208",
-      "name": "고정형 주택담보대출 5)",
       "cycle": "M",
       "start": "201301",
       "end": "202610",
@@ -5672,15 +6237,6 @@
       "grp": "계정항목",
       "code": "BECBLB020210",
       "name": "전세자금대출",
-      "cycle": "A",
-      "start": "2015",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020210",
-      "name": "전세자금대출",
       "cycle": "M",
       "start": "201501",
       "end": "202610",
@@ -5693,15 +6249,6 @@
       "cycle": "Q",
       "start": "2015Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BECBLB020209",
-      "name": "변동형 주택담보대출 5)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5728,15 +6275,6 @@
       "grp": "계정항목",
       "code": "BEDBMA01",
       "name": "종금사-할인어음",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMA01",
-      "name": "종금사-할인어음",
       "cycle": "M",
       "start": "199708",
       "end": "202610",
@@ -5749,15 +6287,6 @@
       "cycle": "Q",
       "start": "1997Q3",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC00",
-      "name": "일반대출",
-      "cycle": "A",
-      "start": "2004",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5782,15 +6311,6 @@
       "grp": "계정항목",
       "code": "BEDBMC01",
       "name": "계약금액내대출",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC01",
-      "name": "계약금액내대출",
       "cycle": "M",
       "start": "199708",
       "end": "202311",
@@ -5809,15 +6329,6 @@
       "grp": "계정항목",
       "code": "BEDBMC02",
       "name": "할인어음",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC02",
-      "name": "할인어음",
       "cycle": "M",
       "start": "199708",
       "end": "202610",
@@ -5836,15 +6347,6 @@
       "grp": "계정항목",
       "code": "BEDBMC03",
       "name": "기업자금대출 1)",
-      "cycle": "A",
-      "start": "2010",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC03",
-      "name": "기업자금대출 1)",
       "cycle": "M",
       "start": "201001",
       "end": "202610",
@@ -5863,15 +6365,6 @@
       "grp": "계정항목",
       "code": "BEDBMC04",
       "name": "가계자금대출 1)",
-      "cycle": "A",
-      "start": "2010",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC04",
-      "name": "가계자금대출 1)",
       "cycle": "M",
       "start": "201001",
       "end": "202610",
@@ -5884,15 +6377,6 @@
       "cycle": "Q",
       "start": "2010Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC05",
-      "name": "공공및기타부문대출 1)",
-      "cycle": "A",
-      "start": "2010",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -5917,15 +6401,6 @@
       "grp": "계정항목",
       "code": "BEDBMC41",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2014",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC41",
-      "name": "주택담보대출",
       "cycle": "M",
       "start": "201401",
       "end": "202610",
@@ -5944,15 +6419,6 @@
       "grp": "계정항목",
       "code": "BEDBMC42",
       "name": "기타담보대출",
-      "cycle": "A",
-      "start": "2014",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC42",
-      "name": "기타담보대출",
       "cycle": "M",
       "start": "201401",
       "end": "202610",
@@ -5971,15 +6437,6 @@
       "grp": "계정항목",
       "code": "BEDBMC43",
       "name": "보증대출",
-      "cycle": "A",
-      "start": "2014",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC43",
-      "name": "보증대출",
       "cycle": "M",
       "start": "201401",
       "end": "202610",
@@ -5998,15 +6455,6 @@
       "grp": "계정항목",
       "code": "BEDBMC44",
       "name": "일반신용대출",
-      "cycle": "A",
-      "start": "2014",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC44",
-      "name": "일반신용대출",
       "cycle": "M",
       "start": "201401",
       "end": "202610",
@@ -6025,15 +6473,6 @@
       "grp": "계정항목",
       "code": "BEDBMC45",
       "name": "소액신용대출 2)",
-      "cycle": "A",
-      "start": "2014",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMC45",
-      "name": "소액신용대출 2)",
       "cycle": "M",
       "start": "201401",
       "end": "202610",
@@ -6046,15 +6485,6 @@
       "cycle": "Q",
       "start": "2014Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBME01",
-      "name": "신협-일반대출",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -6079,15 +6509,6 @@
       "grp": "계정항목",
       "code": "BEDBMG01",
       "name": "일반대출",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG01",
-      "name": "일반대출",
       "cycle": "M",
       "start": "199708",
       "end": "202610",
@@ -6106,15 +6527,6 @@
       "grp": "계정항목",
       "code": "BEDBMG10",
       "name": "기업자금대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG10",
-      "name": "기업자금대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6133,15 +6545,6 @@
       "grp": "계정항목",
       "code": "BEDBMG20",
       "name": "가계자금대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG20",
-      "name": "가계자금대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6160,15 +6563,6 @@
       "grp": "계정항목",
       "code": "BEDBMG21",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG21",
-      "name": "주택담보대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6187,15 +6581,6 @@
       "grp": "계정항목",
       "code": "BEDBMG22",
       "name": "기타담보대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG22",
-      "name": "기타담보대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6214,15 +6599,6 @@
       "grp": "계정항목",
       "code": "BEDBMG23",
       "name": "보증대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG23",
-      "name": "보증대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6241,15 +6617,6 @@
       "grp": "계정항목",
       "code": "BEDBMG24",
       "name": "일반신용대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG24",
-      "name": "일반신용대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6268,15 +6635,6 @@
       "grp": "계정항목",
       "code": "BEDBMG30",
       "name": "공공및기타부문대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMG30",
-      "name": "공공및기타부문대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6295,15 +6653,6 @@
       "grp": "계정항목",
       "code": "BEDBMH00",
       "name": "새마을금고-일반대출",
-      "cycle": "A",
-      "start": "2012",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMH00",
-      "name": "새마을금고-일반대출",
       "cycle": "M",
       "start": "201201",
       "end": "202610",
@@ -6316,15 +6665,6 @@
       "cycle": "Q",
       "start": "2012Q1",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMI",
-      "name": "은행신탁대출",
-      "cycle": "A",
-      "start": "1996",
-      "end": "2025",
       "unit": "연리%"
      },
      {
@@ -6349,15 +6689,6 @@
       "grp": "계정항목",
       "code": "BEDBMI01",
       "name": "은행신탁계정 기업대출",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMI01",
-      "name": "은행신탁계정 기업대출",
       "cycle": "M",
       "start": "199708",
       "end": "202610",
@@ -6376,15 +6707,6 @@
       "grp": "계정항목",
       "code": "BEDBMI02",
       "name": "은행신탁계정 가계대출",
-      "cycle": "A",
-      "start": "1997",
-      "end": "2025",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMI02",
-      "name": "은행신탁계정 가계대출",
       "cycle": "M",
       "start": "199708",
       "end": "202610",
@@ -6397,15 +6719,6 @@
       "cycle": "Q",
       "start": "1997Q3",
       "end": "2026Q3",
-      "unit": "연리%"
-     },
-     {
-      "grp": "계정항목",
-      "code": "BEDBMK01",
-      "name": "계약대출(최고) 3)",
-      "cycle": "A",
-      "start": "1992",
-      "end": "2013",
       "unit": "연리%"
      },
      {
@@ -6430,18 +6743,18 @@
       "grp": "계정항목",
       "code": "BEDBMK02",
       "name": "계약대출(최저) 3)",
-      "cycle": "A",
-      "start": "1992",
-      "end": "2013",
+      "cycle": "M",
+      "start": "199201",
+      "end": "201312",
       "unit": "연리%"
      },
      {
       "grp": "계정항목",
       "code": "BEDBMK02",
       "name": "계약대출(최저) 3)",
-      "cycle": "M",
-      "start": "199201",
-      "end": "201312",
+      "cycle": "Q",
+      "start": "1992Q1",
+      "end": "2013Q4",
       "unit": "연리%"
      }
     ],
@@ -6450,27 +6763,9 @@
       "grp": "연령별",
       "code": "C001",
       "name": "20대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C001",
-      "name": "20대",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C002",
-      "name": "30대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6486,27 +6781,9 @@
       "grp": "연령별",
       "code": "C003",
       "name": "40대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C003",
-      "name": "40대",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C004",
-      "name": "50대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6522,28 +6799,10 @@
       "grp": "연령별",
       "code": "C005",
       "name": "60대 이상",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C005",
-      "name": "60대 이상",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
       "unit": null
-     },
-     {
-      "grp": "업권별",
-      "code": "E010",
-      "name": "은행",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
      },
      {
       "grp": "업권별",
@@ -6558,27 +6817,9 @@
       "grp": "업권별",
       "code": "E020",
       "name": "비은행1)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E020",
-      "name": "비은행1)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E030",
-      "name": "기타2)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "십만원"
      },
      {
@@ -6596,27 +6837,9 @@
       "grp": "상품별",
       "code": "F001",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F001",
-      "name": "주택담보대출",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F002",
-      "name": "주택외담보대출3)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6632,27 +6855,9 @@
       "grp": "상품별",
       "code": "F003",
       "name": "신용대출4)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F003",
-      "name": "신용대출4)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F004",
-      "name": "전세자금대출5)",
-      "cycle": "A",
-      "start": "2017",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6668,28 +6873,10 @@
       "grp": "상품별",
       "code": "F005",
       "name": "기타대출6)7)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F005",
-      "name": "기타대출6)7)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
       "unit": null
-     },
-     {
-      "grp": "업권별",
-      "code": "E010",
-      "name": "은행",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
      },
      {
       "grp": "업권별",
@@ -6704,27 +6891,9 @@
       "grp": "업권별",
       "code": "E020",
       "name": "비은행1)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E020",
-      "name": "비은행1)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E030",
-      "name": "기타2)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "십만원"
      },
      {
@@ -6742,27 +6911,9 @@
       "grp": "연령별",
       "code": "C001",
       "name": "20대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C001",
-      "name": "20대",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C002",
-      "name": "30대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6778,27 +6929,9 @@
       "grp": "연령별",
       "code": "C003",
       "name": "40대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C003",
-      "name": "40대",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C004",
-      "name": "50대",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6814,28 +6947,10 @@
       "grp": "연령별",
       "code": "C005",
       "name": "60대 이상",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "연령별",
-      "code": "C005",
-      "name": "60대 이상",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
       "unit": null
-     },
-     {
-      "grp": "업권별",
-      "code": "E010",
-      "name": "은행",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
      },
      {
       "grp": "업권별",
@@ -6850,27 +6965,9 @@
       "grp": "업권별",
       "code": "E020",
       "name": "비은행1)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E020",
-      "name": "비은행1)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E030",
-      "name": "기타2)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "십만원"
      },
      {
@@ -6888,27 +6985,9 @@
       "grp": "상품별",
       "code": "F001",
       "name": "주택담보대출",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F001",
-      "name": "주택담보대출",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F002",
-      "name": "주택외담보대출3)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6924,27 +7003,9 @@
       "grp": "상품별",
       "code": "F003",
       "name": "신용대출4)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F003",
-      "name": "신용대출4)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F004",
-      "name": "전세자금대출5)",
-      "cycle": "A",
-      "start": "2017",
-      "end": "2025",
       "unit": null
      },
      {
@@ -6960,15 +7021,6 @@
       "grp": "상품별",
       "code": "F005",
       "name": "기타대출6)7)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "상품별",
-      "code": "F005",
-      "name": "기타대출6)7)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
@@ -6978,27 +7030,9 @@
       "grp": "업권별",
       "code": "E010",
       "name": "은행",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E010",
-      "name": "은행",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E020",
-      "name": "비은행1)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
       "unit": "십만원"
      },
      {
@@ -7014,1755 +7048,10 @@
       "grp": "업권별",
       "code": "E030",
       "name": "기타2)",
-      "cycle": "A",
-      "start": "2013",
-      "end": "2025",
-      "unit": "십만원"
-     },
-     {
-      "grp": "업권별",
-      "code": "E030",
-      "name": "기타2)",
       "cycle": "Q",
       "start": "2013Q1",
       "end": "2026Q3",
       "unit": "십만원"
-     }
-    ],
-    "200Y115": [
-     {
-      "grp": "계정항목",
-      "code": "10104",
-      "name": "국민처분가능소득의 처분",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10101",
-      "name": "민간최종소비지출",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10102",
-      "name": "정부최종소비지출",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10103",
-      "name": "순저축",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10112",
-      "name": "국민처분가능소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10105",
-      "name": "피용자보수",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10106",
-      "name": "국외순수취피용자보수",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10107",
-      "name": "영업잉여",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10108",
-      "name": "국외순수취기업 및 재산소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10109",
-      "name": "생산 및 수입세",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10110",
-      "name": "(공제)보조금",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10111",
-      "name": "국외순수취경상이전",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10113",
-      "name": "고정자본소모",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10114",
-      "name": "국민총처분가능소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10115",
-      "name": "요소비용 국민소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10116",
-      "name": "시장가격 국민소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     }
-    ],
-    "200Y116": [
-     {
-      "grp": "계정항목",
-      "code": "10301",
-      "name": "요소비용국민소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10101",
-      "name": "피용자보수",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10201",
-      "name": "기업 및 재산소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1020110",
-      "name": "a.법인(금융기관포함)",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1020120",
-      "name": "a.일반정부",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1020130",
-      "name": "a.가계 및 비영리단체",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10302",
-      "name": "(＋) 생산 및 수입세 (공제)보조금",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10401",
-      "name": "시장가격국민소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10402",
-      "name": "(+)순수취경상이전",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10501",
-      "name": "b.법인(금융기관포함)",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10502",
-      "name": "b.일반정부",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10503",
-      "name": "b.가계 및 비영리단체",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "10601",
-      "name": "국민처분가능소득",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1060110",
-      "name": "c.법인(금융기관포함)",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1060120",
-      "name": "c.일반정부",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "1060130",
-      "name": "c.가계 및 비영리단체",
-      "cycle": "A",
-      "start": "1970",
-      "end": "2025",
-      "unit": "십억원"
-     }
-    ],
-    "281Y002": [
-     {
-      "grp": "제도부문코드",
-      "code": "S",
-      "name": "합계",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S",
-      "name": "합계",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1",
-      "name": "국내",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1",
-      "name": "국내",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12",
-      "name": "금융법인",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12",
-      "name": "금융법인",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S121",
-      "name": "한국은행",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S121",
-      "name": "한국은행",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S122",
-      "name": "예금취급기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S122",
-      "name": "예금취급기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1221",
-      "name": "은행",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1221",
-      "name": "은행",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12211",
-      "name": "국내일반은행",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12211",
-      "name": "국내일반은행",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12212",
-      "name": "특수은행",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12212",
-      "name": "특수은행",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1222",
-      "name": "비은행",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1222",
-      "name": "비은행",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12221",
-      "name": "신탁",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12221",
-      "name": "신탁",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12222",
-      "name": "서민금융기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S12222",
-      "name": "서민금융기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S123",
-      "name": "투자펀드",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S123",
-      "name": "투자펀드",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1231",
-      "name": "MMF",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1231",
-      "name": "MMF",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1232",
-      "name": "Non-MMF",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1232",
-      "name": "Non-MMF",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S124",
-      "name": "보험기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S124",
-      "name": "보험기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1241",
-      "name": "생명보험",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1241",
-      "name": "생명보험",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1242",
-      "name": "손해보험",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1242",
-      "name": "손해보험",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1243",
-      "name": "재보험",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1243",
-      "name": "재보험",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S125",
-      "name": "연금기금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S125",
-      "name": "연금기금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S126",
-      "name": "기타금융중개기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S126",
-      "name": "기타금융중개기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1261",
-      "name": "증권기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1261",
-      "name": "증권기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1262",
-      "name": "여신전문기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1262",
-      "name": "여신전문기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1263",
-      "name": "공적금융기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S1263",
-      "name": "공적금융기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S127",
-      "name": "금융보조기관",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S127",
-      "name": "금융보조기관",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S128",
-      "name": "전속금융기관 및 대부업체",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S128",
-      "name": "전속금융기관 및 대부업체",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S13",
-      "name": "일반정부",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S13",
-      "name": "일반정부",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S11",
-      "name": "비금융법인",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S11",
-      "name": "비금융법인",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S111",
-      "name": "공기업",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S111",
-      "name": "공기업",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S112",
-      "name": "민간기업",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S112",
-      "name": "민간기업",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S14",
-      "name": "가계 및 비영리단체",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S14",
-      "name": "가계 및 비영리단체",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S2",
-      "name": "국외",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": null
-     },
-     {
-      "grp": "제도부문코드",
-      "code": "S2",
-      "name": "국외",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": null
-     },
-     {
-      "grp": "계정항목",
-      "code": "F00B",
-      "name": "합 계",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F00B",
-      "name": "합 계",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F01ZZB",
-      "name": "1. 금과 SDRs",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F01ZZB",
-      "name": "1. 금과 SDRs",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F02TZB",
-      "name": "2. 현금 및 예금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F02TZB",
-      "name": "2. 현금 및 예금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F021ZWB",
-      "name": "1) 현금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F021ZWB",
-      "name": "1) 현금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F022ZTB",
-      "name": "2) 결제성 예금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F022ZTB",
-      "name": "2) 결제성 예금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0221ZTB",
-      "name": "(1) 예금취급기관 결제성예금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0221ZTB",
-      "name": "(1) 예금취급기관 결제성예금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0222ZTB",
-      "name": "(2) 한은예수금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0222ZTB",
-      "name": "(2) 한은예수금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0223ZTB",
-      "name": "(3) 정부예금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F0223ZTB",
-      "name": "(3) 정부예금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F023TTB",
-      "name": "3) 비결제성 예금",
-      "cycle": "A",
-      "start": "2008",
-      "end": "2025",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "F023TTB",
-      "name": "3) 비결제성 예금",
-      "cycle": "Q",
-      "start": "2008Q4",
-      "end": "2026Q2",
-      "unit": "십억원"
-     }
-    ],
-    "281Y007": [
-     {
-      "grp": "계정항목",
-      "code": "300000",
-      "name": "합 계",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "300000",
-      "name": "합 계",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "301000",
-      "name": "1. 금과 SDRs",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "301000",
-      "name": "1. 금과 SDRs",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302000",
-      "name": "2. 현금통화와 예금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302000",
-      "name": "2. 현금통화와 예금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302010",
-      "name": "(1) 한은예수금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302010",
-      "name": "(1) 한은예수금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302020",
-      "name": "(2) 현금통화",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302020",
-      "name": "(2) 현금통화",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302030",
-      "name": "(3) 결제및단기저축성예금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302030",
-      "name": "(3) 결제및단기저축성예금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302040",
-      "name": "(4) 정부예금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302040",
-      "name": "(4) 정부예금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302050",
-      "name": "(5) 장기저축성예금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302050",
-      "name": "(5) 장기저축성예금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302060",
-      "name": "(6) 표지어음",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302060",
-      "name": "(6) 표지어음",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302070",
-      "name": "(7) 양도성예금증서",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302070",
-      "name": "(7) 양도성예금증서",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302080",
-      "name": "(8) 환매조건부채권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302080",
-      "name": "(8) 환매조건부채권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302090",
-      "name": "(9) 금전신탁",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302090",
-      "name": "(9) 금전신탁",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302100",
-      "name": "(10) 기타예금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "302100",
-      "name": "(10) 기타예금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "303000",
-      "name": "3. 보험및연금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "303000",
-      "name": "3. 보험및연금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304000",
-      "name": "4. 채권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304000",
-      "name": "4. 채권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304010",
-      "name": "(1) 국채",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304010",
-      "name": "(1) 국채",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304020",
-      "name": "(2) 금융채",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304020",
-      "name": "(2) 금융채",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304030",
-      "name": "(3) 기업어음",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304030",
-      "name": "(3) 기업어음",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304040",
-      "name": "(4) 공공채권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304040",
-      "name": "(4) 공공채권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304050",
-      "name": "(5) 회사채",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304050",
-      "name": "(5) 회사채",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304060",
-      "name": "(6) 특수채권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304060",
-      "name": "(6) 특수채권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304070",
-      "name": "(7) 해외증권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304070",
-      "name": "(7) 해외증권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304080",
-      "name": "(8) 수익증권",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "304080",
-      "name": "(8) 수익증권",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305000",
-      "name": "5. 대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305000",
-      "name": "5. 대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305010",
-      "name": "(1) 한은대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305010",
-      "name": "(1) 한은대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305020",
-      "name": "(2) 예금취급기관대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305020",
-      "name": "(2) 예금취급기관대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305030",
-      "name": "(3) 보험대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305030",
-      "name": "(3) 보험대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305040",
-      "name": "(4) 여신전문기관대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305040",
-      "name": "(4) 여신전문기관대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305050",
-      "name": "(5) 공적금융대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305050",
-      "name": "(5) 공적금융대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305060",
-      "name": "(6) 기타대출금",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "305060",
-      "name": "(6) 기타대출금",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "306000",
-      "name": "6. 정부융자",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "306000",
-      "name": "6. 정부융자",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307000",
-      "name": "7. 주식 및 출자지분",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307000",
-      "name": "7. 주식 및 출자지분",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307100",
-      "name": "(1) 주식",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307100",
-      "name": "(1) 주식",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307300",
-      "name": "(2) 출자지분",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "307300",
-      "name": "(2) 출자지분",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "308000",
-      "name": "8. 파생금융상품",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "308000",
-      "name": "8. 파생금융상품",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "309000",
-      "name": "9. 상거래신용",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "309000",
-      "name": "9. 상거래신용",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "310000",
-      "name": "10. 외환보유액",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "310000",
-      "name": "10. 외환보유액",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "311000",
-      "name": "11. 직접투자",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "311000",
-      "name": "11. 직접투자",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "312000",
-      "name": "12. 콜론·콜머니",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "312000",
-      "name": "12. 콜론·콜머니",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "313000",
-      "name": "13. 기타대외채권채무",
-      "cycle": "A",
-      "start": "2002",
-      "end": "2013",
-      "unit": "십억원"
-     },
-     {
-      "grp": "계정항목",
-      "code": "313000",
-      "name": "13. 기타대외채권채무",
-      "cycle": "Q",
-      "start": "2002Q4",
-      "end": "2013Q4",
-      "unit": "십억원"
      }
     ]
    }
