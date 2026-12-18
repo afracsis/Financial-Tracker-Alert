@@ -61,6 +61,19 @@ ECOS_SERIES = [
     {"stat": "901Y014", "item": "1100000",   "cycle": "M", "label": "KOSPI 배당수익률",        "group": "equity"},
     {"stat": "901Y014", "item": "1090000",   "cycle": "M", "label": "KOSPI 상장주식 회전율",   "group": "equity"},
     {"stat": "901Y014", "item": "1040000",   "cycle": "A", "label": "KOSPI 시가총액 (연간)",   "group": "equity", "start": "1984"},
+    # 2026-12-18 부채 부담 후보 (PR #64 목록에서 찾은 코드, 다차원 표는 항목 순서 두 가지 시도)
+    {"stat": "901Y054", "item": "MO3AB/AB", "cycle": "M", "label": "은행 가계대출 연체율 (1일+)", "group": "burden", "start": "200001"},
+    {"stat": "901Y054", "item": "AB/MO3AB", "cycle": "M", "label": "은행 가계대출 연체율 (순서B)", "group": "burden", "start": "200001"},
+    {"stat": "901Y054", "item": "MO3AC/AB", "cycle": "M", "label": "은행 신용카드대출 연체율", "group": "burden", "start": "200001"},
+    {"stat": "901Y054", "item": "MO3AA/AB", "cycle": "M", "label": "은행 기업대출 연체율",     "group": "burden", "start": "200001"},
+    {"stat": "901Y054", "item": "MO3AB/AB", "cycle": "A", "label": "은행 가계대출 연체율 (연간)", "group": "burden", "start": "1998"},
+    {"stat": "121Y006", "item": "BECBLA03",   "cycle": "M", "label": "가계대출 금리 (신규)",   "group": "burden", "start": "199601"},
+    {"stat": "121Y006", "item": "BECBLA0302", "cycle": "M", "label": "주담대 금리 (신규)",     "group": "burden", "start": "200101"},
+    {"stat": "121Y015", "item": "BECBLB0202", "cycle": "M", "label": "가계대출 금리 (잔액)",   "group": "burden", "start": "200101"},
+    {"stat": "151Y002", "item": "11A0000",    "cycle": "M", "label": "비은행 가계대출 잔액",   "group": "burden", "start": "200301"},
+    {"stat": "151Y002", "item": "1111000",    "cycle": "M", "label": "예금은행 가계대출 잔액", "group": "burden", "start": "200301"},
+    {"stat": "151Y001", "item": "11A0000",    "cycle": "Q", "label": "비은행 가계대출 (분기)", "group": "burden", "start": "2002Q1"},
+    {"stat": "141Y005", "item": "R5AB00/X00", "cycle": "M", "label": "지역별 가계 연체율 전국 (1M+)", "group": "burden", "start": "201901"},
 ]
 
 
@@ -388,19 +401,22 @@ def _bis_dsr(http_get) -> dict:
 
 
 def _ecos_burden(http_get, key: str, table_rows: list) -> dict:
-    """새 키워드에 걸린 ECOS 통계표와 그 항목 목록(최대 16개 표, 표당 80개 항목)."""
+    """새 키워드에 걸린 ECOS 통계표와 그 항목 목록(최대 16개 표, 자금순환·서베이·카드 우선, 연간 제외)."""
     hits = [r for r in table_rows if any(k in (r.get("STAT_NAME") or "") for k in ECOS_KW2)]
     res = {"matches": [{"id": r.get("STAT_CODE"), "name": r.get("STAT_NAME"), "cycle": r.get("CYCLE"),
                         "searchable": r.get("SRCH_YN")} for r in hits]}
     items = {}
-    for r in [h for h in hits if h.get("SRCH_YN") == "Y"][:16]:
+    want = ["281Y002", "514Y001", "514Y002", "601Y003"]
+    srch = [h for h in hits if h.get("SRCH_YN") == "Y"]
+    srch = [h for h in srch if h.get("STAT_CODE") in want] + [h for h in srch if h.get("STAT_CODE") not in want]
+    for r in srch[:16]:
         stat = r.get("STAT_CODE")
         body = _get(http_get, f"https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/300/{stat}", 60)
         try:
             rows = (json.loads(body or "{}").get("StatisticItemList") or {}).get("row") or []
             items[stat] = [{"grp": x.get("GRP_NAME"), "code": x.get("ITEM_CODE"), "name": x.get("ITEM_NAME"),
                             "cycle": x.get("CYCLE"), "start": x.get("START_TIME"), "end": x.get("END_TIME"),
-                            "unit": x.get("UNIT_NAME")} for x in rows][:80]
+                            "unit": x.get("UNIT_NAME")} for x in rows if x.get("CYCLE") != "A"][:300]
         except Exception as exc:  # noqa: BLE001
             items[stat] = [{"error": str(exc)[:120]}]
     res["items"] = items
