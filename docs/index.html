@@ -1842,7 +1842,7 @@ async function loadKorea() {
             step('① 쌓임', '가계신용 / GDP (BIS)', fv(n.stack, 1, '%'), meta(n.stack, '%p', 1), cls(n.stack)) +
             step('② 부담', '가계 DSR (BIS) · 대출금리', fv(n.burden, 1, '%'), meta(n.burden, '%p', 1) + `<br>가계 신규금리 ${fv(n.rate, 2, '%')} ${arrow(n.rate.chg1y)} ${sg(n.rate.chg1y, 2)}%p`, cls(n.burden)) +
             step('③ 조임', '서베이 가계 신용위험', n.tighten && n.tighten.value != null ? sg(n.tighten.value, 0) : '—',
-                 `＋면 은행이 위험 증가로 봄 · ${pc(n.tighten)} · ${ym(n.tighten)}<br>대출태도 ${n.attitude && n.attitude.value != null ? sg(n.attitude.value, 0) : '—'} (－면 조임)`, n.tighten && n.tighten.value > 0 ? 'up' : 'dn') +
+                 `＋면 은행이 위험 증가로 봄 · ${pc(n.tighten)} · ${ym(n.tighten)}<br><span style="color:#94a3b8;">참고 고점: 2003 카드사태 +44 · 2022~23 금리 급등 +39</span><br>대출태도 ${n.attitude && n.attitude.value != null ? sg(n.attitude.value, 0) : '—'} (－면 조임)`, n.tighten && n.tighten.value > 0 ? 'up' : 'dn') +
             step('④ 연체', '은행 가계대출 연체율', fv(n.arrears, 2, '%'), meta(n.arrears, '%p', 2) + `<br>카드 ${fv(n.arr_card, 2, '%')} ${arrow(n.arr_card.chg1y)} · 기업 ${fv(n.arr_corp, 2, '%')} ${arrow(n.arr_corp.chg1y)}`, cls(n.arrears));
         document.getElementById('kr-bd-verdict').innerHTML =
             `<div style="font-size:14px;font-weight:800;color:#0f172a;">→ ${F.name}</div><div style="margin-top:2px;color:#475569;">${F.text}</div>`
