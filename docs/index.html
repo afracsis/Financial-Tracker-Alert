@@ -1455,6 +1455,24 @@
     <div class="nyfed-card liq-chart"><div class="liq-k">한국판 버핏지표 (%) · 월간 (선) + 연간 1984~ (점)</div><div id="kr-ch-buff" style="height:250px;"></div></div>
     <div class="nyfed-card liq-chart"><div class="liq-k">KOSPI PER (배, 왼쪽) · 배당수익률 (%, 오른쪽)</div><div id="kr-ch-per" style="height:250px;"></div></div>
 </div>
+<h3 class="liq-h">①-2 버핏지표 읽는 틀 · 시장이 큰 건 가격 때문인가, 이익 때문인가</h3>
+<div class="nyfed-card" style="margin-bottom:14px;">
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;">
+        <div style="flex:1 1 320px;">
+            <div class="liq-k">버핏지표 = PER × 상장사 이익/GDP</div>
+            <div id="kr-fr-eq" style="font-size:15px;font-weight:700;color:#1e293b;margin:6px 0 4px;">—</div>
+            <div class="liq-sub" style="line-height:1.6;">이익은 시총 ÷ PER 로 역산(최근 12개월 실적). 정규화 PER = 시총 ÷ 최근 5년 평균 이익(한국판 CAPE). 높음/낮음 = 각 지표 자기 이력 70%ile 이상 / 30%ile 이하.</div>
+            <div id="kr-fr-verdict" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px;"></div>
+        </div>
+        <div style="flex:1 1 420px;">
+            <table id="kr-fr-table" style="width:100%;border-collapse:collapse;font-size:12px;"></table>
+        </div>
+    </div>
+</div>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">상장사 이익 / 명목 GDP (%) · 버핏 ÷ PER</div><div id="kr-ch-eg" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">현재 PER vs 정규화 PER (5년 평균 이익 기준, 배)</div><div id="kr-ch-cape" style="height:240px;"></div></div>
+</div>
 <h3 class="liq-h">② 부동산 · 전국과 서울을 나눠서</h3>
 <div class="liq-row2">
     <div class="nyfed-card liq-chart"><div class="liq-k">아파트 매매가격지수 · 전국 vs 서울</div><div id="kr-ch-px" style="height:250px;"></div></div>
@@ -1761,6 +1779,27 @@ async function loadKorea() {
     const S = '#2563eb', N = '#94a3b8';
     Plotly.newPlot('kr-ch-buff', [tr(H.buff, '월간', '#7c3aed'), tr(H.buff_a, '연간', '#c4b5fd', { mode: 'markers', marker: { color: '#a78bfa', size: 5 } })], L(), cfg);
     Plotly.newPlot('kr-ch-per', [tr(H.per, 'PER', '#0f172a'), tr(H.dy, '배당수익률', '#f59e0b', { yaxis: 'y2', line: { color: '#f59e0b', width: 1.5 } })], L({ yaxis2: y2 }), cfg);
+    const FR = d.equity_frame;
+    if (FR && FR.now) {
+        const n = FR.now, pv = x => x && x.pct != null ? `${x.pct.toFixed(0)}%ile` : '';
+        const LC = { '높음': '#b91c1c', '낮음': '#15803d', '중간': '#b45309' };
+        const tag = x => x && x.lv ? `<span style="color:${LC[x.lv] || '#475569'};font-weight:700;">${x.lv}</span>` : '—';
+        document.getElementById('kr-fr-eq').innerHTML =
+            `${nf(n.buffett.value, 0)}% = ${nf(n.per.value, 1)}배 × ${nf(n.earn_gdp.value, 1)}% <span style="font-size:11px;color:#94a3b8;font-weight:400;">(${(n.per.date || '').slice(0, 7)})</span>`;
+        const cur = (FR.rows || []).find(r => r.key === FR.current);
+        document.getElementById('kr-fr-verdict').innerHTML =
+            `<div>버핏 ${tag(n.buffett)} <span class="r" style="color:#94a3b8;">${pv(n.buffett)}</span> · 현재 PER ${tag(n.per)} <span style="color:#94a3b8;">${pv(n.per)}</span> · 정규화 PER ${nf(n.cape5.value, 1)}배 ${tag(n.cape5)} <span style="color:#94a3b8;">${pv(n.cape5)} (${n.cape5.since}~)</span></div>`
+            + `<div style="margin-top:6px;font-size:14px;font-weight:800;color:#0f172a;">→ ${cur ? cur.name : '판정 보류 (혼재)'}</div>`
+            + (cur ? `<div style="margin-top:2px;color:#475569;">${cur.text}</div>` : '')
+            + `<div style="margin-top:6px;color:#64748b;">이익/GDP ${nf(n.earn_gdp.value, 1)}% (${pv(n.earn_gdp)}) · 이익이 평균으로 돌아오면 현재 PER 은 약 ${nf(n.cape5.value, 0)}배 수준</div>`;
+        document.getElementById('kr-fr-table').innerHTML =
+            `<tr style="color:#64748b;text-align:left;"><th style="padding:6px;">버핏</th><th>현재 PER</th><th>정규화 PER</th><th>해석</th></tr>`
+            + FR.rows.map(r => `<tr style="border-top:1px solid #eef2f7;${r.key === FR.current ? 'background:#fef3c7;font-weight:700;' : 'color:#64748b;'}">`
+                + `<td style="padding:7px 6px;">${r.b}</td><td>${r.p}</td><td>${r.c}</td><td>${r.key === FR.current ? '◀ ' : ''}${r.name}</td></tr>`).join('');
+        const SR = FR.series || {};
+        Plotly.newPlot('kr-ch-eg', [tr(SR.earn_gdp, '이익/GDP', '#0d9488')], L(), cfg);
+        Plotly.newPlot('kr-ch-cape', [tr(H.per, '현재 PER', '#0f172a', { line: { color: '#0f172a', width: 1.6 } }), tr(SR.cape5, '정규화 PER (5년)', '#dc2626')], L(), cfg);
+    }
     Plotly.newPlot('kr-ch-px', [tr(H.px_seo, '서울', S), tr(H.px_nat, '전국', N)], L(), cfg);
     Plotly.newPlot('kr-ch-yoy', [tr(H.px_seo_yoy, '서울', S), tr(H.px_nat_yoy, '전국', N)], L({ shapes: peaks.concat([zero]) }), cfg);
     Plotly.newPlot('kr-ch-jr', [tr(H.jr_seo, '서울', S), tr(H.jr_nat, '전국', N)], L(), cfg);

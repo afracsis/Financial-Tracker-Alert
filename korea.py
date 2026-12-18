@@ -548,6 +548,57 @@ def _ser(series: dict, nd=2) -> list:
     return [[d.isoformat()[:10], round(v, nd)] for d, v in sorted(series.items())]
 
 
+def _equity_frame(mcap: dict, per: dict, buff: dict) -> dict:
+    """버핏지표 분해: 버핏 = PER × (상장사 이익 ÷ GDP). 이익은 시총 ÷ PER 로 역산(12개월 실적 기준).
+    정규화 PER(한국판 CAPE) = 시총 ÷ 최근 60개월 평균 이익(명목). '읽는 틀' 판정은 각 지표 자기 이력 백분위."""
+    ks = sorted(k for k in set(mcap) & set(per) if per[k] and per[k] > 0)
+    earn = {k: mcap[k] / per[k] for k in ks}
+    eg = {k: buff[k] / per[k] for k in ks if k in buff}
+    cape = {}
+    for i, k in enumerate(ks):
+        win = [earn[x] for x in ks[max(0, i - 59):i + 1]]
+        if len(win) >= 60:
+            cape[k] = mcap[k] / (sum(win) / len(win))
+
+    def lv(p):
+        return None if p is None else "높음" if p >= 70 else "낮음" if p <= 30 else "중간"
+
+    b_d, b_v = _last(buff)
+    p_d, p_v = _last(per)
+    c_d, c_v = _last(cape)
+    e_d, e_v = _last(eg)
+    bp, pp, cp, ep = _pct(buff, b_v), _pct(per, p_v), _pct(cape, c_v), _pct(eg, e_v)
+    B, P, Cc = lv(bp), lv(pp), lv(cp)
+    rows = [
+        {"key": "multiple", "b": "높음", "p": "높음", "c": "높음", "name": "전형적 거품 (멀티플 과열)",
+         "text": "이익보다 가격이 앞서 간 상태. 이익이 유지돼도 배수가 내려오면 조정"},
+        {"key": "peak_earn", "b": "높음", "p": "낮음", "c": "높음", "name": "이익 정점 의존형",
+         "text": "지금 이익 기준으론 싸지만 평균 이익 기준으론 비쌈. 위험은 이익이 평균으로 돌아오는 것"},
+        {"key": "structural", "b": "높음", "p": "낮음", "c": "낮음", "name": "구조적 이익 증가",
+         "text": "평균 이익 기준으로도 비싸지 않음. 이익 체질이 바뀌었을 가능성"},
+        {"key": "calm", "b": "중간·낮음", "p": "—", "c": "—", "name": "과열 신호 없음",
+         "text": "경제 규모 대비 시장이 크지 않음"},
+    ]
+    cur = None
+    if B in ("중간", "낮음"):
+        cur = "calm"
+    elif B == "높음":
+        for r in rows[:3]:
+            if P == r["p"] and Cc == r["c"]:
+                cur = r["key"]
+        if cur is None and Cc == "높음":
+            cur = "peak_earn" if P != "높음" else "multiple"
+    return {
+        "series": {"earn_gdp": _ser(eg, 1), "cape5": _ser(cape, 1), "earn": _ser(earn, 0)},
+        "now": {"buffett": {"date": b_d, "value": b_v and round(b_v, 1), "pct": bp, "lv": B},
+                "per": {"date": p_d, "value": p_v, "pct": pp, "lv": P},
+                "cape5": {"date": c_d, "value": c_v and round(c_v, 1), "pct": cp, "lv": Cc,
+                          "since": min(cape).isoformat()[:7] if cape else None},
+                "earn_gdp": {"date": e_d, "value": e_v and round(e_v, 1), "pct": ep}},
+        "rows": rows, "current": cur,
+    }
+
+
 def build_korea(get_fred, http_get, env=os.environ) -> dict:
     ek = env.get("ECOS_API_KEY", "").strip()
     rk = env.get("REB_API_KEY", "").strip()
@@ -697,6 +748,7 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
             notes = [n.replace(kk, "***") for n in notes]
     return {
         "generated": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "equity_frame": _equity_frame(S.get("mcap_m", {}), S.get("per", {}), buff),
         "cards": cards, "badges": badges, "charts": charts,
         "bands": {"hot": [["2007-06-01", "2008-09-30"], ["2021-01-01", "2021-12-31"]],
                   "cool": [["2008-10-01", "2009-06-30"], ["2022-06-01", "2023-06-30"]]},
