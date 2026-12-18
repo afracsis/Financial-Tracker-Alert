@@ -345,7 +345,13 @@
         .kr-title { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; font-weight:700; }
         .kr-line { display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:5px 0; border-top:1px dashed #eef2f7; }
         .kr-line .r { color:#64748b; font-size:11px; margin-left:6px; }
-        @media (max-width: 900px) { .kr-row3 { grid-template-columns:1fr; } }
+        .kr-chain { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+        .kr-step { position:relative; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; background:#fff; }
+        .kr-step:not(:last-child)::after { content:'→'; position:absolute; right:-11px; top:38%; color:#94a3b8; font-weight:700; }
+        .kr-step .t { font-size:12px; font-weight:800; color:#0f172a; } .kr-step .s { font-size:11px; color:#64748b; margin-top:1px; }
+        .kr-step .v { font-size:20px; font-weight:800; margin-top:6px; color:#1e293b; } .kr-step .m { font-size:11px; color:#64748b; margin-top:2px; line-height:1.5; }
+        .kr-step.up { border-color:#fca5a5; background:#fff7f7; } .kr-step.dn { border-color:#bbf7d0; background:#f7fef9; }
+        @media (max-width: 900px) { .kr-row3, .kr-chain { grid-template-columns:1fr; } .kr-step::after { display:none; } }
         .nyfed-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
@@ -1486,6 +1492,21 @@
     <div class="nyfed-card liq-chart"><div class="liq-k">회사채 AA− − 국고채 3년 (%p, 주간)</div><div id="kr-ch-spr" style="height:250px;"></div></div>
     <div class="nyfed-card liq-chart" style="grid-column:1 / -1;"><div class="liq-k">주택관련대출 · 예금은행 전세자금대출 전년비 (%)</div><div id="kr-ch-loan" style="height:220px;"></div></div>
 </div>
+<h3 class="liq-h">④ 부채 부담 읽는 틀 · 쌓인 빚이 갚기 어려운 빚으로 바뀌고 있나</h3>
+<div class="nyfed-card" style="margin-bottom:14px;">
+    <div class="liq-sub" style="margin-bottom:10px;">빚 문제는 보통 <b>쌓임 → 부담 → 조임 → 연체</b> 순서로 번집니다. 각 칸의 화살표는 1년 전 대비 방향, %ile 은 자기 이력 기준입니다. 관찰용이며 점수에 넣지 않습니다.</div>
+    <div id="kr-bd-chain" class="kr-chain"></div>
+    <div id="kr-bd-verdict" style="margin-top:12px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px;"></div>
+    <div id="kr-bd-extra" style="margin-top:10px;"></div>
+</div>
+<div class="liq-row2">
+    <div class="nyfed-card liq-chart"><div class="liq-k">부채상환비율 DSR (%, BIS 분기) · 소득 중 원리금으로 나가는 몫</div><div id="kr-ch-dsr" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">예금은행 대출금리 (연%) · 가계 신규 · 주담대 신규 · 가계 잔액</div><div id="kr-ch-rate" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">대출행태서베이 · 가계 신용위험 (＋ 위험 증가) · 대출태도 (＋ 완화)</div><div id="kr-ch-svy" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">은행 연체율 (%, 1일 이상) · 가계 · 신용카드 · 기업 (연간 1998~ 점)</div><div id="kr-ch-arr" style="height:240px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">비은행 비중 (%) · 가계대출 중 저축은행·상호금융 등</div><div id="kr-ch-nb" style="height:220px;"></div></div>
+    <div class="nyfed-card liq-chart"><div class="liq-k">가계 금융부채 / 금융자산 (%) · 주식·펀드 / 금융자산 (%, 자금순환)</div><div id="kr-ch-fof" style="height:220px;"></div></div>
+</div>
 </main>
 </div>
 
@@ -1809,6 +1830,39 @@ async function loadKorea() {
         tr(H.unsold_nat, '미분양 전국', '#dc2626', { yaxis: 'y2', line: { color: '#dc2626', width: 1.8 } })], L({ barmode: 'overlay', yaxis2: y2 }), cfg);
     Plotly.newPlot('kr-ch-bis', [tr(H.bis_hh, '가계', '#db2777'), tr(H.bis_corp, '기업', '#0891b2')], L(), cfg);
     Plotly.newPlot('kr-ch-spr', [tr(H.spread, 'AA− − 국고3년', '#ea580c', { line: { color: '#ea580c', width: 1.6 } })], L(), cfg);
+    const BU = d.burden;
+    if (BU && BU.frame) {
+        const F = BU.frame, n = F.now, X = BU.extra || {}, G = BU.charts || {};
+        const arrow = c => c == null ? '' : c > 0 ? '<span style="color:#b91c1c;">▲</span>' : c < 0 ? '<span style="color:#15803d;">▼</span>' : '■';
+        const meta = (x, unit, nd) => x && x.value != null ? `${arrow(x.chg1y)} 1년 ${sg(x.chg1y, nd)}${unit} · ${pc(x)} · ${ym(x)}` : '데이터 없음';
+        const cls = x => x && x.chg1y != null ? (x.chg1y > 0 ? 'up' : x.chg1y < 0 ? 'dn' : '') : '';
+        const step = (t, s, val, m, c) => `<div class="kr-step ${c}"><div class="t">${t}</div><div class="s">${s}</div><div class="v">${val}</div><div class="m">${m}</div></div>`;
+        const fv = (x, nd, u) => x && x.value != null ? `${nf(x.value, nd)}${u}` : '—';
+        document.getElementById('kr-bd-chain').innerHTML =
+            step('① 쌓임', '가계신용 / GDP (BIS)', fv(n.stack, 1, '%'), meta(n.stack, '%p', 1), cls(n.stack)) +
+            step('② 부담', '가계 DSR (BIS) · 대출금리', fv(n.burden, 1, '%'), meta(n.burden, '%p', 1) + `<br>가계 신규금리 ${fv(n.rate, 2, '%')} ${arrow(n.rate.chg1y)} ${sg(n.rate.chg1y, 2)}%p`, cls(n.burden)) +
+            step('③ 조임', '서베이 가계 신용위험', n.tighten && n.tighten.value != null ? sg(n.tighten.value, 0) : '—',
+                 `＋면 은행이 위험 증가로 봄 · ${pc(n.tighten)} · ${ym(n.tighten)}<br>대출태도 ${n.attitude && n.attitude.value != null ? sg(n.attitude.value, 0) : '—'} (－면 조임)`, n.tighten && n.tighten.value > 0 ? 'up' : 'dn') +
+            step('④ 연체', '은행 가계대출 연체율', fv(n.arrears, 2, '%'), meta(n.arrears, '%p', 2) + `<br>카드 ${fv(n.arr_card, 2, '%')} ${arrow(n.arr_card.chg1y)} · 기업 ${fv(n.arr_corp, 2, '%')} ${arrow(n.arr_corp.chg1y)}`, cls(n.arrears));
+        document.getElementById('kr-bd-verdict').innerHTML =
+            `<div style="font-size:14px;font-weight:800;color:#0f172a;">→ ${F.name}</div><div style="margin-top:2px;color:#475569;">${F.text}</div>`
+            + `<div style="margin-top:6px;color:#64748b;font-size:12px;">근거: ${(F.why || []).join(' · ')}</div>`;
+        document.getElementById('kr-bd-extra').innerHTML =
+            line('비은행 비중 (가계대출 중 저축은행·상호금융 등)', fv(X.nb_share, 1, '%'), `${pc(X.nb_share)} · 높아지면 취약 차주로 이동`) +
+            line('가계 금융부채 / 금융자산 (자금순환)', fv(X.hh_lev, 1, '%'), `${pc(X.hh_lev)} · ${ym(X.hh_lev)}`) +
+            line('가계 주식·펀드 / 금융자산 (자금순환)', fv(X.hh_eq, 1, '%'), `${pc(X.hh_eq)} · 주식 쏠림 정도`);
+        Plotly.newPlot('kr-ch-dsr', [tr(G.dsr_hh, '가계', '#db2777'), tr(G.dsr_pnfs, '민간', '#64748b', { line: { color: '#64748b', width: 1.4, dash: 'dot' } }),
+            tr(G.dsr_corp, '기업 (오른쪽)', '#0891b2', { yaxis: 'y2', line: { color: '#0891b2', width: 1.5 } })], L({ yaxis2: y2 }), cfg);
+        Plotly.newPlot('kr-ch-rate', [tr(G.rate_hh_new, '가계 신규', '#be123c'), tr(G.rate_mort_new, '주담대 신규', '#f59e0b', { line: { color: '#f59e0b', width: 1.5 } }),
+            tr(G.rate_hh_bal, '가계 잔액', '#64748b', { line: { color: '#64748b', width: 1.5, dash: 'dot' } })], L(), cfg);
+        Plotly.newPlot('kr-ch-svy', [tr(G.svy_risk_hh, '가계 신용위험', '#dc2626', { mode: 'lines+markers', marker: { size: 3 } }),
+            tr(G.svy_att_hh, '가계 대출태도', '#2563eb', { mode: 'lines+markers', marker: { size: 3 }, line: { color: '#2563eb', width: 1.5 } })], L({ shapes: peaks.concat([zero]) }), cfg);
+        Plotly.newPlot('kr-ch-arr', [tr(G.arr_hh, '가계', '#db2777'), tr(G.arr_card, '신용카드', '#7c3aed', { line: { color: '#7c3aed', width: 1.5 } }),
+            tr(G.arr_corp, '기업', '#0891b2', { line: { color: '#0891b2', width: 1.5 } }),
+            tr(G.arr_hh_a, '가계 (연말)', '#f9a8d4', { mode: 'markers', marker: { color: '#f472b6', size: 5 } })], L(), cfg);
+        Plotly.newPlot('kr-ch-nb', [tr(G.nb_share, '비은행 비중', '#a16207')], L(), cfg);
+        Plotly.newPlot('kr-ch-fof', [tr(G.hh_lev, '금융부채/금융자산', '#be123c'), tr(G.hh_eq, '주식·펀드/금융자산', '#0d9488', { line: { color: '#0d9488', width: 1.6 } })], L(), cfg);
+    }
     Plotly.newPlot('kr-ch-loan', [tr(H.mort_yoy, '주택관련대출', '#be123c'), tr(H.jeonse_loan_yoy, '전세자금대출', '#a16207', { line: { color: '#a16207', width: 1.6 } })], L({ shapes: peaks.concat([zero]) }), cfg);
 }
 
