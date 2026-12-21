@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T23:17:53+00:00",
+ "generated": "2026-12-21T23:35:04+00:00",
  "window_days": 90,
  "rows": [
   {
@@ -50,6 +50,19 @@
    "debt": false,
    "after_report": null,
    "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526447507/0001193125-26-447507-index.htm"
+  },
+  {
+   "symbol": "CRWV",
+   "name": "CoreWeave",
+   "filed": "2026-09-22",
+   "form": "8-K",
+   "labels": [
+    "주요 계약 체결",
+    "기타 주요 발표"
+   ],
+   "debt": false,
+   "after_report": null,
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000432/0001769628-26-000432-index.htm"
   }
  ],
  "status": {

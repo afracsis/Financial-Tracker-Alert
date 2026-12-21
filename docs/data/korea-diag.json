@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-21T22:08:50Z",
+ "generated": "2026-12-21T23:34:21Z",
  "stage": "1 · 데이터 점검 (화면·점수 없음)",
  "sources": {
   "fred": {
@@ -783,8 +783,8 @@
  },
  "catalog": {
   "rone": {
-   "scanned": 770,
-   "matches": 185
+   "scanned": null,
+   "matches": 0
   },
   "ecos_raw": "{\"StatisticTableList\":{\"list_total_count\":867,\"row\":[{\"P_STAT_CODE\":\"*\",\"STAT_CODE\":\"0000000001\",\"STAT_NAME\":\"1. 통화\\/금융\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_STAT_CODE\":\"0000000001\",\"STAT_CODE\":\"0000000620\",\"STAT_NAME\":\"1.1. 통화\\/유동성(신지표)\",\"CYCLE\":null,\"SRCH_YN\":\"N\",\"ORG_NAME\":null},{\"P_ST",
   "ecos": {
