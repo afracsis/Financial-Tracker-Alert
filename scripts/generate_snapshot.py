@@ -159,13 +159,16 @@ except Exception as exc:
     log.error(f"  ✗ korea-diag.json 오류: {exc}")
 
 
-# ── SEC EDGAR 접속 점검 (docs/data/sec-diag.json, 점수·화면 미반영) ──
+# ── SEC EDGAR 공시 (sec-diag.json 점검, sec-filings.json 카드 메모, 점수 미반영) ──
 def _write_sec_diag() -> None:
     import sec_check
     data = sec_check.build_sec_diag()
     path = OUT_DIR / 'sec-diag.json'
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     log.info(f"  ✓ sec-diag.json · {data['summary']}")
+    filings = sec_check.build_sec_filings(data)
+    (OUT_DIR / 'sec-filings.json').write_text(json.dumps(filings, ensure_ascii=False, indent=1), encoding='utf-8')
+    log.info(f"  ✓ sec-filings.json · {len(filings['rows'])}건")
 
 
 try:

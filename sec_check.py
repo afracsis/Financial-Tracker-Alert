@@ -45,7 +45,55 @@ def _get(url: str, ua: str) -> tuple[dict, dict | None]:
         return {"http": None, "error": f"{type(exc).__name__}: {exc}"[:200]}, None
 
 
-def recent_filings(sub: dict, limit: int = 8) -> list[dict]:
+# ── 카드 메모용 공시 (docs/data/sec-filings.json) ─────────────────
+# 8-K 항목 번호 → 화면 문구. 신용과 관련이 적은 항목(2.02 실적, 5.07 주총, 7.01 설명자료)은
+# 단독이면 메모에서 뺀다. 문구는 항목 분류일 뿐 공시 내용의 요약이 아니다.
+CREDIT_ITEMS = {
+    "2.03": "신규 차입·채무 발생",
+    "2.04": "조기상환·채무 가속 사유",
+    "1.03": "파산·법정관리",
+    "3.01": "상장 유지 요건 통지",
+    "1.01": "주요 계약 체결",
+    "1.02": "주요 계약 종료",
+    "8.01": "기타 주요 발표",
+}
+DEBT_ITEMS = {"2.03", "2.04", "1.03"}
+PERIODIC_FORMS = {"10-Q", "10-K", "20-F"}
+NAMES = {"ORCL": "Oracle", "CRWV": "CoreWeave", "NBIS": "Nebius"}
+WINDOW_DAYS = 90
+
+
+def filing_url(cik: int, accn: str) -> str:
+    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{accn.replace('-', '')}/{accn}-index.htm"
+
+
+def build_sec_filings(diag: dict, today: date | None = None) -> dict:
+    """접속 결과(sec-diag)에서 최근 90일의 신용 관련 공시만 골라 화면용으로 만든다."""
+    today = today or date.today()
+    cutoff = (today - timedelta(days=WINDOW_DAYS)).isoformat()
+    rows, status = [], {}
+    for tk, c in diag["companies"].items():
+        filings = c["filings"]
+        periodic = max((f["filed"] for f in filings if f["form"] in PERIODIC_FORMS), default=None)
+        status[tk] = {"name": NAMES[tk], "ok": c["submissions"].get("http") == 200,
+                      "last_filed": max((f["filed"] for f in filings), default=None),
+                      "last_form": filings[0]["form"] if filings else None}
+        for f in filings:
+            items = [i for i in (f["items"] or "").split(",") if i in CREDIT_ITEMS]
+            if f["form"] != "8-K" or not items or f["filed"] < cutoff:
+                continue
+            items.sort(key=list(CREDIT_ITEMS).index)
+            debt = any(i in DEBT_ITEMS for i in items)
+            rows.append({"symbol": tk, "name": NAMES[tk], "filed": f["filed"], "form": f["form"],
+                         "labels": [CREDIT_ITEMS[i] for i in items], "debt": debt,
+                         # 마지막 정기보고서 뒤에 나온 차입 공시는 재무제표 부채에 아직 안 보인다
+                         "after_report": periodic if debt and periodic and f["filed"] > periodic else None,
+                         "url": filing_url(c["cik"], f["accn"])})
+    rows.sort(key=lambda r: (r["debt"], r["filed"]), reverse=True)   # 차입 공시를 맨 위로
+    return {"generated": diag["generated"], "window_days": WINDOW_DAYS, "rows": rows, "status": status}
+
+
+def recent_filings(sub: dict, limit: int = 40) -> list[dict]:
     r = (sub.get("filings") or {}).get("recent") or {}
     rows = zip(r.get("form", []), r.get("filingDate", []), r.get("items", []), r.get("accessionNumber", []))
     return [{"form": f, "filed": d, "items": i, "accn": a}
