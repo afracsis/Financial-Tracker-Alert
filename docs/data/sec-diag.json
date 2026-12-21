@@ -1,0 +1,462 @@
+{
+ "generated": "2026-12-21T23:17:53+00:00",
+ "user_agent": "default",
+ "summary": "6/7 성공",
+ "tickers": {
+  "http": 403,
+  "error": "Forbidden"
+ },
+ "companies": {
+  "ORCL": {
+   "cik": 1341439,
+   "cik_matches": null,
+   "name": "ORACLE CORP",
+   "submissions": {
+    "http": 200,
+    "bytes": 158819
+   },
+   "facts": {
+    "http": 200,
+    "bytes": 4016780
+   },
+   "filings": [
+    {
+     "form": "10-Q",
+     "filed": "2026-12-15",
+     "items": "",
+     "accn": "0001193125-26-497485"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-12-14",
+     "items": "2.02,8.01,9.01",
+     "accn": "0001193125-26-495937"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-11-20",
+     "items": "5.07",
+     "accn": "0001193125-26-470351"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-11-04",
+     "items": "8.01,9.01",
+     "accn": "0001193125-26-447507"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-10-28",
+     "items": "7.01,9.01",
+     "accn": "0001193125-26-435853"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-09-14",
+     "items": "8.01,9.01",
+     "accn": "0001193125-26-389753"
+    },
+    {
+     "form": "10-Q",
+     "filed": "2026-09-11",
+     "items": "",
+     "accn": "0001193125-26-389274"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-09-10",
+     "items": "2.02,8.01,9.01",
+     "accn": "0001193125-26-387905"
+    }
+   ],
+   "debt": [
+    {
+     "tag": "us-gaap:DebtInstrumentCarryingAmount",
+     "unit": "USD",
+     "value": 10000000000,
+     "end": "2026-11-30",
+     "filed": "2026-12-15",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:NotesPayableCurrent",
+     "unit": "USD",
+     "value": 9924000000,
+     "end": "2026-11-30",
+     "filed": "2026-12-15",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+     "unit": "USD",
+     "value": 854000000,
+     "end": "2026-11-30",
+     "filed": "2026-12-15",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet",
+     "unit": "USD",
+     "value": 49000000,
+     "end": "2026-11-30",
+     "filed": "2026-12-15",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:DebtInstrumentFaceAmount",
+     "unit": "USD",
+     "value": 130105000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:DebtLongtermAndShorttermCombinedAmount",
+     "unit": "USD",
+     "value": 129541000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermNotesPayable",
+     "unit": "USD",
+     "value": 122342000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+     "unit": "USD",
+     "value": 90250000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+     "unit": "USD",
+     "value": 10145000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+     "unit": "USD",
+     "value": 9750000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+     "unit": "USD",
+     "value": 7250000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+     "unit": "USD",
+     "value": 7210000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:DebtCurrent",
+     "unit": "USD",
+     "value": 7199000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+     "unit": "USD",
+     "value": 5500000000,
+     "end": "2026-05-31",
+     "filed": "2026-06-22",
+     "form": "10-K"
+    }
+   ]
+  },
+  "CRWV": {
+   "cik": 1769628,
+   "cik_matches": null,
+   "name": "CoreWeave, Inc.",
+   "submissions": {
+    "http": 200,
+    "bytes": 157071
+   },
+   "facts": {
+    "http": 200,
+    "bytes": 570469
+   },
+   "filings": [
+    {
+     "form": "8-K",
+     "filed": "2026-12-14",
+     "items": "1.01,2.03,7.01,9.01",
+     "accn": "0001769628-26-000496"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-12-09",
+     "items": "8.01,9.01",
+     "accn": "0001769628-26-000490"
+    },
+    {
+     "form": "10-Q",
+     "filed": "2026-11-12",
+     "items": "",
+     "accn": "0001769628-26-000465"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-11-10",
+     "items": "2.02,9.01",
+     "accn": "0001769628-26-000461"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-09-22",
+     "items": "1.01,3.02,8.01,9.01",
+     "accn": "0001769628-26-000432"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-09-17",
+     "items": "7.01,8.01,9.01",
+     "accn": "0001769628-26-000429"
+    },
+    {
+     "form": "10-Q",
+     "filed": "2026-08-12",
+     "items": "",
+     "accn": "0001769628-26-000366"
+    },
+    {
+     "form": "8-K",
+     "filed": "2026-08-11",
+     "items": "2.02,9.01",
+     "accn": "0001769628-26-000362"
+    }
+   ],
+   "debt": [
+    {
+     "tag": "us-gaap:DebtInstrumentCarryingAmount",
+     "unit": "USD",
+     "value": 47505000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+     "unit": "USD",
+     "value": 10974000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+     "unit": "USD",
+     "value": 5479000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+     "unit": "USD",
+     "value": 4727000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+     "unit": "USD",
+     "value": 4247000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalRemainderOfFiscalYear",
+     "unit": "USD",
+     "value": 2433000000,
+     "end": "2026-09-30",
+     "filed": "2026-11-12",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebt",
+     "unit": "USD",
+     "value": 24859000000,
+     "end": "2026-03-31",
+     "filed": "2026-05-08",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtNoncurrent",
+     "unit": "USD",
+     "value": 17312000000,
+     "end": "2026-03-31",
+     "filed": "2026-05-08",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtCurrent",
+     "unit": "USD",
+     "value": 7547000000,
+     "end": "2026-03-31",
+     "filed": "2026-05-08",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet",
+     "unit": "USD",
+     "value": 290000000,
+     "end": "2026-03-31",
+     "filed": "2026-05-08",
+     "form": "10-Q"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+     "unit": "USD",
+     "value": 4338000000,
+     "end": "2025-12-31",
+     "filed": "2026-03-02",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+     "unit": "USD",
+     "value": 2109000000,
+     "end": "2025-12-31",
+     "filed": "2026-03-02",
+     "form": "10-K"
+    },
+    {
+     "tag": "us-gaap:AvailableForSaleSecuritiesDebtSecuritiesNoncurrent",
+     "unit": "USD",
+     "value": 0,
+     "end": "2025-12-31",
+     "filed": "2026-03-02",
+     "form": "10-K"
+    }
+   ]
+  },
+  "NBIS": {
+   "cik": 1513845,
+   "cik_matches": null,
+   "name": "Nebius Group N.V.",
+   "submissions": {
+    "http": 200,
+    "bytes": 85802
+   },
+   "facts": {
+    "http": 200,
+    "bytes": 1568737
+   },
+   "filings": [
+    {
+     "form": "6-K",
+     "filed": "2026-11-12",
+     "items": "",
+     "accn": "0001104659-26-126238"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-11-12",
+     "items": "",
+     "accn": "0001104659-26-126008"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-10-22",
+     "items": "",
+     "accn": "0001104659-26-117978"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-10-01",
+     "items": "",
+     "accn": "0001104659-26-112824"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-09-08",
+     "items": "",
+     "accn": "0001104659-26-105749"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-08-26",
+     "items": "",
+     "accn": "0001104659-26-101076"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-08-24",
+     "items": "",
+     "accn": "0001104659-26-100347"
+    },
+    {
+     "form": "6-K",
+     "filed": "2026-08-20",
+     "items": "",
+     "accn": "0001104659-26-098924"
+    }
+   ],
+   "debt": [
+    {
+     "tag": "us-gaap:DebtInstrumentCarryingAmount",
+     "unit": "USD",
+     "value": 4836800000,
+     "end": "2025-12-31",
+     "filed": "2026-04-30",
+     "form": "20-F"
+    },
+    {
+     "tag": "us-gaap:LongTermDebt",
+     "unit": "USD",
+     "value": 4103200000,
+     "end": "2025-12-31",
+     "filed": "2026-04-30",
+     "form": "20-F"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtNoncurrent",
+     "unit": "USD",
+     "value": 4103200000,
+     "end": "2025-12-31",
+     "filed": "2026-04-30",
+     "form": "20-F"
+    },
+    {
+     "tag": "us-gaap:DebtInstrumentUnamortizedDiscountPremiumNet",
+     "unit": "USD",
+     "value": 650400000,
+     "end": "2025-12-31",
+     "filed": "2026-04-30",
+     "form": "20-F"
+    },
+    {
+     "tag": "us-gaap:LongTermDebtCurrent",
+     "unit": "USD",
+     "value": 24500000,
+     "end": "2025-12-31",
+     "filed": "2026-04-30",
+     "form": "20-F"
+    }
+   ]
+  }
+ }
+}
