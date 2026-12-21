@@ -159,6 +159,21 @@ except Exception as exc:
     log.error(f"  ✗ korea-diag.json 오류: {exc}")
 
 
+# ── SEC EDGAR 접속 점검 (docs/data/sec-diag.json, 점수·화면 미반영) ──
+def _write_sec_diag() -> None:
+    import sec_check
+    data = sec_check.build_sec_diag()
+    path = OUT_DIR / 'sec-diag.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+    log.info(f"  ✓ sec-diag.json · {data['summary']}")
+
+
+try:
+    _write_sec_diag()
+except Exception as exc:
+    log.error(f"  ✗ sec-diag.json 오류: {exc}")
+
+
 # ── 🇰🇷 Korea 관찰 탭 (docs/data/korea.json, 점수 미반영) ──────────
 def _write_korea() -> None:
     import korea
