@@ -2366,6 +2366,7 @@ async function loadSignalDesk() {
     try {
         const res  = await fetch('./data/signal-desk.json');
         const data = await res.json();
+        try { _secFilings = await (await fetch('./data/sec-filings.json')).json(); } catch (e) { _secFilings = null; }
         renderSignalDesk(data);
         signalDeskLoaded = true;
     } catch(e) {
@@ -2726,6 +2727,39 @@ function fmtRefDate(d, freq) {
     return d;
 }
 
+// AI 신용 카드의 SEC 공시 메모 (점수 미반영). 문구는 8-K 항목 분류이며 내용 요약이 아니다.
+let _secFilings = null;
+function buildSecFilingsNote() {
+    const d = _secFilings;
+    if (!d || !Array.isArray(d.rows)) return '';
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const md  = s => { const [, m, dd] = s.split('-'); return `${+m}/${+dd}`; };
+    const st  = Object.values(d.status || {});
+    const late = (Date.now() - new Date(d.generated)) / 86400000 > 4;
+    const failed = st.filter(x => !x.ok).map(x => x.name);
+    const rows = d.rows.slice(0, 6).map(r => `
+        <div style="display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap;padding:5px 0;border-top:1px solid #e2e8f0;">
+          <span style="color:#64748b;min-width:36px;">${md(r.filed)}</span>
+          <strong style="color:#1e293b;min-width:70px;">${esc(r.name)}</strong>
+          <span style="flex:1;min-width:150px;color:${r.debt ? '#9a3412' : '#475569'};font-weight:${r.debt ? 700 : 400};">${r.labels.map(esc).join(' · ')}</span>
+          <a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:#2563eb;white-space:nowrap;">원문 ↗</a>
+          ${r.after_report ? `<div style="flex-basis:100%;color:#9a3412;font-size:10px;">↳ 최근 정기보고서(${md(r.after_report)} 제출)보다 나중에 나온 공시라 그 재무제표에는 없습니다.</div>` : ''}
+        </div>`).join('');
+    const quiet = st.filter(x => x.ok && !d.rows.some(r => r.name === x.name) && x.last_filed)
+        .map(x => x.last_form === '6-K' || x.last_form === '20-F'
+            ? `${esc(x.name)}: 외국 기업이라 항목 분류 없음 (최근 공시 ${md(x.last_filed)})`
+            : `${esc(x.name)}: 해당 공시 없음 (최근 공시 ${md(x.last_filed)})`);
+    return `<div style="font-size:11px;line-height:1.5;margin-bottom:6px;padding:8px 10px 6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:baseline;margin-bottom:5px;">
+          <strong style="color:#1e293b;">최근 차입·주요 공시</strong>
+          <span style="font-size:10px;color:#64748b;">SEC · 최근 ${d.window_days}일 · 점수 미반영</span>
+          ${late ? '<span style="font-size:10px;color:#b45309;">⚠ 갱신 지연</span>' : ''}
+        </div>
+        ${rows || '<div style="color:#64748b;padding:4px 0;">해당하는 공시가 없습니다.</div>'}
+        <div style="font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:5px;">${[...quiet, 'SoftBank: SEC 공시 대상 아님'].join(' · ')}${failed.length ? ` · <span style="color:#b45309;">수집 실패: ${failed.map(esc).join(', ')}</span>` : ''}</div>
+    </div>`;
+}
+
 function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, ldsInfo) {
     const lm        = SD_LAYER_META[ind.layer] || { label:'?', color:'#a0aec0' };
     const tc        = SD_TIER_COLOR[ind.tier]  || '#a0aec0';
@@ -2805,6 +2839,7 @@ function buildIndicatorCard(key, ind, prev, week, interp, thresh, startOpen, lds
     </div>
     ${interpTxt ? `<div style="font-size:11px;color:#64748b;line-height:1.55;margin-bottom:6px;">${interpTxt}</div>` : ''}
     ${Array.isArray(ind.note) && ind.note.length ? `<div style="font-size:11px;color:#334155;line-height:1.6;margin-bottom:6px;padding:6px 8px;background:#f1f5f9;border-radius:6px;">${ind.note.map(n => `<div>· ${String(n).replace(/</g,'&lt;')}</div>`).join('')}</div>` : ''}
+    ${key === 'ai_credit' ? buildSecFilingsNote() : ''}
     ${threshHtml}
     ${ldsHtml}
     ${(() => { const s = IND_SOURCE[key]; const dt = ind.date ? ` · 기준일: ${fmtRefDate(ind.date, ind.freq)}` : ''; return s ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">📡 출처: ${s.src} · ${s.freq} 갱신${dt}</div>` : (dt ? `<div style="font-size:10px;color:#4a5568;margin-top:6px;">기준일: ${fmtRefDate(ind.date, ind.freq)}</div>` : ''); })()}

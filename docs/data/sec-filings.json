@@ -1,0 +1,88 @@
+{
+ "generated": "2026-12-21T23:35:04+00:00",
+ "window_days": 90,
+ "rows": [
+  {
+   "symbol": "CRWV",
+   "name": "CoreWeave",
+   "filed": "2026-12-14",
+   "form": "8-K",
+   "labels": [
+    "신규 차입·채무 발생",
+    "주요 계약 체결"
+   ],
+   "debt": true,
+   "after_report": "2026-11-12",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000496/0001769628-26-000496-index.htm"
+  },
+  {
+   "symbol": "ORCL",
+   "name": "Oracle",
+   "filed": "2026-12-14",
+   "form": "8-K",
+   "labels": [
+    "기타 주요 발표"
+   ],
+   "debt": false,
+   "after_report": null,
+   "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526495937/0001193125-26-495937-index.htm"
+  },
+  {
+   "symbol": "CRWV",
+   "name": "CoreWeave",
+   "filed": "2026-12-09",
+   "form": "8-K",
+   "labels": [
+    "기타 주요 발표"
+   ],
+   "debt": false,
+   "after_report": null,
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000490/0001769628-26-000490-index.htm"
+  },
+  {
+   "symbol": "ORCL",
+   "name": "Oracle",
+   "filed": "2026-11-04",
+   "form": "8-K",
+   "labels": [
+    "기타 주요 발표"
+   ],
+   "debt": false,
+   "after_report": null,
+   "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526447507/0001193125-26-447507-index.htm"
+  },
+  {
+   "symbol": "CRWV",
+   "name": "CoreWeave",
+   "filed": "2026-09-22",
+   "form": "8-K",
+   "labels": [
+    "주요 계약 체결",
+    "기타 주요 발표"
+   ],
+   "debt": false,
+   "after_report": null,
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000432/0001769628-26-000432-index.htm"
+  }
+ ],
+ "status": {
+  "ORCL": {
+   "name": "Oracle",
+   "ok": true,
+   "last_filed": "2026-12-15",
+   "last_form": "10-Q"
+  },
+  "CRWV": {
+   "name": "CoreWeave",
+   "ok": true,
+   "last_filed": "2026-12-14",
+   "last_form": "8-K"
+  },
+  "NBIS": {
+   "name": "Nebius",
+   "ok": true,
+   "last_filed": "2026-11-12",
+   "last_form": "6-K"
+  }
+ }
+}
