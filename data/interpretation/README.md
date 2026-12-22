@@ -1,6 +1,7 @@
 # Claude 해석 작성 절차
 
 Signal Desk 사이드바의 해석(`docs/data/interpretation.json`)을 쓰는 순서입니다. Claude 예약 작업이 따릅니다.
+작업은 대시보드 갱신(Actions)이 main 에서 끝날 때마다 불려 오고(시크릿 `CLAUDE_NOTE_TOKEN` 필요), 매일 07:48 KST 에 한 번 더 확인합니다. 매시간 확인은 하지 않습니다(TW님 요청 2026-12-22).
 이 작업이 main 에 직접 커밋할 수 있는 파일은 **`docs/data/interpretation.json` 하나뿐**입니다. 다른 파일을 고칠 일이 있으면 PR 로 올립니다.
 
 1. 최신 main 을 받는다. `python3 scripts/interpretation_brief.py --needed` 가 "최신"이면 아무것도 하지 않고 끝낸다.
