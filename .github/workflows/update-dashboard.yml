@@ -61,3 +61,26 @@ jobs:
             git commit -m "data: daily snapshot $(date -u +%Y-%m-%d)"
             git push
           fi
+
+      # main 실행이 끝나면 Claude 해석 예약 작업을 부른다. 토큰(시크릿)이 없으면 건너뛰고, 실패해도 데이터 갱신은 성공으로 둔다.
+      - name: Request Claude interpretation
+        if: github.ref == 'refs/heads/main'
+        env:
+          FIRE_TOKEN: ${{ secrets.CLAUDE_NOTE_TOKEN }}
+          FIRE_URL: https://api.anthropic.com/v1/claude_code/routines/trig_01Ek2N9rQ6U4jfxLKEwFcXKr/fire
+        run: |
+          if [ -z "$FIRE_TOKEN" ]; then
+            echo "::notice::CLAUDE_NOTE_TOKEN 이 없어 해석 요청을 건너뜁니다."
+            exit 0
+          fi
+          code=$(curl -sS -m 30 -o /dev/null -w '%{http_code}' -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d '{}') || true
+          if [ "$code" = "200" ]; then
+            echo "해석 요청 완료"
+          else
+            echo "::warning::해석 요청 실패 (HTTP ${code:-없음}). 다음 날 아침 예약 실행에서 다시 확인합니다."
+          fi
