@@ -238,7 +238,10 @@ def _update_score_history() -> None:
         'it_under': (sd.get('it') or {}).get('under'),
         'frag': (sd.get('fragility') or {}).get('value'),
         'lds': (sd.get('lds') or {}).get('composite'),
-        'snap': {k: {'value': v.get('value'), 'tier': v.get('tier')} for k, v in snap.items()},
+        'lds_ind': {k: v.get('lds') for k, v in ((sd.get('lds') or {}).get('individual') or {}).items()},
+        # pts(점수 기여)는 해석 브리프가 "무엇이 총점을 움직였나"를 나눌 때 쓴다
+        'snap': {k: {'value': v.get('value'), 'tier': v.get('tier'),
+                     **({'pts': v['pts']} if v.get('pts') is not None else {})} for k, v in snap.items()},
     }
     hist = [h for h in hist if h.get('date') != day] + [entry]
     hist.sort(key=lambda h: h.get('date') or '')
