@@ -92,6 +92,7 @@
 | #58·#59 | 🇰🇷 한국 데이터 점검 `korea.py` → `korea-diag.json` (FRED BIS·Yahoo·ECOS·R-ONE·KOSIS), 출처 코드 확정 | pykrx 는 Actions 에서 빈 응답 → 제외. ADR `2026-12-16-korea-tab-plan.md` |
 | (2단계) | 🇰🇷 Korea 관찰 탭 (점수 미반영): `korea.build_korea()` → `docs/data/korea.json`, Liquidity 다음 탭. 주식·부동산(전국/서울)·부채 카드 3개 + 차트 9개, 과열기/냉각기 배경 띠 | 배지는 상태 문구만. 게이지 점수화는 3단계 |
 | (12-22) | AI 신용 카드에 "최근 차입·주요 공시" 메모 (SEC EDGAR, 점수 미반영): `sec_check.py` → `sec-diag.json`·`sec-filings.json` | Oracle·CoreWeave 8-K 항목 분류, 90일. 부채 수치는 회사마다 태그가 달라 Yahoo 값을 대체하지 않음 |
+| (12-22) | Signal Desk 우측 "Claude 해석" 사이드바 (점수 미반영): 어제 마지막 업데이트와 지금을 비교한 해석 | 기준 `data/interpretation/guide.md`(TW님 추가 기준이 최우선), 절차 `data/interpretation/README.md` |
 
 ## 7. 코드 지도
 
@@ -113,6 +114,7 @@
   - IT 보강: days_in_stage, under_pct_1y, history. Regime 보강: trail 60일.
 - `docs/index.html`: 대시보드. `loadSignalDesk`, `renderIndicatorStatus`, `buildIndicatorCard`, `IND_SOURCE`, `updateRegimeMap`.
 - `liquidity.py` → `docs/data/liquidity.json` (`_write_liquidity()` in generate_snapshot). 화면 `pane-liquidity` / `loadLiquidity()`. 점수와 무관.
+- `scripts/interpretation_brief.py`: 해석용 비교 브리프, `--needed`(새 해석이 필요한지)·`--check`(형식·없는 숫자·행동 표현 검사). 해석은 Claude 예약 작업이 `docs/data/interpretation.json` 하나만 main 에 직접 커밋한다(TW님 승인 12-22). 화면은 `renderSignalNote()`, 1360px 이상 사이드바·미만은 맨 위 접이식. `score-history.json` 의 `snap[*].pts`·`lds_ind` 는 이 브리프용(12-22~).
 - `sec_check.py`: SEC EDGAR 접속(키 불필요) → `sec-filings.json`(카드 메모)·`sec-diag.json`(진단). 화면은 `buildSecFilingsNote()`. 문구는 8-K 항목 번호 분류이며 내용 요약이 아니다. `www.sec.gov` 는 연락처 없는 User-Agent 를 403 으로 막지만 쓰는 곳은 `data.sec.gov` 라 영향 없다. 막히면 `SEC_USER_AGENT` secret 과 워크플로 `env:` 한 줄을 추가한다.
 - `data/manual/ai_cds.csv`: `date,name,tenor,cds_bp,source`. name 은 CRWV/NBIS/ORCL/9984.T. 숫자만 받는다("400bp 초과"는 400 + source 에 설명).
 

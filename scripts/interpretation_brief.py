@@ -1,6 +1,7 @@
 """Signal Desk 해석용 브리프: 어제 마지막 업데이트와 지금을 비교한 사실만 모은다.
 
     python scripts/interpretation_brief.py            # 브리프 JSON 출력
+    python scripts/interpretation_brief.py --needed   # 점수가 새로 계산됐는데 해석이 없으면 "필요"
     python scripts/interpretation_brief.py --check    # docs/data/interpretation.json 검사
 
 Claude 는 이 출력과 data/interpretation/guide.md, materials/*.md 를 읽고
@@ -120,8 +121,14 @@ def check(doc: dict, brief: dict) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--needed", action="store_true")
     ap.add_argument("--prev-signal", help="어제 마지막 signal-desk.json (이력에 점수 기여가 없을 때만)")
     args = ap.parse_args()
+    if args.needed:
+        done = (_load("interpretation.json") or {}).get("based_on")
+        latest = _load("signal-desk.json")["calculated_at"]
+        print("최신" if done == latest else f"필요: 점수 {latest}, 해석 {done}")
+        return 0
     prev = json.loads(Path(args.prev_signal).read_text(encoding="utf-8")) if args.prev_signal else None
     brief = build_brief(prev)
     if not args.check:
