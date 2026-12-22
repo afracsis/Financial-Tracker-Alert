@@ -59,7 +59,14 @@ jobs:
             echo "변경된 데이터 없음 — 커밋 생략"
           else
             git commit -m "data: daily snapshot $(date -u +%Y-%m-%d)"
-            git push
+            # 실행 중에 main 이 바뀌었으면(PR 머지 등) 최신 커밋 위에 얹어 다시 올린다
+            for i in 1 2 3; do
+              if git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push; then exit 0; fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 5))
+            done
+            echo "::error::데이터 저장 실패: 최신 브랜치와 합치지 못했습니다."
+            exit 1
           fi
 
       # main 실행이 끝나면 Claude 해석 예약 작업을 부른다. 토큰(시크릿)이 없으면 건너뛰고, 실패해도 데이터 갱신은 성공으로 둔다.
