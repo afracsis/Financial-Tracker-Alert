@@ -622,19 +622,23 @@
 <!-- ── Signal Desk 탭 ──────────────────────────────────────────── -->
 <div id="pane-signal">
 <style>
-/* Claude 해석: 넓은 화면은 오른쪽 사이드바(스크롤을 따라옴), 좁은 화면은 맨 위 접이식 */
+/* Claude 해석: 접고 펼 수 있고 제목이 스크롤을 따라온다. 넓은 화면은 점수 카드 옆 사이드바, 좁은 화면은 점수 카드 위(본문은 아래로 겹쳐 펼침) */
 #pane-signal > main { display:flex; flex-direction:column; }
 #sd-main { min-width:0; }
 #sd-note:empty { display:none; }
-#sd-note { margin-bottom:20px; }
+#sd-note { position:sticky; top:8px; z-index:30; margin-bottom:20px; }
 .sdn { background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05); color:#334155; font-size:13px; line-height:1.7; word-break:keep-all; overflow-wrap:break-word; }
-.sdn > summary { cursor:pointer; list-style:none; padding:18px 20px 16px; }
+.sdn > summary { cursor:pointer; list-style:none; padding:16px 20px 14px; background:#fff; border-radius:12px; }
+.sdn > summary:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
 .sdn > summary::-webkit-details-marker { display:none; }
-.sdn-k { display:flex; justify-content:space-between; gap:8px; font-size:12px; font-weight:600; color:#475569; }
-.sdn-k .sdn-toggle::after { content:'펼치기'; color:#2563eb; font-weight:500; }
-.sdn[open] .sdn-k .sdn-toggle::after { content:'접기'; }
+.sdn-k { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#475569; }
+.sdn-toggle { display:flex; align-items:center; justify-content:center; width:26px; height:26px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; }
+.sdn > summary:hover .sdn-toggle { background:#f1f5f9; color:#0f172a; }
+.sdn-toggle svg { transition:transform 0.15s; }
+.sdn[open] .sdn-toggle svg { transform:rotate(180deg); }
 .sdn-h { font-size:17px; font-weight:700; line-height:1.45; color:#0f172a; margin-top:6px; }
 .sdn-t { font-size:11px; color:#64748b; margin-top:6px; line-height:1.5; }
+.sdn-k .sdn-t { display:none; margin:0 0 0 6px; font-weight:400; }
 .sdn-late { font-size:11px; color:#92400e; background:#fffbeb; border-radius:6px; padding:6px 8px; margin-top:8px; line-height:1.5; }
 .sdn-b { padding:0 20px 18px; }
 .sdn-b h4 { font-size:13px; font-weight:700; color:#0f172a; margin:0 0 3px; line-height:1.5; }
@@ -645,19 +649,26 @@
 .sdn-f { font-size:11px; color:#64748b; border-top:1px solid #eef2f6; padding-top:10px; line-height:1.6; }
 .sdn-f a { color:#2563eb; }
 @media (min-width: 1360px) {
-    #pane-signal > main { max-width:1560px; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; align-items:start; }
+    #pane-signal > main { max-width:1560px; display:grid; grid-template-columns:minmax(0,1fr) 340px; column-gap:24px; align-items:start; }
     #pane-signal > main:not(:has(#sd-note > *)) { max-width:1200px; grid-template-columns:minmax(0,1fr); }
-    #sd-main { grid-column:1; grid-row:1; }
-    #sd-note { grid-column:2; grid-row:1; position:sticky; top:16px; max-height:calc(100vh - 32px); overflow-y:auto; margin:0; }
-    .sdn > summary { cursor:default; }
-    .sdn-k .sdn-toggle { display:none; }
+    #sd-head { grid-column:1; grid-row:1; }
+    #sd-main { grid-column:1; grid-row:2; }
+    #sd-note { grid-column:2; grid-row:2; top:16px; margin:0; }
+    .sdn { max-height:calc(100vh - 32px); overflow-y:auto; }
+    .sdn > summary { position:sticky; top:0; }
+}
+@media (max-width: 1359.98px) {
+    #sd-note { top:0; }
+    .sdn > summary { padding:10px 14px; }
+    .sdn-h { font-size:15px; margin-top:2px; }
+    .sdn-h + .sdn-t { display:none; }
+    .sdn-k .sdn-t { display:inline; }
+    .sdn[open] > summary { border-radius:12px 12px 0 0; }
+    .sdn-b { position:absolute; left:0; right:0; top:100%; max-height:65vh; overflow-y:auto; background:#fff; border:1px solid #e2e8f0; border-top:0; border-radius:0 0 12px 12px; box-shadow:0 12px 24px rgba(15,23,42,0.12); padding:0 14px 14px; }
 }
 </style>
 <main>
-<aside id="sd-note" aria-label="Claude 해석"></aside>
-<div id="sd-main">
-
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+<div id="sd-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
     <div>
         <div style="font-size:20px;font-weight:700;color:#0f172a;letter-spacing:1px;">⚡ SIGNAL DESK</div>
         <div style="font-size:11px;color:#64748b;margin-top:3px;">TW Macro Risk Score (TMRS v2) — 자금·금리 배관 → 신용 → 시장 반응</div>
@@ -667,6 +678,9 @@
         <button onclick="recalculateTmrs()" style="background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;">↻ 재계산</button>
     </div>
 </div>
+
+<aside id="sd-note" aria-label="Claude 해석"></aside>
+<div id="sd-main">
 
 <!-- ── 메인 스코어 카드: 2×2 (TMRS | Lindy / Inverse Turkey | Fragility) ── -->
 <style>
@@ -2419,9 +2433,12 @@ function renderSignalNote(d, calculatedAt) {
     const late = calculatedAt && d.based_on !== calculatedAt;
     const wide = window.matchMedia('(min-width: 1360px)');
     const repo = 'https://github.com/afracsis/Financial-Tracker-Alert/blob/main/data/interpretation/guide.md';
-    el.innerHTML = `<details class="sdn"${wide.matches ? ' open' : ''}>
+    // 넓은 화면은 마지막으로 접었는지 기억하고, 좁은 화면은 늘 접힌 채 시작한다
+    const KEY = 'sdNoteClosed';
+    const wideOpen = () => { try { return localStorage.getItem(KEY) !== '1'; } catch (e) { return true; } };
+    el.innerHTML = `<details class="sdn"${wide.matches && wideOpen() ? ' open' : ''}>
       <summary>
-        <div class="sdn-k"><span>Claude 해석</span><span class="sdn-toggle"></span></div>
+        <div class="sdn-k"><span>Claude 해석<span class="sdn-t">${tm(d.compare_to)} → ${tm(d.based_on)}</span></span><span class="sdn-toggle" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"/></svg></span></div>
         <div class="sdn-h">${esc(d.headline)}</div>
         <div class="sdn-t">${tm(d.compare_to)} → ${tm(d.based_on)} 비교</div>
         ${late ? `<div class="sdn-late">점수는 ${tm(calculatedAt)}에 다시 계산됐습니다. 이 해석은 그 전 값 기준입니다.</div>` : ''}
@@ -2433,8 +2450,10 @@ function renderSignalNote(d, calculatedAt) {
         <div class="sdn-f">Claude가 앱 데이터로 쓴 글이며 점수에는 반영되지 않습니다. <a href="${repo}" target="_blank" rel="noopener">해석 기준 보기·수정 (v${esc(d.guide_version)})</a></div>
       </div></details>`;
     const box = el.firstElementChild;
-    wide.addEventListener('change', e => { box.open = e.matches; });
-    box.querySelector('summary').addEventListener('click', e => { if (wide.matches) e.preventDefault(); });
+    wide.addEventListener('change', e => { box.open = e.matches && wideOpen(); });
+    box.querySelector('summary').addEventListener('click', () => {
+        if (wide.matches) { try { localStorage.setItem(KEY, box.open ? '1' : '0'); } catch (e) { /* 저장소를 못 쓰면 기억하지 않는다 */ } }
+    });
 }
 
 function renderSignalDesk(data) {
