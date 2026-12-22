@@ -641,6 +641,12 @@
 .sdn-k .sdn-t { display:none; margin:0 0 0 6px; font-weight:400; }
 .sdn-late { font-size:11px; color:#92400e; background:#fffbeb; border-radius:6px; padding:6px 8px; margin-top:8px; line-height:1.5; }
 .sdn-b { padding:0 20px 18px; }
+.sdn-past { color:#92400e; background:#fffbeb; border-radius:6px; padding:2px 7px; }
+.sdn-nav { display:flex; gap:6px; padding:10px 0; border-top:1px solid #eef2f6; }
+.sdn-nav select { flex:1; min-width:0; height:30px; border:1px solid #e2e8f0; border-radius:6px; background:#fff; color:#334155; font:inherit; font-size:12px; padding:0 6px; text-overflow:ellipsis; }
+.sdn-nav button { min-width:30px; height:30px; border:1px solid #e2e8f0; border-radius:6px; background:#f8fafc; color:#475569; font-size:15px; line-height:1; cursor:pointer; }
+.sdn-nav button:disabled { opacity:0.35; cursor:default; }
+.sdn-nav .sdn-now { font-size:12px; padding:0 8px; }
 .sdn-b h4 { font-size:13px; font-weight:700; color:#0f172a; margin:0 0 3px; line-height:1.5; }
 .sdn-b section { padding:12px 0; border-top:1px solid #eef2f6; }
 .sdn-b p, .sdn-b ul { margin:0; }
@@ -2440,19 +2446,53 @@ function renderSignalNote(d, calculatedAt) {
     // 넓은 화면은 마지막으로 접었는지 기억하고, 좁은 화면은 늘 접힌 채 시작한다
     const KEY = 'sdNoteClosed';
     const wideOpen = () => { try { return localStorage.getItem(KEY) !== '1'; } catch (e) { return true; } };
-    el.innerHTML = `<details class="sdn"${wide.matches && wideOpen() ? ' open' : ''}>
-      <summary>
-        <div class="sdn-k"><span>Claude 해석<span class="sdn-t">${tm(d.compare_to)} → ${tm(d.based_on)}</span></span><span class="sdn-toggle" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"/></svg></span></div>
-        <div class="sdn-h">${esc(d.headline)}</div>
-        <div class="sdn-t">${tm(d.compare_to)} → ${tm(d.based_on)} 비교</div>
-        ${late ? `<div class="sdn-late">점수는 ${tm(calculatedAt)}에 다시 계산됐습니다. 이 해석은 그 전 값 기준입니다.</div>` : ''}
-      </summary>
-      <div class="sdn-b">
-        ${d.sections.map(x => `<section><h4>${esc(x.title)}</h4><p>${esc(x.body)}</p></section>`).join('')}
-        ${d.counter ? `<section><h4>다르게 볼 수 있는 이유</h4><p>${esc(d.counter)}</p></section>` : ''}
-        ${(d.watch || []).length ? `<section><h4>해석이 바뀌는 조건</h4><ul>${d.watch.map(w => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
-        <div class="sdn-f">Claude가 앱 데이터로 쓴 글이며 점수에는 반영되지 않습니다. <a href="${repo}" target="_blank" rel="noopener">해석 기준 보기·수정 (v${esc(d.guide_version)})</a></div>
-      </div></details>`;
+    const dayOf = x => String(x.based_on || '').slice(0, 10);
+    const today = dayOf(d);
+    let days = [{ date: today, headline: d.headline }];
+    const label = k => { const [y, m, n] = k.split('-').map(Number); return `${m}/${n} (${'일월화수목금토'[new Date(y, m - 1, n).getDay()]})`; };
+    el.innerHTML = `<details class="sdn"${wide.matches && wideOpen() ? ' open' : ''}><summary></summary><div class="sdn-b"></div></details>`;
+
+    const paint = x => {
+        const day = dayOf(x), past = day !== today, at = days.findIndex(v => v.date === day);
+        el.querySelector('summary').innerHTML = `
+        <div class="sdn-k"><span>${past ? `<span class="sdn-past">지난 해석 ${label(day)}</span>` : 'Claude 해석'}<span class="sdn-t">${tm(x.compare_to)} → ${tm(x.based_on)}</span></span><span class="sdn-toggle" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"/></svg></span></div>
+        <div class="sdn-h">${esc(x.headline)}</div>
+        <div class="sdn-t">${tm(x.compare_to)} → ${tm(x.based_on)} 비교</div>
+        ${late && !past ? `<div class="sdn-late">점수는 ${tm(calculatedAt)}에 다시 계산됐습니다. 이 해석은 그 전 값 기준입니다.</div>` : ''}`;
+        const body = el.querySelector('.sdn-b');
+        body.innerHTML = `
+        ${days.length > 1 ? `<div class="sdn-nav">
+          <button type="button" data-to="${at + 1}" aria-label="이전 날짜 해석"${at + 1 < days.length ? '' : ' disabled'}>‹</button>
+          <select aria-label="해석 날짜">${days.map((v, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${label(v.date)}${i ? '' : ' 최신'} · ${esc(v.headline)}</option>`).join('')}</select>
+          <button type="button" data-to="${at - 1}" aria-label="다음 날짜 해석"${at > 0 ? '' : ' disabled'}>›</button>
+          ${past ? '<button type="button" data-to="0" class="sdn-now">최신</button>' : ''}</div>` : ''}
+        ${x.sections.map(v => `<section><h4>${esc(v.title)}</h4><p>${esc(v.body)}</p></section>`).join('')}
+        ${x.counter ? `<section><h4>다르게 볼 수 있는 이유</h4><p>${esc(x.counter)}</p></section>` : ''}
+        ${(x.watch || []).length ? `<section><h4>해석이 바뀌는 조건</h4><ul>${x.watch.map(w => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
+        <div class="sdn-f">Claude가 앱 데이터로 쓴 글이며 점수에는 반영되지 않습니다. <a href="${repo}" target="_blank" rel="noopener">해석 기준 보기·수정 (v${esc(x.guide_version)})</a></div>`;
+        body.querySelectorAll('.sdn-nav button').forEach(b => b.addEventListener('click', () => show(+b.dataset.to)));
+        body.querySelector('.sdn-nav select')?.addEventListener('change', e => show(+e.target.value));
+        body.scrollTop = 0;
+        el.firstElementChild.scrollTop = 0;
+    };
+    let asked = 0;
+    const show = async i => {
+        const mine = ++asked;
+        try {
+            const x = i ? await (await fetch(`./data/interpretation-history/${days[i].date}.json`)).json() : d;
+            if (mine === asked) paint(x);
+        } catch (e) {
+            if (mine !== asked) return;
+            el.querySelector('.sdn-nav + .sdn-late')?.remove();
+            el.querySelector('.sdn-nav').insertAdjacentHTML('afterend', '<div class="sdn-late">이 날짜의 해석을 불러오지 못했습니다.</div>');
+        }
+    };
+    paint(d);
+    // 지난 해석 목록 (갱신 때마다 scripts/archive_interpretation.py 가 쌓는다)
+    fetch('./data/interpretation-history/index.json').then(r => r.ok ? r.json() : []).then(list => {
+        days = days.concat(list.filter(v => /^\d{4}-\d\d-\d\d$/.test(v.date) && v.date < today));
+        if (days.length > 1) paint(d);
+    }).catch(() => { /* 목록이 없으면 최신 해석만 보여준다 */ });
     const box = el.firstElementChild;
     wide.addEventListener('change', e => { box.open = e.matches && wideOpen(); });
     box.querySelector('summary').addEventListener('click', () => {

@@ -306,6 +306,13 @@ try:
 except Exception as exc:
     log.error(f"  ✗ score-history 갱신 오류: {exc}")
 
+# 새 해석이 덮어쓰기 전에, 지금 올라와 있는 Claude 해석을 날짜별로 남긴다
+try:
+    from archive_interpretation import archive_current
+    log.info(f"  ✓ interpretation-history ({archive_current() or '저장할 해석 없음'})")
+except Exception as exc:
+    log.error(f"  ✗ interpretation-history 갱신 오류: {exc}")
+
 
 # ── Trepp CMBS 연체율 (월간 누적) ─────────────────────────────
 def _update_trepp() -> dict:
