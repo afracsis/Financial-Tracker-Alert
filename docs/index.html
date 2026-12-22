@@ -621,7 +621,41 @@
 
 <!-- ── Signal Desk 탭 ──────────────────────────────────────────── -->
 <div id="pane-signal">
+<style>
+/* Claude 해석: 넓은 화면은 오른쪽 사이드바(스크롤을 따라옴), 좁은 화면은 맨 위 접이식 */
+#pane-signal > main { display:flex; flex-direction:column; }
+#sd-main { min-width:0; }
+#sd-note:empty { display:none; }
+#sd-note { margin-bottom:20px; }
+.sdn { background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05); color:#334155; font-size:13px; line-height:1.7; word-break:keep-all; overflow-wrap:break-word; }
+.sdn > summary { cursor:pointer; list-style:none; padding:18px 20px 16px; }
+.sdn > summary::-webkit-details-marker { display:none; }
+.sdn-k { display:flex; justify-content:space-between; gap:8px; font-size:12px; font-weight:600; color:#475569; }
+.sdn-k .sdn-toggle::after { content:'펼치기'; color:#2563eb; font-weight:500; }
+.sdn[open] .sdn-k .sdn-toggle::after { content:'접기'; }
+.sdn-h { font-size:17px; font-weight:700; line-height:1.45; color:#0f172a; margin-top:6px; }
+.sdn-t { font-size:11px; color:#64748b; margin-top:6px; line-height:1.5; }
+.sdn-late { font-size:11px; color:#92400e; background:#fffbeb; border-radius:6px; padding:6px 8px; margin-top:8px; line-height:1.5; }
+.sdn-b { padding:0 20px 18px; }
+.sdn-b h4 { font-size:13px; font-weight:700; color:#0f172a; margin:0 0 3px; line-height:1.5; }
+.sdn-b section { padding:12px 0; border-top:1px solid #eef2f6; }
+.sdn-b p, .sdn-b ul { margin:0; }
+.sdn-b ul { padding-left:16px; }
+.sdn-b li + li { margin-top:5px; }
+.sdn-f { font-size:11px; color:#64748b; border-top:1px solid #eef2f6; padding-top:10px; line-height:1.6; }
+.sdn-f a { color:#2563eb; }
+@media (min-width: 1360px) {
+    #pane-signal > main { max-width:1560px; display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; align-items:start; }
+    #pane-signal > main:not(:has(#sd-note > *)) { max-width:1200px; grid-template-columns:minmax(0,1fr); }
+    #sd-main { grid-column:1; grid-row:1; }
+    #sd-note { grid-column:2; grid-row:1; position:sticky; top:16px; max-height:calc(100vh - 32px); overflow-y:auto; margin:0; }
+    .sdn > summary { cursor:default; }
+    .sdn-k .sdn-toggle { display:none; }
+}
+</style>
 <main>
+<aside id="sd-note" aria-label="Claude 해석"></aside>
+<div id="sd-main">
 
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
     <div>
@@ -780,6 +814,7 @@
     <div id="chart-tmrs"></div>
 </div>
 
+</div>
 </main>
 </div>
 
@@ -2367,11 +2402,39 @@ async function loadSignalDesk() {
         const res  = await fetch('./data/signal-desk.json');
         const data = await res.json();
         try { _secFilings = await (await fetch('./data/sec-filings.json')).json(); } catch (e) { _secFilings = null; }
+        try { renderSignalNote(await (await fetch('./data/interpretation.json')).json(), data.calculated_at); } catch (e) { /* 해석이 없으면 칸을 숨긴다 */ }
         renderSignalDesk(data);
         signalDeskLoaded = true;
     } catch(e) {
         document.getElementById('sd-interpretation').textContent = '데이터 로드 실패: ' + e.message;
     }
+}
+
+// Claude 해석 (docs/data/interpretation.json). 기준은 data/interpretation/guide.md
+function renderSignalNote(d, calculatedAt) {
+    const el = document.getElementById('sd-note');
+    if (!el || !d || !d.headline || !Array.isArray(d.sections)) return;
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const tm  = s => { const m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(s || ''); return m ? `${+m[1]}/${+m[2]} ${m[3]}` : '—'; };
+    const late = calculatedAt && d.based_on !== calculatedAt;
+    const wide = window.matchMedia('(min-width: 1360px)');
+    const repo = 'https://github.com/afracsis/Financial-Tracker-Alert/blob/main/data/interpretation/guide.md';
+    el.innerHTML = `<details class="sdn"${wide.matches ? ' open' : ''}>
+      <summary>
+        <div class="sdn-k"><span>Claude 해석</span><span class="sdn-toggle"></span></div>
+        <div class="sdn-h">${esc(d.headline)}</div>
+        <div class="sdn-t">${tm(d.compare_to)} → ${tm(d.based_on)} 비교</div>
+        ${late ? `<div class="sdn-late">점수는 ${tm(calculatedAt)}에 다시 계산됐습니다. 이 해석은 그 전 값 기준입니다.</div>` : ''}
+      </summary>
+      <div class="sdn-b">
+        ${d.sections.map(x => `<section><h4>${esc(x.title)}</h4><p>${esc(x.body)}</p></section>`).join('')}
+        ${d.counter ? `<section><h4>다르게 볼 수 있는 이유</h4><p>${esc(d.counter)}</p></section>` : ''}
+        ${(d.watch || []).length ? `<section><h4>해석이 바뀌는 조건</h4><ul>${d.watch.map(w => `<li>${esc(w)}</li>`).join('')}</ul></section>` : ''}
+        <div class="sdn-f">Claude가 앱 데이터로 쓴 글이며 점수에는 반영되지 않습니다. <a href="${repo}" target="_blank" rel="noopener">해석 기준 보기·수정 (v${esc(d.guide_version)})</a></div>
+      </div></details>`;
+    const box = el.firstElementChild;
+    wide.addEventListener('change', e => { box.open = e.matches; });
+    box.querySelector('summary').addEventListener('click', e => { if (wide.matches) e.preventDefault(); });
 }
 
 function renderSignalDesk(data) {
