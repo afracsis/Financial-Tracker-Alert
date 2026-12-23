@@ -1186,6 +1186,10 @@ def _tier_from_s(s: float) -> str:
     return "crisis"
 
 
+# 야후 일봉으로 계산하는 미국 시장 지표 — 서로 날짜가 같아야 정상 (다르면 '지연' 표시)
+US_DAILY_KEYS = ("vix", "vix_term", "vvix", "kre_spy", "hyg_dd20", "hyg_daily", "lqd_daily")
+
+
 def _is_stale(date_str, freq: str) -> bool:
     if not date_str:
         return True
@@ -1592,6 +1596,18 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     for ind in inds.values():
         ind["stale"] = _is_stale(ind.get("date"), ind.get("freq", "D"))
 
+    # ── 지연 표시: 야후 일봉 지표 중 다른 것보다 날짜가 늦은 것 (점수는 그대로) ──
+    # 야후가 최신 일봉을 비워 보내고 다시 받아도 비었을 때. 점수에서 빼지 않고 화면에만 알린다.
+    _us_daily = [k for k in US_DAILY_KEYS if k in inds and inds[k].get("date")]
+    if _us_daily:
+        _ref = max(str(inds[k]["date"])[:10] for k in _us_daily)
+        for k in _us_daily:
+            d = str(inds[k]["date"])[:10]
+            inds[k]["lag"] = d < _ref
+            if d < _ref:
+                inds[k]["note"] = list(inds[k].get("note") or []) + [
+                    f"⏳ 지연: 다른 미국 시장 지표는 {_ref}, 이 값은 {d} 기준 (야후 최신 일봉 비어 있음)"]
+
     # ── 레이어 점수 (유효 cap 기준 100점 환산) ────────────────────
     layer_scores: dict = {}
     for lyr, w in LAYER_WEIGHTS.items():
@@ -1631,7 +1647,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
              "score": v.get("score"), "pts": v.get("pts"), "stale": v.get("stale"),
              "freq": v.get("freq"),
              **{x: v[x] for x in ("aa_source", "dw_level_b", "dw_chg_b", "srf_b",
-                                  "note", "chg20", "worst_term", "auctions", "members") if x in v}}
+                                  "note", "chg20", "worst_term", "auctions", "members", "lag") if x in v}}
          for k, v in inds.items()},
         ensure_ascii=False,
     )
@@ -2476,8 +2492,6 @@ def refresh_lqd() -> int:
         log.warning("[LQD] yfinance 미설치 — 스킵")
         return 0
     try:
-        import yfinance as yf
-        t = yf.Ticker("LQD")
 
         # DB 비어있으면 3년 이력 전체 로드, 있으면 최근 10일만 갱신
         conn_chk = get_db()
@@ -2485,11 +2499,13 @@ def refresh_lqd() -> int:
         conn_chk.close()
         if existing == 0:
             log.info("[LQD] DB 비어있음 — 이력 로드 중 (2022-01-01 ~)")
-            hist = t.history(start="2022-01-01", interval="1d")
+            hist = _yf_history_retry("LQD", expect=FETCH_DIAG.get("yf_close", {}).get("SPY"),
+                                     start="2022-01-01", interval="1d")
         else:
-            hist = t.history(period="10d")
+            hist = _yf_history_retry("LQD", expect=FETCH_DIAG.get("yf_close", {}).get("SPY"),
+                                     period="10d")
 
-        if hist.empty:
+        if hist is None or hist.empty:
             log.warning("[LQD] yfinance 응답 없음")
             telegram_alerts.record_error("lqd_prices", "yfinance LQD 응답 없음")
             return 0
@@ -2535,17 +2551,17 @@ def refresh_hyg() -> int:
         log.warning("[HYG] yfinance 미설치 — 스킵")
         return 0
     try:
-        import yfinance as yf
-        t = yf.Ticker("HYG")
         conn_chk = get_db()
         existing = conn_chk.execute("SELECT COUNT(*) FROM hyg_prices").fetchone()[0]
         conn_chk.close()
         if existing == 0:
             log.info("[HYG] DB 비어있음 — 이력 로드 중 (2022-01-01 ~)")
-            hist = t.history(start="2022-01-01", interval="1d")
+            hist = _yf_history_retry("HYG", expect=FETCH_DIAG.get("yf_close", {}).get("SPY"),
+                                     start="2022-01-01", interval="1d")
         else:
-            hist = t.history(period="10d")
-        if hist.empty:
+            hist = _yf_history_retry("HYG", expect=FETCH_DIAG.get("yf_close", {}).get("SPY"),
+                                     period="10d")
+        if hist is None or hist.empty:
             log.warning("[HYG] yfinance 응답 없음")
             telegram_alerts.record_error("hyg_prices", "yfinance HYG 응답 없음")
             return 0
@@ -3459,18 +3475,58 @@ def refresh_fragility_fred() -> int:
 YF_CLOSE_SYMBOLS = ("^VIX", "^VIX3M", "^VVIX", "KRE", "SPY")
 
 
+def _yf_history_retry(sym: str, expect: str | None = None, **kw):
+    """yfinance 일봉. 최신 일봉이 비어 있으면 잠시 뒤 최근 5일치를 한 번 더 받아 채운다.
+
+    야후는 미국 장 마감 몇 시간 뒤에 마지막 일봉의 종가를 비우거나 줄을 빼고 보낼 때가 있다
+    (2026-12-23 12:21 KST 실행: KRE·SPY 12/22 종가 비어 있음, HYG·LQD 12/22 줄 없음).
+    비었다고 보는 경우: 마지막 줄 종가가 비어 있거나, 종가 있는 마지막 날짜가 expect
+    (먼저 받은 다른 종목의 최신 날짜)보다 이르다. 다시 받아도 비면 그대로 두고,
+    signal desk 가 그 지표에 '지연'(lag) 표시를 붙인다.
+    반환값에는 종가가 빈 줄이 없다.
+    """
+    import yfinance as yf
+    import pandas as pd
+    hist = yf.Ticker(sym).history(**kw)
+    if hist is None or hist.empty:
+        return hist
+    last_idx = hist.index[-1].date()
+    hist = hist.dropna(subset=["Close"])
+    last_ok = hist.index[-1].date() if not hist.empty else None
+    if last_ok is not None and last_ok >= last_idx and not (expect and str(last_ok) < expect):
+        return hist
+    log.warning(f"[yf] {sym}: 최신 일봉 비어 있음 (받은 마지막 {last_idx}, 종가 있는 마지막 {last_ok}"
+                f"{', 기준 ' + expect if expect else ''}) — 다시 받기")
+    time.sleep(3)
+    try:
+        again = yf.Ticker(sym).history(period="5d", interval="1d")
+    except Exception as exc:
+        log.warning(f"[yf] {sym}: 다시 받기 실패 ({exc})")
+        again = None
+    if again is not None and not again.empty:
+        again = again.dropna(subset=["Close"])
+        hist = pd.concat([hist, again])
+        hist = hist[~hist.index.duplicated(keep="last")].sort_index()
+    new_last = hist.index[-1].date() if not hist.empty else None
+    FETCH_DIAG.setdefault("yf_retry", {})[sym] = {"before": str(last_ok), "after": str(new_last)}
+    log.info(f"[yf] {sym}: 다시 받은 뒤 종가 있는 마지막 {new_last}")
+    return hist
+
+
 def refresh_yf_closes(symbols=YF_CLOSE_SYMBOLS) -> int:
     """yfinance 일별 종가 → yf_close (symbol, date). 최근 값은 덮어써서 장중 값 교정."""
     if not _yf_available:
         log.warning("[yf_close] yfinance 미설치")
         return 0
     total = 0
+    latest_seen = None   # 앞서 받은 종목의 최신 날짜 — 이보다 이르면 다시 받는다
     for sym in symbols:
         try:
             conn = get_db()
             n = conn.execute("SELECT COUNT(*) FROM yf_close WHERE symbol=?", (sym,)).fetchone()[0]
             conn.close()
-            hist = yf.Ticker(sym).history(period="2y" if n == 0 else "1mo", interval="1d")
+            hist = _yf_history_retry(sym, expect=latest_seen,
+                                     period="2y" if n == 0 else "1mo", interval="1d")
             if hist is None or hist.empty:
                 log.warning(f"[yf_close] {sym} 응답 없음")
                 continue
@@ -3486,8 +3542,10 @@ def refresh_yf_closes(symbols=YF_CLOSE_SYMBOLS) -> int:
                 total += 1
             conn.commit()
             conn.close()
-            log.info(f"[yf_close] {sym}: {len(hist)}건 (최신 {hist.index[-1].date()})")
-            FETCH_DIAG.setdefault("yf_close", {})[sym] = str(hist.index[-1].date())
+            last_ok = str(hist.index[-1].date())   # _yf_history_retry 가 종가 빈 줄을 뺀 뒤의 마지막 날짜
+            log.info(f"[yf_close] {sym}: {len(hist)}건 (종가 있는 최신 {last_ok})")
+            FETCH_DIAG.setdefault("yf_close", {})[sym] = last_ok
+            latest_seen = max(latest_seen or last_ok, last_ok)
         except Exception as exc:
             log.error(f"[yf_close] {sym} 수집 오류: {exc}")
     return total
