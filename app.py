@@ -1607,6 +1607,17 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             if d < _ref:
                 inds[k]["note"] = list(inds[k].get("note") or []) + [
                     f"⏳ 지연: 다른 미국 시장 지표는 {_ref}, 이 값은 {d} 기준 (야후 최신 일봉 비어 있음)"]
+        # AI 신용은 회사별로 날짜를 본다 (지표 날짜는 가장 늦은 회사 기준이고, SoftBank 는 도쿄 일정이라 제외)
+        _ai = inds.get("ai_credit")
+        if _ai:
+            _late = [m for m in _ai.get("members") or []
+                     if not m["symbol"].endswith(".T") and str(m["date"])[:10] < _ref]
+            _ai["lag"] = bool(_late)
+            if _late:
+                _ai["note"] = list(_ai.get("note") or []) + [
+                    f"⏳ 지연: 다른 미국 시장 지표는 {_ref}, "
+                    + ", ".join(f"{m['name']} {str(m['date'])[:10]}" for m in _late)
+                    + " 일봉까지로 변동성 계산 (야후 최신 일봉 비어 있음)"]
 
     # ── 레이어 점수 (유효 cap 기준 100점 환산) ────────────────────
     layer_scores: dict = {}
@@ -3818,7 +3829,9 @@ def _bs_row(df, *names):
 def _fetch_ai_credit_one(sym: str) -> dict | None:
     import math
     t = yf.Ticker(sym)
-    hist = t.history(period="3y", interval="1d")
+    # 최신 일봉이 비면 다시 받는다. 미국 종목은 SPY 날짜와도 비교 (도쿄 상장 SoftBank 는 휴장일이 달라 제외)
+    expect = None if sym.endswith(".T") else FETCH_DIAG.get("yf_close", {}).get("SPY")
+    hist = _yf_history_retry(sym, expect=expect, period="3y", interval="1d")
     if hist is None or len(hist) < 120:
         return None
     closes = [float(c) for c in hist["Close"].tolist() if c == c]
@@ -3830,7 +3843,15 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
 
     win = min(252, len(all_rets))
     sigma_e = _sig(all_rets[-win:])
+    # 현재가는 시가총액·옵션 호가와 같은 시점이어야 한다. 일봉 종가가 비면 closes[-1] 은 하루 전 값이지만
+    # fast_info 는 그때 시세(regularMarketPrice)로 채우고 시가총액도 같은 값으로 계산한다. 평소에는 두 값이 같다.
     price = closes[-1]
+    try:
+        spot = float(t.fast_info["last_price"])
+        if spot > 0:
+            price = spot
+    except Exception:
+        pass
 
     equity = None
     try:
