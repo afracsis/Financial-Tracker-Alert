@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T22:05:01Z",
+ "generated": "2026-12-24T22:14:05Z",
  "stage": "1 · 데이터 점검 (화면·점수 없음)",
  "sources": {
   "fred": {
@@ -45,7 +45,7 @@
    "total": 1
   },
   "pykrx": {
-   "ok": 0,
+   "ok": 2,
    "total": 2
   },
   "ecos": {
@@ -53,7 +53,7 @@
    "total": 24
   },
   "rone": {
-   "ok": 8,
+   "ok": 10,
    "total": 10
   },
   "kosis": {
@@ -72,7 +72,7 @@
    "last": "2026-04-01",
    "latest": 81.0,
    "years": 63.5,
-   "stale_days": 266,
+   "stale_days": 267,
    "status": "ok"
   },
   {
@@ -85,7 +85,7 @@
    "last": "2026-04-01",
    "latest": 102.4,
    "years": 63.5,
-   "stale_days": 266,
+   "stale_days": 267,
    "status": "ok"
   },
   {
@@ -98,7 +98,7 @@
    "last": "2026-04-01",
    "latest": 183.5,
    "years": 63.5,
-   "stale_days": 266,
+   "stale_days": 267,
    "status": "ok"
   },
   {
@@ -111,7 +111,7 @@
    "last": "2026-04-01",
    "latest": 42.3,
    "years": 35.5,
-   "stale_days": 266,
+   "stale_days": 267,
    "status": "ok"
   },
   {
@@ -124,7 +124,7 @@
    "last": "2026-04-01",
    "latest": 73.7098,
    "years": 20.5,
-   "stale_days": 266,
+   "stale_days": 267,
    "status": "ok"
   },
   {
@@ -137,7 +137,7 @@
    "last": "2026-07-01",
    "latest": 147.0877,
    "years": 51.5,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -150,7 +150,7 @@
    "last": "2026-07-01",
    "latest": 105.7962,
    "years": 51.5,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -163,7 +163,7 @@
    "last": "2026-07-01",
    "latest": 606848300.0,
    "years": 66.5,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -176,7 +176,7 @@
    "last": "2023-11-01",
    "latest": 118.8477,
    "years": 63.8,
-   "stale_days": 1148,
+   "stale_days": 1149,
    "status": "ok"
   },
   {
@@ -187,9 +187,9 @@
    "n": 361,
    "first": "1996-12-01",
    "last": "2026-12-01",
-   "latest": 5223.4399,
+   "latest": 5246.4302,
    "years": 30.0,
-   "stale_days": 22,
+   "stale_days": 23,
    "status": "ok"
   },
   {
@@ -197,18 +197,31 @@
    "id": "KOSPI_PER_PBR",
    "label": "KOSPI PER·PBR (KRX)",
    "group": "equity",
-   "n": 0,
-   "status": "empty",
-   "columns": []
+   "n": 321,
+   "first": "2000-04-28",
+   "last": "2026-12-24",
+   "latest": 7.25,
+   "years": 26.7,
+   "stale_days": 0,
+   "status": "ok",
+   "columns": [
+    "종가",
+    "등락률",
+    "PER",
+    "PBR",
+    "배당수익률"
+   ]
   },
   {
    "source": "pykrx",
    "id": "KOSPI_MCAP",
    "label": "KOSPI 시가총액 (KRX)",
    "group": "equity",
-   "error": "KRX 빈 응답 (로그인 정책·IP 차단 추정): \"None of [Index(['종가', '시가총액', '거래량', '거래대금'], dtype='object')] are in the [columns]\"",
-   "status": "empty",
-   "n": 0
+   "status": "ok",
+   "n": 1,
+   "last": "2026-12-24",
+   "latest": 4304.2,
+   "unit": "조원"
   },
   {
    "source": "ecos",
@@ -220,7 +233,7 @@
    "last": "2026-11-01",
    "latest": 3.25,
    "years": 26.8,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok"
   },
   {
@@ -228,10 +241,10 @@
    "id": "817Y002/D/010200000",
    "label": "국고채 3년",
    "group": "debt",
-   "n": 6677,
+   "n": 6678,
    "first": "2000-01-04",
-   "last": "2026-12-23",
-   "latest": 3.463,
+   "last": "2026-12-24",
+   "latest": 3.456,
    "years": 27.0,
    "stale_days": 0,
    "status": "ok"
@@ -241,10 +254,10 @@
    "id": "817Y002/D/010300000",
    "label": "회사채 3년 AA−",
    "group": "debt",
-   "n": 6728,
+   "n": 6729,
    "first": "2000-01-04",
-   "last": "2026-12-23",
-   "latest": 4.15,
+   "last": "2026-12-24",
+   "latest": 4.143,
    "years": 27.0,
    "stale_days": 0,
    "status": "ok"
@@ -259,7 +272,7 @@
    "last": "2026-07-01",
    "latest": 2030536.8,
    "years": 23.7,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -272,7 +285,7 @@
    "last": "2026-10-01",
    "latest": 942279.4,
    "years": 18.8,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -285,7 +298,7 @@
    "last": "2026-10-01",
    "latest": 160735.0,
    "years": 10.8,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -298,7 +311,7 @@
    "last": "2026-07-01",
    "latest": 876888.8,
    "years": 66.5,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -306,12 +319,12 @@
    "id": "901Y014/M/1040000",
    "label": "KOSPI 시가총액",
    "group": "equity",
-   "n": 262,
+   "n": 263,
    "first": "2005-01-01",
-   "last": "2026-10-01",
-   "latest": 4730184454596.0,
-   "years": 21.7,
-   "stale_days": 83,
+   "last": "2026-11-01",
+   "latest": 4284897222030.0,
+   "years": 21.8,
+   "stale_days": 53,
    "status": "ok"
   },
   {
@@ -319,12 +332,12 @@
    "id": "901Y014/M/1110000",
    "label": "KOSPI PER",
    "group": "equity",
-   "n": 274,
+   "n": 275,
    "first": "2004-01-01",
-   "last": "2026-10-01",
-   "latest": 9.54,
-   "years": 22.7,
-   "stale_days": 83,
+   "last": "2026-11-01",
+   "latest": 8.64,
+   "years": 22.8,
+   "stale_days": 53,
    "status": "ok"
   },
   {
@@ -332,12 +345,12 @@
    "id": "901Y014/M/1100000",
    "label": "KOSPI 배당수익률",
    "group": "equity",
-   "n": 274,
+   "n": 275,
    "first": "2004-01-01",
-   "last": "2026-10-01",
-   "latest": 1.11,
-   "years": 22.7,
-   "stale_days": 83,
+   "last": "2026-11-01",
+   "latest": 1.22,
+   "years": 22.8,
+   "stale_days": 53,
    "status": "ok"
   },
   {
@@ -345,12 +358,12 @@
    "id": "901Y014/M/1090000",
    "label": "KOSPI 상장주식 회전율",
    "group": "equity",
-   "n": 262,
+   "n": 263,
    "first": "2005-01-01",
-   "last": "2026-10-01",
-   "latest": 9.73,
-   "years": 21.7,
-   "stale_days": 83,
+   "last": "2026-11-01",
+   "latest": 8.29,
+   "years": 21.8,
+   "stale_days": 53,
    "status": "ok"
   },
   {
@@ -363,7 +376,7 @@
    "last": "2025-12-31",
    "latest": 3477839534743.0,
    "years": 41.0,
-   "stale_days": 357,
+   "stale_days": 358,
    "status": "ok"
   },
   {
@@ -376,7 +389,7 @@
    "last": "2026-09-01",
    "latest": 0.4,
    "years": 21.3,
-   "stale_days": 113,
+   "stale_days": 114,
    "status": "ok"
   },
   {
@@ -398,7 +411,7 @@
    "last": "2026-09-01",
    "latest": 1.7,
    "years": 21.3,
-   "stale_days": 113,
+   "stale_days": 114,
    "status": "ok"
   },
   {
@@ -411,7 +424,7 @@
    "last": "2026-09-01",
    "latest": 0.8,
    "years": 21.3,
-   "stale_days": 113,
+   "stale_days": 114,
    "status": "ok"
   },
   {
@@ -424,7 +437,7 @@
    "last": "2025-12-31",
    "latest": 0.4,
    "years": 27.0,
-   "stale_days": 357,
+   "stale_days": 358,
    "status": "ok"
   },
   {
@@ -437,7 +450,7 @@
    "last": "2026-10-01",
    "latest": 5.02,
    "years": 30.7,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -450,7 +463,7 @@
    "last": "2026-10-01",
    "latest": 4.98,
    "years": 25.1,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -463,7 +476,7 @@
    "last": "2026-10-01",
    "latest": 4.65,
    "years": 25.1,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -476,7 +489,7 @@
    "last": "2026-10-01",
    "latest": 328075.6,
    "years": 23.0,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -489,7 +502,7 @@
    "last": "2026-10-01",
    "latest": 1036254.3,
    "years": 23.0,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -502,7 +515,7 @@
    "last": "2026-07-01",
    "latest": 327552.1,
    "years": 23.7,
-   "stale_days": 175,
+   "stale_days": 176,
    "status": "ok"
   },
   {
@@ -515,7 +528,7 @@
    "last": "2026-10-01",
    "latest": 0.45,
    "years": 6.8,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok"
   },
   {
@@ -529,7 +542,7 @@
    "last": "2026-11-01",
    "latest": 101.7893,
    "years": 23.0,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 277
   },
@@ -544,7 +557,7 @@
    "last": "2026-11-01",
    "latest": 103.8893,
    "years": 23.0,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 277
   },
@@ -559,7 +572,7 @@
    "last": "2026-11-01",
    "latest": 102.1956,
    "years": 23.0,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 277
   },
@@ -574,7 +587,7 @@
    "last": "2026-11-01",
    "latest": 104.5661,
    "years": 23.0,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 277
   },
@@ -589,7 +602,7 @@
    "last": "2026-11-01",
    "latest": 69.3284,
    "years": 14.8,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 179
   },
@@ -604,7 +617,7 @@
    "last": "2026-11-01",
    "latest": 52.612,
    "years": 14.8,
-   "stale_days": 52,
+   "stale_days": 53,
    "status": "ok",
    "api_total": 179
   },
@@ -614,10 +627,14 @@
    "label": "아파트 매매거래(호수) · 전국",
    "group": "housing",
    "region": "전국",
-   "n": 0,
-   "status": "empty",
-   "api_total": null,
-   "raw": "<none>"
+   "n": 250,
+   "first": "2006-01-01",
+   "last": "2026-10-01",
+   "latest": 41965.0,
+   "years": 20.7,
+   "stale_days": 84,
+   "status": "ok",
+   "api_total": 250
   },
   {
    "source": "rone",
@@ -630,7 +647,7 @@
    "last": "2026-10-01",
    "latest": 4231.0,
    "years": 20.7,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok",
    "api_total": 250
   },
@@ -640,10 +657,14 @@
    "label": "미분양주택(호) · 전국",
    "group": "housing",
    "region": "전국",
-   "n": 0,
-   "status": "empty",
-   "api_total": null,
-   "raw": "<none>"
+   "n": 7,
+   "first": "2000-12-01",
+   "last": "2006-12-01",
+   "latest": 73772.0,
+   "years": 6.0,
+   "stale_days": 7328,
+   "status": "ok",
+   "api_total": 7
   },
   {
    "source": "rone",
@@ -656,7 +677,7 @@
    "last": "2026-10-01",
    "latest": 796.0,
    "years": 25.8,
-   "stale_days": 83,
+   "stale_days": 84,
    "status": "ok",
    "api_total": 245
   },
@@ -1341,7 +1362,7 @@
      "name": "KOSPI_회사수",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "사"
     },
     {
@@ -1359,7 +1380,7 @@
      "name": "KOSPI_종목수",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "종목"
     },
     {
@@ -1377,7 +1398,7 @@
      "name": "KOSPI_상장주식수",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     },
     {
@@ -1395,7 +1416,7 @@
      "name": "KOSPI_시가총액",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1413,7 +1434,7 @@
      "name": "KOSPI_거래량",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     },
     {
@@ -1431,7 +1452,7 @@
      "name": "KOSPI_거래대금",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1449,7 +1470,7 @@
      "name": "KOSPI_종가",
      "cycle": "M",
      "start": "200002",
-     "end": "202610",
+     "end": "202611",
      "unit": "1980.01.04=100 "
     },
     {
@@ -1467,7 +1488,7 @@
      "name": "KOSPI_평균",
      "cycle": "M",
      "start": "200002",
-     "end": "202610",
+     "end": "202611",
      "unit": "1980.01.04=100 "
     },
     {
@@ -1485,7 +1506,7 @@
      "name": "KOSPI_상장주식 회전율 1)",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "%"
     },
     {
@@ -1503,7 +1524,7 @@
      "name": "KOSPI_배당수익률 2)",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "%"
     },
     {
@@ -1521,7 +1542,7 @@
      "name": "KOSPI_주가이익비율 3)",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "배 "
     },
     {
@@ -1539,7 +1560,7 @@
      "name": "KOSDAQ_회사수",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "사"
     },
     {
@@ -1557,7 +1578,7 @@
      "name": "KOSDAQ_종목수",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "종목"
     },
     {
@@ -1575,7 +1596,7 @@
      "name": "KOSDAQ_상장주식수",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     },
     {
@@ -1593,7 +1614,7 @@
      "name": "KOSDAQ_시가총액",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1611,7 +1632,7 @@
      "name": "KOSDAQ_거래량",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     },
     {
@@ -1629,7 +1650,7 @@
      "name": "KOSDAQ_거래대금",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1647,7 +1668,7 @@
      "name": "KOSDAQ_거래량 일평균",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     },
     {
@@ -1665,7 +1686,7 @@
      "name": "KOSDAQ_거래대금 일평균",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1683,7 +1704,7 @@
      "name": "KOSDAQ_종가",
      "cycle": "M",
      "start": "200312",
-     "end": "202610",
+     "end": "202611",
      "unit": "1996.07.01=1000"
     },
     {
@@ -1701,7 +1722,7 @@
      "name": "KOSDAQ_평균",
      "cycle": "M",
      "start": "200312",
-     "end": "202610",
+     "end": "202611",
      "unit": "1996.07.01=1000"
     },
     {
@@ -1719,7 +1740,7 @@
      "name": "KOSDAQ_상장주식 회전율",
      "cycle": "M",
      "start": "200401",
-     "end": "202610",
+     "end": "202611",
      "unit": "%"
     },
     {
@@ -1737,7 +1758,7 @@
      "name": "KOSPI_거래대금 일평균",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "천원"
     },
     {
@@ -1755,7 +1776,7 @@
      "name": "KOSPI_거래량 일평균",
      "cycle": "M",
      "start": "200501",
-     "end": "202610",
+     "end": "202611",
      "unit": "주 "
     }
    ],
@@ -1766,7 +1787,7 @@
      "name": "KOSPI지수",
      "cycle": "D",
      "start": "19950103",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "1980.01.04=100 "
     },
     {
@@ -1775,7 +1796,7 @@
      "name": "외국인 순매수(유가증권시장) 1)",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "억원"
     },
     {
@@ -1784,7 +1805,7 @@
      "name": "거래량(유가증권시장) 1)",
      "cycle": "D",
      "start": "19950103",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "만주"
     },
     {
@@ -1793,7 +1814,7 @@
      "name": "거래대금(유가증권시장) 1)",
      "cycle": "D",
      "start": "19950103",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "억원"
     },
     {
@@ -1802,7 +1823,7 @@
      "name": "KOSDAQ지수",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "1996.07.01=1000"
     },
     {
@@ -1811,7 +1832,7 @@
      "name": "거래량(코스닥시장) 1)",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "만주"
     },
     {
@@ -1820,7 +1841,7 @@
      "name": "거래대금(코스닥시장) 1)",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "억원"
     },
     {
@@ -1829,7 +1850,7 @@
      "name": "외국인 순매수(코스닥시장) 1)",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "억원"
     },
     {
@@ -1838,7 +1859,7 @@
      "name": "시가총액(유가증권시장)",
      "cycle": "D",
      "start": "20030102",
-     "end": "20261223",
+     "end": "20261224",
      "unit": "억원"
     }
    ],
@@ -7025,6 +7046,16 @@
     {
      "ORG_ID": "116",
      "ORG_NM": "국토교통부",
+     "TBL_ID": "DT_MLTM_5328",
+     "TBL_NM": "공사완료후 미분양현황",
+     "STAT_ID": "1998033",
+     "STAT_NM": "미분양주택현황보고",
+     "STRT_PRD_DE": "2007",
+     "END_PRD_DE": "2026"
+    },
+    {
+     "ORG_ID": "116",
+     "ORG_NM": "국토교통부",
      "TBL_ID": "DT_MLTM_2080",
      "TBL_NM": "규모별 미분양현황",
      "STAT_ID": "1998033",
@@ -7040,16 +7071,6 @@
      "STAT_ID": "1998033",
      "STAT_NM": "미분양주택현황보고",
      "STRT_PRD_DE": "2000",
-     "END_PRD_DE": "2026"
-    },
-    {
-     "ORG_ID": "116",
-     "ORG_NM": "국토교통부",
-     "TBL_ID": "DT_MLTM_5328",
-     "TBL_NM": "공사완료후 미분양현황",
-     "STAT_ID": "1998033",
-     "STAT_NM": "미분양주택현황보고",
-     "STRT_PRD_DE": "2007",
      "END_PRD_DE": "2026"
     },
     {
@@ -7075,8 +7096,8 @@
     {
      "ORG_ID": "116",
      "ORG_NM": "국토교통부",
-     "TBL_ID": "DT_MLTM_5550",
-     "TBL_NM": "주택도시기금 운용현황",
+     "TBL_ID": "DT_MLTM_814",
+     "TBL_NM": "주택도시기금 조성현황",
      "STAT_ID": "2006249",
      "STAT_NM": "주택도시기금및주택분양보증현황",
      "STRT_PRD_DE": "1997",
@@ -7095,8 +7116,8 @@
     {
      "ORG_ID": "116",
      "ORG_NM": "국토교통부",
-     "TBL_ID": "DT_MLTM_814",
-     "TBL_NM": "주택도시기금 조성현황",
+     "TBL_ID": "DT_MLTM_5550",
+     "TBL_NM": "주택도시기금 운용현황",
      "STAT_ID": "2006249",
      "STAT_NM": "주택도시기금및주택분양보증현황",
      "STRT_PRD_DE": "1997",
@@ -7167,16 +7188,6 @@
     {
      "ORG_ID": "101",
      "ORG_NM": "국가데이터처",
-     "TBL_ID": "INH_1HD_AAA01_02",
-     "TBL_NM": "가구 자산 및 부채(지역별): 2017년 이후(시도)",
-     "STAT_ID": "2006030",
-     "STAT_NM": "가계금융복지조사",
-     "STRT_PRD_DE": "2017",
-     "END_PRD_DE": "2026"
-    },
-    {
-     "ORG_ID": "101",
-     "ORG_NM": "국가데이터처",
      "TBL_ID": "INH_1HD_AAA01_01",
      "TBL_NM": "가구소득(지역별): 2017년 이후(시도)",
      "STAT_ID": "2006030",
@@ -7187,8 +7198,8 @@
     {
      "ORG_ID": "101",
      "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1HDAAA20",
-     "TBL_NM": "순자산5분위별 가계재무건전성",
+     "TBL_ID": "INH_1HD_AAA01_02",
+     "TBL_NM": "가구 자산 및 부채(지역별): 2017년 이후(시도)",
      "STAT_ID": "2006030",
      "STAT_NM": "가계금융복지조사",
      "STRT_PRD_DE": "2017",
@@ -7197,8 +7208,8 @@
     {
      "ORG_ID": "101",
      "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1HDAAA16",
-     "TBL_NM": "가구주연령계층별(10세) 가계재무건전성",
+     "TBL_ID": "DT_1HDAAA19",
+     "TBL_NM": "자산5분위별 가계재무건전성",
      "STAT_ID": "2006030",
      "STAT_NM": "가계금융복지조사",
      "STRT_PRD_DE": "2017",
@@ -7227,12 +7238,32 @@
     {
      "ORG_ID": "101",
      "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1HDAAA19",
-     "TBL_NM": "자산5분위별 가계재무건전성",
+     "TBL_ID": "DT_1HDAAA16",
+     "TBL_NM": "가구주연령계층별(10세) 가계재무건전성",
      "STAT_ID": "2006030",
      "STAT_NM": "가계금융복지조사",
      "STRT_PRD_DE": "2017",
      "END_PRD_DE": "2026"
+    },
+    {
+     "ORG_ID": "101",
+     "ORG_NM": "국가데이터처",
+     "TBL_ID": "DT_1HDAAA20",
+     "TBL_NM": "순자산5분위별 가계재무건전성",
+     "STAT_ID": "2006030",
+     "STAT_NM": "가계금융복지조사",
+     "STRT_PRD_DE": "2017",
+     "END_PRD_DE": "2026"
+    },
+    {
+     "ORG_ID": "101",
+     "ORG_NM": "국가데이터처",
+     "TBL_ID": "DT_1L9F028",
+     "TBL_NM": "가구원수별  가구당 월평균 가계수지 (도시,1인이상)",
+     "STAT_ID": "1962009",
+     "STAT_NM": "가계동향조사",
+     "STRT_PRD_DE": "2006",
+     "END_PRD_DE": "2019"
     },
     {
      "ORG_ID": "101",
@@ -7242,46 +7273,6 @@
      "STAT_ID": "1962009",
      "STAT_NM": "가계동향조사",
      "STRT_PRD_DE": "1990",
-     "END_PRD_DE": "2019"
-    },
-    {
-     "ORG_ID": "101",
-     "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1L9F028",
-     "TBL_NM": "가구원수별  가구당 월평균 가계수지 (도시,1인이상)",
-     "STAT_ID": "1962009",
-     "STAT_NM": "가계동향조사",
-     "STRT_PRD_DE": "2006",
-     "END_PRD_DE": "2019"
-    },
-    {
-     "ORG_ID": "101",
-     "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1L9H020",
-     "TBL_NM": "가구주  연령별  가구당 월평균 가계수지 (전국,2인이상)",
-     "STAT_ID": "1962009",
-     "STAT_NM": "가계동향조사",
-     "STRT_PRD_DE": "2003",
-     "END_PRD_DE": "2019"
-    },
-    {
-     "ORG_ID": "101",
-     "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1L9F028",
-     "TBL_NM": "가구원수별  가구당 월평균 가계수지 (도시,1인이상)",
-     "STAT_ID": "1962009",
-     "STAT_NM": "가계동향조사",
-     "STRT_PRD_DE": "2006",
-     "END_PRD_DE": "2019"
-    },
-    {
-     "ORG_ID": "101",
-     "ORG_NM": "국가데이터처",
-     "TBL_ID": "DT_1L9H008",
-     "TBL_NM": "소득10분위별  가구당 가계수지 (전국,2인이상)",
-     "STAT_ID": "1962009",
-     "STAT_NM": "가계동향조사",
-     "STRT_PRD_DE": "2003",
      "END_PRD_DE": "2019"
     },
     {
@@ -7297,8 +7288,38 @@
     {
      "ORG_ID": "101",
      "ORG_NM": "국가데이터처",
+     "TBL_ID": "DT_1L9H008",
+     "TBL_NM": "소득10분위별  가구당 가계수지 (전국,2인이상)",
+     "STAT_ID": "1962009",
+     "STAT_NM": "가계동향조사",
+     "STRT_PRD_DE": "2003",
+     "END_PRD_DE": "2019"
+    },
+    {
+     "ORG_ID": "101",
+     "ORG_NM": "국가데이터처",
+     "TBL_ID": "DT_1L9H020",
+     "TBL_NM": "가구주  연령별  가구당 월평균 가계수지 (전국,2인이상)",
+     "STAT_ID": "1962009",
+     "STAT_NM": "가계동향조사",
+     "STRT_PRD_DE": "2003",
+     "END_PRD_DE": "2019"
+    },
+    {
+     "ORG_ID": "101",
+     "ORG_NM": "국가데이터처",
      "TBL_ID": "DT_1L9E028",
      "TBL_NM": "가구원수별  가구당 월평균 가계수지 (전국,1인이상)",
+     "STAT_ID": "1962009",
+     "STAT_NM": "가계동향조사",
+     "STRT_PRD_DE": "2006",
+     "END_PRD_DE": "2019"
+    },
+    {
+     "ORG_ID": "101",
+     "ORG_NM": "국가데이터처",
+     "TBL_ID": "DT_1L9F028",
+     "TBL_NM": "가구원수별  가구당 월평균 가계수지 (도시,1인이상)",
      "STAT_ID": "1962009",
      "STAT_NM": "가계동향조사",
      "STRT_PRD_DE": "2006",
@@ -7389,8 +7410,8 @@
     {
      "ORG_ID": "321",
      "ORG_NM": "한국주택금융공사",
-     "TBL_ID": "TX_32103_A150",
-     "TBL_NM": "주택가격 대비 대출금(LTV)",
+     "TBL_ID": "TX_32103_A119",
+     "TBL_NM": "주택가격대비 대출금 비율(LTV)-최근 3년내 주택금융 이용 현황",
      "STAT_ID": "2006036",
      "STAT_NM": "주택금융및보금자리론실태조사",
      "STRT_PRD_DE": "2005",
@@ -7399,8 +7420,8 @@
     {
      "ORG_ID": "321",
      "ORG_NM": "한국주택금융공사",
-     "TBL_ID": "TX_32103_A119",
-     "TBL_NM": "주택가격대비 대출금 비율(LTV)-최근 3년내 주택금융 이용 현황",
+     "TBL_ID": "TX_32103_A150",
+     "TBL_NM": "주택가격 대비 대출금(LTV)",
      "STAT_ID": "2006036",
      "STAT_NM": "주택금융및보금자리론실태조사",
      "STRT_PRD_DE": "2005",
@@ -7471,18 +7492,8 @@
     {
      "ORG_ID": "408",
      "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S3",
-     "TBL_NM": "아파트 규모별 매매 실거래가격지수",
-     "STAT_ID": "2009045",
-     "STAT_NM": "공동주택실거래가격지수",
-     "STRT_PRD_DE": "2006",
-     "END_PRD_DE": "2026"
-    },
-    {
-     "ORG_ID": "408",
-     "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S30",
-     "TBL_NM": "계절조정 아파트 전세 실거래 가격지수",
+     "TBL_ID": "DT_KAB_11672_S23",
+     "TBL_NM": "아파트 전세 실거래가격지수",
      "STAT_ID": "2009045",
      "STAT_NM": "공동주택실거래가격지수",
      "STRT_PRD_DE": "2014",
@@ -7501,11 +7512,21 @@
     {
      "ORG_ID": "408",
      "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S23",
-     "TBL_NM": "아파트 전세 실거래가격지수",
+     "TBL_ID": "DT_KAB_11672_S5",
+     "TBL_NM": "아파트 매매 실거래가격지수_시군구_분기별",
      "STAT_ID": "2009045",
      "STAT_NM": "공동주택실거래가격지수",
-     "STRT_PRD_DE": "2014",
+     "STRT_PRD_DE": "2006",
+     "END_PRD_DE": "2026"
+    },
+    {
+     "ORG_ID": "408",
+     "ORG_NM": "한국부동산원",
+     "TBL_ID": "DT_KAB_11672_S3",
+     "TBL_NM": "아파트 규모별 매매 실거래가격지수",
+     "STAT_ID": "2009045",
+     "STAT_NM": "공동주택실거래가격지수",
+     "STRT_PRD_DE": "2006",
      "END_PRD_DE": "2026"
     },
     {
@@ -7521,18 +7542,8 @@
     {
      "ORG_ID": "408",
      "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S5",
-     "TBL_NM": "아파트 매매 실거래가격지수_시군구_분기별",
-     "STAT_ID": "2009045",
-     "STAT_NM": "공동주택실거래가격지수",
-     "STRT_PRD_DE": "2006",
-     "END_PRD_DE": "2026"
-    },
-    {
-     "ORG_ID": "408",
-     "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S25",
-     "TBL_NM": "아파트 전세 실거래 평균가격",
+     "TBL_ID": "DT_KAB_11672_S30",
+     "TBL_NM": "계절조정 아파트 전세 실거래 가격지수",
      "STAT_ID": "2009045",
      "STAT_NM": "공동주택실거래가격지수",
      "STRT_PRD_DE": "2014",
@@ -7551,8 +7562,8 @@
     {
      "ORG_ID": "408",
      "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S31",
-     "TBL_NM": "아파트 규모별 전세 실거래 평균가격",
+     "TBL_ID": "DT_KAB_11672_S26",
+     "TBL_NM": "아파트 전세 실거래 중위가격",
      "STAT_ID": "2009045",
      "STAT_NM": "공동주택실거래가격지수",
      "STRT_PRD_DE": "2014",
@@ -7561,8 +7572,18 @@
     {
      "ORG_ID": "408",
      "ORG_NM": "한국부동산원",
-     "TBL_ID": "DT_KAB_11672_S26",
-     "TBL_NM": "아파트 전세 실거래 중위가격",
+     "TBL_ID": "DT_KAB_11672_S25",
+     "TBL_NM": "아파트 전세 실거래 평균가격",
+     "STAT_ID": "2009045",
+     "STAT_NM": "공동주택실거래가격지수",
+     "STRT_PRD_DE": "2014",
+     "END_PRD_DE": "2026"
+    },
+    {
+     "ORG_ID": "408",
+     "ORG_NM": "한국부동산원",
+     "TBL_ID": "DT_KAB_11672_S31",
+     "TBL_NM": "아파트 규모별 전세 실거래 평균가격",
      "STAT_ID": "2009045",
      "STAT_NM": "공동주택실거래가격지수",
      "STRT_PRD_DE": "2014",

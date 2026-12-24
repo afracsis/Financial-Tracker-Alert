@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T22:05:46+00:00",
+ "generated": "2026-12-24T22:14:46+00:00",
  "user_agent": "default",
  "summary": "6/7 성공",
  "tickers": {
@@ -382,7 +382,7 @@
    "name": "CoreWeave, Inc.",
    "submissions": {
     "http": 200,
-    "bytes": 157223
+    "bytes": 157373
    },
    "facts": {
     "http": 200,
