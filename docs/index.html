@@ -1160,7 +1160,7 @@
         <!-- SOFR Term Premium -->
         <div class="nyfed-card">
             <div class="nyfed-card-accent" style="background:#9f7aea;"></div>
-            <div class="nyfed-label">SOFR Term Premium <span style="color:#4a5568;font-size:10px;">· 90일 평균 − 익일물 (bp)</span></div>
+            <div class="nyfed-label">SOFR 90일 평균 괴리 <span style="color:#4a5568;font-size:10px;">· 90일 평균 − 익일물 (bp) · 점수 미반영</span></div>
             <div class="nyfed-value loading" id="nyfed-term-spread">—<span class="nyfed-unit">bp</span></div>
             <div class="nyfed-sub" id="nyfed-term-spread-sub">로딩 중...</div>
         </div>
@@ -3100,15 +3100,27 @@ function renderTmrsChart(history) {
     const dates  = sorted.map(r => r.calculated_at ? r.calculated_at.slice(0,16) : '');
     const scores = sorted.map(r => r.total_score);
     const colors = sorted.map(r => {
-        const m = { normal:'#68d391', watch:'#f6ad55', stress:'#fc8181', crisis:'#9b2c2c' };
+        const m = { normal:'#68d391', watch:'#f6ad55', stress:'#fc8181', crisis:'#9b2c2c', hold:'#94a3b8' };
         return m[r.total_tier] || '#4299e1';
     });
+    // 산식 버전이 바뀐 지점에 세로선 (과거 점수는 다시 계산하지 않음)
+    const vShapes = [], vNotes = [];
+    for (let i = 1; i < sorted.length; i++) {
+        const a = sorted[i-1].score_version, b = sorted[i].score_version;
+        if (a && b && a !== b) {
+            vShapes.push({ type:'line', xref:'x', yref:'paper', x0:dates[i], x1:dates[i], y0:0, y1:1,
+                           line:{ color:'#94a3b8', width:1, dash:'dash' } });
+            vNotes.push({ xref:'x', yref:'paper', x:dates[i], y:1, yanchor:'bottom', showarrow:false,
+                          text:`산식 ${b}`, font:{ size:10, color:'#64748b' } });
+        }
+    }
     Plotly.newPlot('chart-tmrs', [{
         x: dates, y: scores, type: 'scatter', mode: 'lines+markers',
         line:   { color: '#4299e1', width: 2 },
         marker: { color: colors, size: 7 },
         name: 'TMRS',
-        hovertemplate: '%{x}<br>TMRS: %{y:.1f}점<extra></extra>',
+        customdata: sorted.map(r => r.score_version || ''),
+        hovertemplate: '%{x}<br>TMRS: %{y:.1f}점 (%{customdata})<extra></extra>',
     }, {
         x: [dates[0], dates[dates.length-1]], y: [20, 20],
         type: 'scatter', mode: 'lines', line: { color:'#68d391', dash:'dot', width:1 },
@@ -3125,7 +3137,8 @@ function renderTmrsChart(history) {
         paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff',
         xaxis: { showgrid:true, gridcolor:'#e2e8f0', tickfont:{color:'#64748b',size:10} },
         yaxis: { showgrid:true, gridcolor:'#e2e8f0', range:[0,100], tickfont:{color:'#475569',size:11}, title:{text:'TMRS', font:{color:'#64748b'}} },
-        margin: { l:50, r:20, t:20, b:50 },
+        margin: { l:50, r:20, t:24, b:50 },
+        shapes: vShapes, annotations: vNotes,
         showlegend: false, hovermode: 'x unified',
     }, { responsive:true, displayModeBar:false });
 }

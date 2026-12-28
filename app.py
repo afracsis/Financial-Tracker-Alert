@@ -76,7 +76,7 @@ FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 # ── 버전 상수 ───────────────────────────────────────────────────
 THRESHOLD_TABLE_VERSION = "v1.2026-04-01"  # Stage 1 패치 bump (기존 v1.2026-04)
-SCORE_VERSION           = "v2.1"            # tmrs_scores 레코드 태깅용
+SCORE_VERSION           = "v2.2"            # tmrs_scores 레코드 태깅용
 
 # ── NY Fed API ─────────────────────────────────────────────────
 NYFED_BASE = "https://markets.newyorkfed.org/api"
@@ -772,7 +772,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "hyg_dd20":       "HYG 20거래일 고점 대비 낙폭. 일간 노이즈 대신 누적 하락 — HY 시장 유동성 압박의 지속성.",
     "cp_aa_spread":   "A2/P2 CP − AA 금리차. 확대 시 비은행 기업의 단기 조달 비용 급등 — CP 시장 경색.",
     "rrp":            "[참고 · cap=0] Fed RRP 잔고. QT 이후 0 근처가 새로운 정상이라 점수에서 제외하고 표시만 한다.",
-    "sofr_term":      "SOFR 90일 평균 − 당일 SOFR 괴리. 텀 프리미엄 확대 = 중기 자금 조달 스트레스 선행.",
+    "sofr_term":      "[참고 · cap=0] SOFR 90일 평균 − 당일 SOFR. 금리 인상·인하 뒤 90일 평균이 늦게 따라오며 벌어지는 값이라 점수에서 제외하고 표시만 한다.",
     "discount_window": "Fed 긴급 창구 이용액. 급증 시 은행 시스템의 구조적 자금 조달 문제 — 최후 수단 사용.",
     "tga":            "재무부 현금 계좌(TGA) 주간 변화. 증가 = 시중 지준 흡수(점수 반영), 감소 = 유동성 공급(0점).",
     "hy_oas":         "고수익채권 OAS. 상승 시 Credit 시장 전반의 위험 회피 심화 — Funding stress 의 Credit 전이 신호.",
@@ -1144,7 +1144,7 @@ TMRS_SPEC: dict = {
     "srf_dw":        {"layer": 1, "cap": 5},
     "move":          {"layer": 1, "cap": 5},
     "tga":           {"layer": 1, "cap": 3},
-    "sofr_term":     {"layer": 1, "cap": 3},
+    "sofr_term":     {"layer": 1, "cap": 0},   # 2026-12-28 cap 0: 금리 경로 흔적(감사 A4)
     "auction":       {"layer": 1, "cap": 4},
     "term_premium":  {"layer": 1, "cap": 4},
     # L2 신용
@@ -1329,11 +1329,12 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _tier(drain, [(30, "normal"), (75, "watch"), (150, "stress"), (None, "crisis")]),
             _lin_score(drain, 30, 150), tga_rows[0]["date"], freq="W")
 
-    # 1-f. SOFR 텀 프리미엄 (SOFR90DAYAVG − SOFR, bp)
+    # 1-f. SOFR 90일 평균 괴리 (SOFR90DAYAVG − SOFR, bp) — 참고 표시만(cap 0, 2026-12-28 감사 A4)
+    #      금리 인하·인상기엔 90일 평균이 늦게 따라와 벌어지는 값이라 조달 스트레스 신호가 아니다.
     sofr_90 = conn.execute("SELECT date, value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
     if sofr and sofr_90:
         v = round((sofr_90["value"] - sofr["rate"]) * 100, 2)
-        add("sofr_term", "SOFR 텀 프리미엄", 1, 3, v, "bp",
+        add("sofr_term", "SOFR 90일 평균 괴리", 1, 0, v, "bp",
             _tier(abs(v), [(5, "normal"), (15, "watch"), (30, "stress"), (None, "crisis")]),
             _lin_score(abs(v), 5, 30), sofr["date"])
 
