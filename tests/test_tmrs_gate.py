@@ -10,7 +10,7 @@ import app  # noqa: E402
 # 12-28 스냅샷: key → (layer, cap, score)
 SNAP = {
     "sofr_iorb": (1, 6, 0.2667), "cp_aa_spread": (1, 6, 0.8), "srf_dw": (1, 5, 0.0), "move": (1, 5, 0.039),
-    "tga": (1, 3, 0.0), "sofr_term": (1, 3, 0.676), "auction": (1, 4, 0.1388), "term_premium": (1, 4, 0.0),
+    "tga": (1, 3, 0.0), "sofr_term": (1, 0, 0.676), "auction": (1, 4, 0.1388), "term_premium": (1, 4, 0.0),
     "single_b_oas": (2, 6, 0.184), "ccc_oas": (2, 5, 0.72), "ai_credit": (2, 5, 0.8274), "hy_oas": (2, 4, 0.22),
     "hyg_dd20": (2, 4, 0.0), "ig_oas": (2, 3, 0.0), "lqd_daily": (2, 2, 0.0),
     "vix": (3, 4, 0.0), "vix_term": (3, 4, 0.0), "vvix": (3, 3, 0.0), "skew": (3, 3, 0.7457), "kre_spy": (3, 3, 0.9408),
@@ -28,7 +28,9 @@ class GateTest(unittest.TestCase):
     def test_full_snapshot_matches_published(self):
         sc, hold = app.tmrs_layer_scores(inds())
         self.assertEqual(hold, [])
-        self.assertAlmostEqual(sc[1] + sc[2] + sc[3], 26.0, delta=0.1)
+        # v2.1 게시값 26.0 (L1 11.47) → v2.2 SOFR 괴리 cap 0: L1 = 45 × 7.150/33 = 9.75
+        self.assertAlmostEqual(sc[1], 9.75, delta=0.01)
+        self.assertAlmostEqual(sc[1] + sc[2] + sc[3], 24.3, delta=0.1)
 
     def test_fred_missing_is_hold_not_normal(self):
         sc, hold = app.tmrs_layer_scores(inds(FRED))
@@ -45,7 +47,7 @@ class GateTest(unittest.TestCase):
 
     def test_srf_only_missing_still_judged(self):
         _, hold = app.tmrs_layer_scores(inds({"srf_dw"}))
-        self.assertEqual(hold, [])  # L1 cap 31/36 = 86%
+        self.assertEqual(hold, [])  # L1 cap 28/33 = 85%
 
 
 class InverseTurkeyTest(unittest.TestCase):
