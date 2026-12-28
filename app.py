@@ -1375,7 +1375,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     if len(tga_rows) >= 2:
         v = round((tga_rows[0]["value"] - tga_rows[1]["value"]) / 1_000, 1)
         drain = max(0.0, v)
-        add("tga", "TGA 주간변화", 1, 3, v, "$B",
+        add("tga", "TGA 주간변화 (주간 평균)", 1, 3, v, "$B",
             _tier(drain, [(30, "normal"), (75, "watch"), (150, "stress"), (None, "crisis")]),
             _lin_score(drain, 30, 150), tga_rows[0]["date"], freq="W")
 
@@ -1491,6 +1491,9 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
         if r["dd"] is None and r["put_iv"] is None:
             continue
         s_i = _ai_credit_score(r["dd_pct"], r["put_iv"], r["sigma_e"])
+        if s_i is None:
+            log.warning(f"[AI 신용] {r['symbol']}: 부도거리 백분위·풋 IV 모두 없음 — 바스켓에서 제외")
+            continue
         members.append(dict(symbol=r["symbol"], name=AI_CREDIT_NAMES.get(r["symbol"], r["symbol"]),
                             dd=r["dd"], dd_pct=r["dd_pct"], put_iv=r["put_iv"], sigma_e=r["sigma_e"], s=s_i, date=r["date"],
                             put_strike=r["put_strike"], put_expiry=r["put_expiry"]))
@@ -1644,12 +1647,15 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             note.append(line)
         add(key, it_["name"], "F", 0, it_["value"], it_.get("unit", ""),
             _frag_tier(it_["s"]), it_["s"], it_["date"], freq=it_.get("freq", "M"),
-            percentile=it_.get("pct_30y"), note=note)
+            percentile=it_.get("pct_30y"), note=note, frag_stale=bool(it_.get("stale")))
     _c.close()
 
     # ── 신선도 판정 ───────────────────────────────────────────────
     for ind in inds.values():
-        ind["stale"] = _is_stale(ind.get("date"), ind.get("freq", "D"))
+        if ind.get("layer") == "F":  # Fragility 는 F 계산과 같은 기준(fragility.stale_limit)을 쓴다 (감사 C4)
+            ind["stale"] = ind.pop("frag_stale", False)
+        else:
+            ind["stale"] = _is_stale(ind.get("date"), ind.get("freq", "D"))
 
     # ── 지연 표시: 야후 일봉 지표 중 다른 것보다 날짜가 늦은 것 (점수는 그대로) ──
     # 야후가 최신 일봉을 비워 보내고 다시 받아도 비었을 때. 점수에서 빼지 않고 화면에만 알린다.
@@ -3959,10 +3965,17 @@ def _fetch_ai_credit_one(sym: str) -> dict | None:
         cur = _bs_row(bs, "Current Debt And Capital Lease Obligation", "Current Debt")
         lt = _bs_row(bs, "Long Term Debt And Capital Lease Obligation", "Long Term Debt")
         tot = _bs_row(bs, "Total Debt")
-        if cur is not None or lt is not None:
-            debt_point = (cur or 0) + 0.5 * (lt or 0)
+        # 한쪽이 비면 0 으로 두지 않고 Total Debt 에서 나머지를 뺀 값으로 채운다 (감사 C9)
+        if cur is None and lt is not None and tot:
+            cur = max(tot - lt, 0.0)
+        elif lt is None and cur is not None and tot:
+            lt = max(tot - cur, 0.0)
+        if cur is not None and lt is not None:
+            debt_point = cur + 0.5 * lt
         elif tot:
             debt_point = 0.75 * tot
+        elif cur is not None or lt is not None:
+            debt_point = (cur or 0) + 0.5 * (lt or 0)   # Total Debt 도 없을 때만: 아는 쪽만 반영
     dd = merton_dd(equity, debt_point, sigma_e) if equity and debt_point else None
 
     # 자기 과거 대비 위치: 같은 부채·주식수로 과거 주가와 롤링 σ 를 넣어 DD 이력을 만들고
@@ -4076,13 +4089,13 @@ def load_ai_cds_manual() -> list[dict]:
     return list(latest.values())
 
 
-def _ai_credit_score(dd_pct, put_iv, sigma_e) -> float:
+def _ai_credit_score(dd_pct, put_iv, sigma_e) -> float | None:
     """회사별 s: 부도거리의 자기 과거 백분위 50→5 선형 70% + (풋 IV ÷ 실현변동성) 1.0→1.6 선형 30%.
     IV 없으면 DD 만. 절대 DD 는 표시만 (고변동 AI 주는 평소에도 1~3σ)."""
     s_dd = _lin_score(dd_pct, 50.0, 5.0) if dd_pct is not None else None
     s_iv = _lin_score(put_iv / sigma_e, 1.0, 1.6) if (put_iv and sigma_e) else None
     if s_dd is None:
-        return s_iv or 0.0
+        return s_iv   # 둘 다 없으면 None — 0(정상)으로 세지 않고 바스켓에서 뺀다 (감사 C9)
     if s_iv is None:
         return s_dd
     return round(0.7 * s_dd + 0.3 * s_iv, 4)

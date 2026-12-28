@@ -80,6 +80,13 @@ FRED_IDS = sorted({sid for v in FRAG_SPEC.values() for sid in _fred_ids_of(v["sr
 
 # 분기 자료 날짜는 분기 시작일 + 발표 시차(Z.1 약 2.5개월) → 다음 발표 직전 최대 ~270일
 STALE_DAYS = {"W": 30, "M": 100, "Q": 300}
+# 출처별 정상 공표 지연에 맞춘 예외 (감사 C4, 12-18 논의): H.8 은 정상 ~16일, Case-Shiller 는 정상 ~110일
+STALE_DAYS_BY_KEY = {"bank_lev": 21, "price_rent": 130}
+
+
+def stale_limit(key: str, freq: str) -> int:
+    """Fragility 지표의 신선도 한도(달력일). 화면(app.py)도 이 값을 그대로 쓴다."""
+    return STALE_DAYS_BY_KEY.get(key, STALE_DAYS.get(freq, 100))
 
 
 def _d(s: str) -> date:
@@ -301,7 +308,7 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
                 if worse:
                     r["rec_val"], r["rec_date"] = rr["rec_val"], rr["rec_date"]
         r.update(name=spec["name"], group=spec["group"], unit=spec["unit"], freq=spec["freq"])
-        r["stale"] = (today - _d(r["date"])).days > STALE_DAYS.get(spec["freq"], 100)
+        r["stale"] = (today - _d(r["date"])).days > stale_limit(key, spec["freq"])
         items[key] = r
 
     groups = {}
