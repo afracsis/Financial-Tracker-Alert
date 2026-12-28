@@ -76,7 +76,7 @@ FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 # ── 버전 상수 ───────────────────────────────────────────────────
 THRESHOLD_TABLE_VERSION = "v1.2026-04-01"  # Stage 1 패치 bump (기존 v1.2026-04)
-SCORE_VERSION           = "v2.0"            # tmrs_scores 레코드 태깅용
+SCORE_VERSION           = "v2.1"            # tmrs_scores 레코드 태깅용
 
 # ── NY Fed API ─────────────────────────────────────────────────
 NYFED_BASE = "https://markets.newyorkfed.org/api"
@@ -1297,11 +1297,14 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     srf = conn.execute(
         "SELECT op_date, total_accepted_bil FROM fedop_rp ORDER BY op_date DESC LIMIT 1"
     ).fetchone()
-    if len(dw_rows) >= 2:
+    # 감사 A1: SRF 를 못 받은 날(기록 없음·오래됨)은 0 으로 두지 않고 지표 전체를 결측 처리한다.
+    #          오퍼레이션이 있었고 사용액이 0 인 날은 0 (정상).
+    srf_ok = bool(srf) and srf["total_accepted_bil"] is not None and not _is_stale(srf["op_date"], "D")
+    if len(dw_rows) >= 2 and not srf_ok:
+        log.warning("[TMRS] SRF 수집 없음 → srf_dw 결측 처리")
+    if len(dw_rows) >= 2 and srf_ok:
         dw_chg = (dw_rows[0]["value"] - dw_rows[1]["value"]) / 1_000  # $백만 → $B
-        srf_b = 0.0
-        if srf and srf["total_accepted_bil"] and not _is_stale(srf["op_date"], "D"):
-            srf_b = float(srf["total_accepted_bil"])
+        srf_b = float(srf["total_accepted_bil"])
         v = round(max(0.0, dw_chg) + srf_b, 2)
         add("srf_dw", "SRF + Discount Window 증가", 1, 5, v, "$B",
             _tier(v, [(0.5, "normal"), (5, "watch"), (20, "stress"), (None, "crisis")]),
@@ -1620,15 +1623,8 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
                     + " 일봉까지로 변동성 계산 (야후 최신 일봉 비어 있음)"]
 
     # ── 레이어 점수 (유효 cap 기준 100점 환산) ────────────────────
-    layer_scores: dict = {}
-    for lyr, w in LAYER_WEIGHTS.items():
-        valid = [i for i in inds.values() if i["layer"] == lyr and i["cap"] > 0 and not i["stale"]]
-        cap_sum = sum(i["cap"] for i in valid)
-        raw = sum(i["cap"] * i["score"] for i in valid)
-        layer_scores[lyr] = round(w * raw / cap_sum, 2) if cap_sum > 0 else 0.0
-        for i in valid:
-            i["pts"] = round(w * i["cap"] * i["score"] / cap_sum, 2)
-    l1, l2, l3 = layer_scores[1], layer_scores[2], layer_scores[3]
+    layer_scores, hold_layers = tmrs_layer_scores(inds)
+    l1, l2, l3 = (layer_scores[k] or 0.0 for k in (1, 2, 3))
 
     l1_sev = l1 / LAYER_WEIGHTS[1]
     l2_sev = l2 / LAYER_WEIGHTS[2]
@@ -1637,14 +1633,21 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
 
     # ── Inverse Turkey v2 — 아래(L1·L2) 대비 표면(L3) 의 괴리 게이지 + 3단계 ──
     it = inverse_turkey_v2(l12_avg, l3_sev, frag.get("value"), inds)
+    if hold_layers:  # 감사 A2: 레이어 하나라도 커버리지 미달이면 아래·표면 비교 자체가 성립하지 않는다
+        it.update(stage="hold", stage_ko="판정 보류", hold_layers=hold_layers)
     inv_turkey = it["stage"] == "detect"
 
     # ── Divergence (10) = IT 게이지 ÷ 10 — 같은 정보는 한 곳에서만 계산 ─────
     div = round(min(it["gauge"] / 10, 10.0), 2)
     total = round(l1 + l2 + l3 + div, 1)
     total_tier = _tier(total, [(20, "normal"), (40, "watch"), (60, "stress"), (None, "crisis")])
+    if hold_layers:  # 감사 A2: 결측 때문에 '정상'으로 보이는 것을 막는다
+        total_tier = "hold"
 
     interp = _tmrs_interpret(total, total_tier, l1, l2, l3, div, inv_turkey, inds)
+    if hold_layers:
+        interp = (f"⏸ 판정 보류: L{', L'.join(str(x) for x in hold_layers)} 의 유효 지표가 cap 기준 "
+                  f"{int(COVERAGE_MIN * 100)}% 미만이라 등급을 매기지 않습니다. 점수는 남은 지표로만 계산한 참고값입니다. ") + interp
     if it["stage"] in ("observe", "alert"):
         interp = (f"🦃 Inverse Turkey {it['stage_ko']} (게이지 {it['gauge']:.0f}): 아래(자금·신용) {it['under']:.2f} > "
                   f"표면(시장 반응) {it['surface']:.2f}. ") + interp
@@ -1671,7 +1674,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             score_version, it_json, frag_json)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (now_kst_str(), trigger, total, total_tier,
-         l1, l2, l3, div, tiers_j, int(inv_turkey), interp, snapshot_j,
+         layer_scores[1], layer_scores[2], layer_scores[3], div, tiers_j, int(inv_turkey), interp, snapshot_j,
          SCORE_VERSION, json.dumps(it, ensure_ascii=False), json.dumps(frag, ensure_ascii=False)),
     )
     c.commit()
@@ -1679,22 +1682,43 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     log.info(f"[TMRS v2] 계산 완료: {total}점 ({total_tier}) | L1 {l1} L2 {l2} L3 {l3} Div {div} | trigger={trigger}")
     return {
         "total_score": total, "total_tier": total_tier,
-        "l1_score": l1, "l2_score": l2, "l3_score": l3, "div_score": div,
+        "l1_score": layer_scores[1], "l2_score": layer_scores[2], "l3_score": layer_scores[3], "div_score": div,
+        "hold_layers": hold_layers,
         "indicators": inds, "inverse_turkey": inv_turkey, "it": it, "fragility": frag,
         "interpretation": interp, "calculated_at": now_kst_str(),
     }
 
 
 IT_STAGES = ["none", "observe", "alert", "detect"]
-IT_STAGE_KO = {"none": "없음", "observe": "관찰", "alert": "경계", "detect": "감지"}
+IT_STAGE_KO = {"none": "없음", "observe": "관찰", "alert": "경계", "detect": "감지", "hold": "판정 보류"}
+
+# 감사 A2 (2026-12-28 TW님 결정): 레이어별 유효 cap 이 정의된 cap 의 70% 미만이면 판정 보류
+COVERAGE_MIN = 0.70
+
+
+def tmrs_layer_scores(inds: dict) -> tuple[dict, list]:
+    """레이어 점수(유효 cap 기준 환산)와 커버리지 미달 레이어 목록.
+    유효 지표가 하나도 없으면 0 이 아니라 None (결측을 '안정'으로 읽지 않게)."""
+    scores, hold = {}, []
+    for lyr, w in LAYER_WEIGHTS.items():
+        valid = [i for i in inds.values() if i["layer"] == lyr and i["cap"] > 0 and not i["stale"]]
+        cap_sum = sum(i["cap"] for i in valid)
+        cap_def = sum(v["cap"] for v in TMRS_SPEC.values() if v["layer"] == lyr)
+        raw = sum(i["cap"] * i["score"] for i in valid)
+        scores[lyr] = round(w * raw / cap_sum, 2) if cap_sum > 0 else None
+        for i in valid:
+            i["pts"] = round(w * i["cap"] * i["score"] / cap_sum, 2)
+        if cap_def and cap_sum / cap_def < COVERAGE_MIN:
+            hold.append(lyr)
+    return scores, hold
 
 
 def inverse_turkey_v2(under: float, surface: float, frag, inds: dict) -> dict:
     """IT 게이지 = max(0, 아래 − 표면) × (0.75 + 0.5F) × 100.  F 없으면 승수 1.0.
 
     단계: 관찰  아래 ≥ 0.20 & 아래 > 표면
-          경계  아래 ≥ 0.30 & 표면 ≤ 0.35
-          감지  아래 ≥ 0.40 & 표면 ≤ 0.25
+          경계  아래 ≥ 0.30 & 표면 ≤ 0.35 & 아래 > 표면
+          감지  아래 ≥ 0.40 & 표면 ≤ 0.25 & 아래 > 표면
           Fragility ≥ 0.70 이면 한 단계 상향(감지가 상한).
     """
     mult = 1.0 if frag is None else 0.75 + 0.5 * frag
@@ -1702,9 +1726,10 @@ def inverse_turkey_v2(under: float, surface: float, frag, inds: dict) -> dict:
     idx = 0
     if under >= 0.20 and under > surface:
         idx = 1
-    if under >= 0.30 and surface <= 0.35:
+    # 감사 A3: 경계·감지도 아래 > 표면(괴리)이 있어야 한다 → 게이지 0 이면 단계는 항상 없음
+    if under >= 0.30 and surface <= 0.35 and under > surface:
         idx = 2
-    if under >= 0.40 and surface <= 0.25:
+    if under >= 0.40 and surface <= 0.25 and under > surface:
         idx = 3
     upgraded = False
     if frag is not None and frag >= 0.70 and 0 < idx < 3:
@@ -4716,6 +4741,9 @@ def signal_desk_data():
             "fetch_diag":        FETCH_DIAG,
             "score_version":     latest["score_version"] if "score_version" in latest.keys() else None,
             "coverage":          coverage,
+            "hold_layers":       [int(k) for k in ("1", "2", "3") if (coverage.get(k) or {}).get("cap_defined")
+                                  and coverage[k]["cap_valid"] / coverage[k]["cap_defined"] < COVERAGE_MIN],
+            "coverage_min":      COVERAGE_MIN,
             "lds":               lds,
             "valuation":         val_composite,
             "regime":            regime,
