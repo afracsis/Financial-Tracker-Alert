@@ -4,7 +4,7 @@
 Actions 스냅샷에서 build_liquidity() 를 한 번 호출해 docs/data/liquidity.json 을 만든다.
 
 데이터 (모두 무료·안정 출처):
-- FRED: WALCL(연준 총자산, $M, 주간 2002-12~), WTREGEN(TGA, $M), RRPONTSYD(역레포, $B, 일별),
+- FRED: WALCL(연준 총자산, $M, 주간 2002-12~), WDTGAL(TGA 수요일 잔액, $M; 옛 구간은 WTREGEN 주간 평균), RRPONTSYD(역레포, $B, 일별),
         MTSDS133FMS(월간 재정수지, $M), GDP, TOTBKCR(은행 신용, $B), M2SL, WRMFNS(리테일 MMF),
         MMMFFAQ027S(MMF 총자산, Z.1), DPSACBW027SBOG(은행 예금), DFII10, THREEFYTP10, DTWEXBGS, USREC
 - yfinance: ^W5000(미국 전체 시가총액 대용), ^NDX(나스닥100)
@@ -18,7 +18,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta
 
 FRED_LIQ = {
-    "WALCL": "1990-01-01", "WTREGEN": "1990-01-01", "RRPONTSYD": "2002-01-01",
+    "WALCL": "1990-01-01", "WTREGEN": "1990-01-01", "WDTGAL": "1990-01-01", "RRPONTSYD": "2002-01-01",
     "MTSDS133FMS": "1979-01-01", "GDP": "1979-01-01", "TOTBKCR": "1990-01-01",
     "M2SL": "1959-01-01", "WRMFNS": "1990-01-01", "MMMFFAQ027S": "1990-01-01",
     "DPSACBW027SBOG": "1990-01-01", "DFII10": "2003-01-01", "THREEFYTP10": "2003-01-01",
@@ -28,6 +28,8 @@ START = date(2003, 1, 1)      # 차트 시작 (순유동성 자료가 있는 시
 QE_QT_BAND = 5_000.0           # 연준 총자산 13주 평균 주간 변화 ±$50억 이상이면 QE/QT 띠 ($M)
 TGA_REFILL = 100_000.0         # TGA 4주 +$1,000억 이상 = 재충전 ($M)
 RRP_DEPLETED = 50.0            # 역레포 $500억 미만 = 완충 소진 ($B)
+RRP_START = date(2013, 9, 23)  # 상설 역레포(ON RRP) 시작. 이전 공백만 0으로 본다 (감사 C2)
+KST = timedelta(hours=9)
 
 
 # ── 카드별 갱신 주기 (2026-12-17 TW님 요청) ─────────────────────────────
@@ -205,7 +207,7 @@ def fetch_mspd(http_get) -> tuple[list, dict]:
 
 def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None) -> dict:
     """get_fred(id, start) → [(date, float)] 오름차순, get_yf_weekly(sym, start) → [(date, close)]."""
-    today = today or date.today()
+    today = today or (datetime.utcnow() + KST).date()   # Actions 는 UTC → KST 날짜 (감사 C3)
     diag: dict = {}
     S = {}
     for sid, st in FRED_LIQ.items():
@@ -218,16 +220,27 @@ def build_liquidity(get_fred, get_yf_weekly, http_get, today: date | None = None
                               "last": S[sid][-1][0].isoformat() if S[sid] else None})
 
     # ── 주간 순유동성 (연준 총자산 수요일 기준) ─────────────────────────
-    walcl, tga, rrp = S["WALCL"], S["WTREGEN"], S["RRPONTSYD"]
-    weeks = []
+    # TGA: 연준 총자산(WALCL, 수요일 잔액)과 같은 시점인 수요일 잔액(WDTGAL)을 쓰고,
+    #      그 시리즈가 없는 옛 구간만 주간 평균(WTREGEN)으로 채운다 (감사 C1)
+    tga_w = S.get("WDTGAL") or []
+    tga = sorted(tga_w + [x for x in S["WTREGEN"] if not tga_w or x[0] < tga_w[0][0]])
+    walcl, rrp = S["WALCL"], S["RRPONTSYD"]
+    weeks, rrp_gap = [], 0
     for d, a in walcl:
         if d < START - timedelta(days=120):
             continue
         t = _at(tga, d)
         r = _at(rrp, d)
-        rv = (r[1] * 1000.0) if r and (d - r[0]).days <= 10 else 0.0   # $B → $M, 2013 이전 공백은 0
-        if t:
+        if r and (d - r[0]).days <= 10:
+            rv = r[1] * 1000.0                      # $B → $M
+        elif d < RRP_START:
+            rv = 0.0                                # 상설 역레포 이전: 실제로 0
+        else:
+            rrp_gap += 1                            # 결측을 0(완충 소진)으로 읽지 않게 그 주는 뺀다
+            continue
+        if t and (d - t[0]).days <= 14:   # 오래된 TGA 로 순유동성을 만들지 않는다 (감사 02 문서 TGA 오래됨)
             weeks.append({"d": d, "walcl": a, "tga": t[1], "rrp": rv, "net": a - t[1] - rv})
+    diag["rrp_gap_weeks"] = rrp_gap
     # QT 속도: 총자산 주간 변화의 13주 평균 ($M/주)
     for i, w in enumerate(weeks):
         w["qt13"] = (w["walcl"] - weeks[i - 13]["walcl"]) / 13 if i >= 13 else None
