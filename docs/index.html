@@ -4361,7 +4361,18 @@ setInterval(() => {
     const r = await fetch('./data/meta.json');
     const m = await r.json();
     const el = document.getElementById('snapshot-generated-at');
-    if (el && m.generated_at) el.textContent = '데이터 기준: ' + m.generated_at;
+    // 실행 시각(KST)과 갱신 못 한 파일 수 (감사 B5). 실패한 파일은 이전 값을 그대로 보여 준다
+    if (el && m.generated_at) {
+        const f = m.failed || [];
+        el.textContent = '실행 시각: ' + m.generated_at;
+        if (f.length) {
+            const w = document.createElement('div');
+            w.style.cssText = 'color:#b45309;font-size:11px;margin-top:2px;';
+            w.textContent = `⚠ 갱신 실패 ${f.length}건 (이전 값 표시): ` + f.map(x => x.file.replace('.json', '')).join(', ');
+            w.title = f.map(x => `${x.file}: ${x.why}`).join('\n');
+            el.appendChild(w);
+        }
+    }
   } catch(e) {}
 })();
 </script>

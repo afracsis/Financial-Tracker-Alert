@@ -20,6 +20,7 @@ try:
 except ImportError:
     _yf_available = False
 import urllib.parse
+import urllib.error
 from datetime import datetime, timedelta, date as date_type
 from functools import wraps
 
@@ -651,6 +652,10 @@ def init_db():
 
 # ── FRED API ──────────────────────────────────────────────────
 
+FRED_BREAKER_LIMIT = 4
+_FRED_BREAKER = {"fails": 0, "open": False, "skipped": 0, "opened_at": 0.0}
+
+
 def fetch_fred_observations(series_id: str, limit: int = 10, start: str = "2020-01-01") -> list | None:
     """
     FRED API에서 관측값을 가져옵니다.
@@ -673,6 +678,14 @@ def fetch_fred_observations(series_id: str, limit: int = 10, start: str = "2020-
     })
     url = f"{FRED_API_BASE}?{params}"
 
+    # 연속 무응답 차단기 (감사 C6): FRED 서버가 응답하지 않는 시리즈가 연달아 나오면
+    # 나머지 시리즈는 바로 건너뛴다. 시리즈마다 3회 × 15초를 기다리면 Actions 제한(20분)을 넘기 때문.
+    if _FRED_BREAKER["open"]:
+        if time.time() - _FRED_BREAKER["opened_at"] < 1800:  # 30분 뒤 다시 시도 (서버로 오래 띄울 때 대비)
+            _FRED_BREAKER["skipped"] += 1
+            return None
+        _FRED_BREAKER.update(open=False, fails=0)
+
     _max_retries = 3
     _backoff = [2, 4, 8]  # 초 단위 대기 (지수 백오프)
 
@@ -683,15 +696,27 @@ def fetch_fred_observations(series_id: str, limit: int = 10, start: str = "2020-
                 data = json.loads(resp.read().decode("utf-8"))
             observations = data.get("observations", [])
             log.info(f"[{series_id}] FRED에서 {len(observations)}개 관측값 수신")
+            _FRED_BREAKER["fails"] = 0
             return observations
-        except Exception as e:
-            wait = _backoff[attempt - 1] if attempt <= len(_backoff) else 8
-            if attempt < _max_retries:
-                log.warning(f"[{series_id}] FRED API 시도 {attempt}/{_max_retries} 실패: {e} — {wait}초 후 재시도")
-                time.sleep(wait)
-            else:
-                log.error(f"[{series_id}] FRED API {_max_retries}회 모두 실패: {e}")
+        except urllib.error.HTTPError as e:
+            if e.code < 500:  # 400·404 등: 서버는 응답함(시리즈 문제) → 재시도·차단기 대상 아님
+                log.error(f"[{series_id}] FRED API HTTP {e.code} — 재시도 생략")
+                _FRED_BREAKER["fails"] = 0
                 return None
+            err = e
+        except Exception as e:  # noqa: BLE001
+            err = e
+        wait = _backoff[attempt - 1] if attempt <= len(_backoff) else 8
+        if attempt < _max_retries:
+            log.warning(f"[{series_id}] FRED API 시도 {attempt}/{_max_retries} 실패: {err} — {wait}초 후 재시도")
+            time.sleep(wait)
+        else:
+            log.error(f"[{series_id}] FRED API {_max_retries}회 모두 실패: {err}")
+            _FRED_BREAKER["fails"] += 1
+            if _FRED_BREAKER["fails"] >= FRED_BREAKER_LIMIT:
+                _FRED_BREAKER.update(open=True, opened_at=time.time())
+                log.error(f"[FRED] {FRED_BREAKER_LIMIT}개 시리즈 연속 무응답 — 이번 실행의 나머지 FRED 호출을 건너뜁니다")
+            return None
 
 
 def upsert_observations(table: str, observations: list) -> int:

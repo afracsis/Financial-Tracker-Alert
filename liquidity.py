@@ -168,7 +168,11 @@ def fetch_mspd(http_get) -> tuple[list, dict]:
         if not body:
             diag["http"] = f"page {page} 실패"
             break
-        js = json.loads(body)
+        try:  # JSON 이 아닌 응답(점검 페이지 등)이면 MSPD 만 비우고 Liquidity 나머지는 계속 (감사 C5)
+            js = json.loads(body)
+        except ValueError:
+            diag["http"] = f"page {page} JSON 아님: {body[:60]!r}"
+            break
         data = js.get("data") or []
         if page == 1 and data:
             diag["keys"] = sorted(data[0].keys())
