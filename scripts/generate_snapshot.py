@@ -68,22 +68,67 @@ ENDPOINTS = {
     'history.json':         '/history',
 }
 
-generated_at = time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())
-meta = {'generated_at': generated_at}
+# 실행 시각(KST). 수집 실패가 있어도 실행은 찍히므로 '데이터 기준'이 아니라 '실행 시각'으로 표시 (감사 B5)
+_KST = time.gmtime(time.time() + 9 * 3600)
+generated_at = time.strftime('%Y-%m-%d %H:%M KST', _KST)
+meta = {'generated_at': generated_at, 'run_at_kst': generated_at, 'failed': [], 'kept_previous': []}
+
+
+# 덮어쓰기 전 최소 검증 (감사 B6): 정상 응답이어도 핵심 값이 비어 있으면 어제 파일을 지킨다
+def _nonempty(x) -> bool:
+    return x not in (None, {}, [], '')
+
+
+def _has_data(x) -> bool:
+    """안쪽 어딘가에 비어 있지 않은 목록이나 숫자가 하나라도 있으면 True."""
+    if isinstance(x, list):
+        return len(x) > 0
+    if isinstance(x, dict):
+        return any(_has_data(v) for v in x.values())
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+REQUIRED = {
+    'main.json':        lambda d: _nonempty(d.get('current')),
+    'signal-desk.json': lambda d: _nonempty(d.get('snapshot')),
+    'nyfed.json':       lambda d: _nonempty(d.get('sofr')) or _nonempty(d.get('effr')),
+    'fedop.json':       lambda d: any(_nonempty(v) for v in d.values()) if isinstance(d, dict) else False,
+    'volatility.json':  lambda d: _nonempty((d.get('move') or {}).get('latest')),
+    'nyfed-history.json': _has_data,
+    'fedop-history.json': _has_data,
+    'jpy.json':         lambda d: _has_data(d.get('data')) or d.get('spot_rate') is not None,
+    'history.json':     lambda d: any(isinstance(v, dict) and v.get('records') for v in d.values()),
+}
+CORE = {'signal-desk.json'}
+
+
+def _fail(name: str, why: str) -> None:
+    meta['failed'].append({'file': name, 'why': why})
+    if (OUT_DIR / name).exists():
+        meta['kept_previous'].append(name)
+    # Actions 실행 요약에 경고로 남긴다
+    print(f"::warning::{name} 갱신 안 함 — {why}" + (" (이전 파일 유지)" if (OUT_DIR / name).exists() else ""))
+
 
 for filename, endpoint in ENDPOINTS.items():
     try:
         resp = client.get(endpoint)
-        if resp.status_code == 200:
-            data = resp.get_json(force=True) or {}
-            out_path = OUT_DIR / filename
-            with open(out_path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
-            log.info(f"  ✓ {filename} ({out_path.stat().st_size:,} bytes)")
-        else:
-            log.warning(f"  ✗ {endpoint} → HTTP {resp.status_code}")
+        if resp.status_code != 200:
+            _fail(filename, f"HTTP {resp.status_code}")
+            continue
+        data = resp.get_json(force=True)
+        check = REQUIRED.get(filename, _has_data)
+        if not _nonempty(data) or not check(data):
+            _fail(filename, "필수 값 비어 있음")
+            continue
+        out_path = OUT_DIR / filename
+        with open(out_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+        log.info(f"  ✓ {filename} ({out_path.stat().st_size:,} bytes)")
     except Exception as exc:
-        log.error(f"  ✗ {endpoint} 오류: {exc}")
+        _fail(filename, f"오류: {exc}")
+
+meta['fred_breaker'] = dict(flask_app._FRED_BREAKER)
 
 # ── 💧 Liquidity 탭 (관찰용, 점수 미반영) ─────────────────────────
 def _write_liquidity() -> None:
@@ -113,6 +158,9 @@ def _write_liquidity() -> None:
             return []
 
     data = liquidity.build_liquidity(get_fred, get_yf_weekly, flask_app._http_get)
+    if not data.get('weekly'):  # FRED 전멸 등으로 비었으면 어제 파일 유지 (감사 B6)
+        _fail('liquidity.json', '주간 시계열 비어 있음')
+        return
     path = OUT_DIR / 'liquidity.json'
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     log.info(f"  ✓ liquidity.json ({path.stat().st_size:,} bytes) · {data.get('verdict')}")
@@ -121,7 +169,7 @@ def _write_liquidity() -> None:
 try:
     _write_liquidity()
 except Exception as exc:
-    log.error(f"  ✗ liquidity.json 오류: {exc}")
+    _fail('liquidity.json', f"오류: {exc}")
 
 
 # ── 🇰🇷 한국 탭 1단계: 데이터 점검 (화면·점수 없음) ──────────────
@@ -156,7 +204,7 @@ def _write_korea_diag() -> None:
 try:
     _write_korea_diag()
 except Exception as exc:
-    log.error(f"  ✗ korea-diag.json 오류: {exc}")
+    _fail('korea-diag.json', f"오류: {exc}")
 
 
 # ── SEC EDGAR 공시 (sec-diag.json 점검, sec-filings.json 카드 메모, 점수 미반영) ──
@@ -174,7 +222,7 @@ def _write_sec_diag() -> None:
 try:
     _write_sec_diag()
 except Exception as exc:
-    log.error(f"  ✗ sec-diag.json 오류: {exc}")
+    _fail('sec-diag.json', f"오류: {exc}")
 
 
 # ── 🇰🇷 Korea 관찰 탭 (docs/data/korea.json, 점수 미반영) ──────────
@@ -196,6 +244,9 @@ def _write_korea() -> None:
         return sorted(out)
 
     data = korea.build_korea(get_fred, flask_app._http_get)
+    if not any((data.get('counts') or {}).values()):  # 모든 출처 0건이면 어제 파일 유지 (감사 B6)
+        _fail('korea.json', '모든 시리즈 0건')
+        return
     path = OUT_DIR / 'korea.json'
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     log.info(f"  ✓ korea.json · counts={data.get('counts')} notes={data.get('notes')}")
@@ -204,7 +255,7 @@ def _write_korea() -> None:
 try:
     _write_korea()
 except Exception as exc:
-    log.error(f"  ✗ korea.json 오류: {exc}")
+    _fail('korea.json', f"오류: {exc}")
 
 
 # ── 일별 점수 이력 누적 (TMRS v2) ────────────────────────────────
@@ -309,7 +360,7 @@ def _update_score_history() -> None:
 try:
     _update_score_history()
 except Exception as exc:
-    log.error(f"  ✗ score-history 갱신 오류: {exc}")
+    _fail('score-history.json', f"오류: {exc}")
 
 # 새 해석이 덮어쓰기 전에, 지금 올라와 있는 Claude 해석을 날짜별로 남긴다
 try:
@@ -442,12 +493,12 @@ try:
                 pass
         sd_path.write_text(json.dumps(sd, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 except Exception as exc:
-    log.error(f"  ✗ Trepp 갱신 오류: {exc}")
+    _fail('trepp-cmbs.json', f"오류: {exc}")
 
-# 메타 파일 저장 (HTML 에서 갱신 시각 표시용)
+# 메타 파일 저장 (HTML 에서 실행 시각·실패 항목 표시용)
 with open(OUT_DIR / 'meta.json', 'w', encoding='utf-8') as f:
-    json.dump(meta, f)
-log.info(f"  ✓ meta.json (generated_at: {generated_at})")
+    json.dump(meta, f, ensure_ascii=False)
+log.info(f"  ✓ meta.json (실행 {generated_at}, 실패 {len(meta['failed'])}건)")
 
 # 임시 DB 삭제 (불필요한 파일 커밋 방지)
 try:
@@ -456,3 +507,9 @@ except Exception:
     pass
 
 log.info("스냅샷 생성 완료.")
+
+# 핵심(Signal Desk) 파일을 못 만들었으면 실행을 실패로 끝낸다 → Actions 가 빨간색, 이전 데이터는 그대로 (감사 B6)
+_core_failed = [f['file'] for f in meta['failed'] if f['file'] in CORE]
+if _core_failed:
+    print(f"::error::핵심 파일 갱신 실패: {', '.join(_core_failed)}")
+    sys.exit(1)
