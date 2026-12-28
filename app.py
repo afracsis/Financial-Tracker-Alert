@@ -4026,10 +4026,32 @@ def _fetch_one_rprp(kind: str) -> dict | None:
     NY Fed /api/rp/{kind}/results/lastTwoWeeks.json 에서 최신 1건 반환
     반환 형식: {op_date, total_accepted_bil, total_submitted_bil} 또는 None
     """
-    url  = f"{NYFED_BASE}/rp/{kind}/results/lastTwoWeeks.json"
-    data = _nyfed_get(url)
+    # 2026-12-28 감사: 옛 주소(/rp/{kind}/results/…)로는 이력 전체에서 RP 가 한 번도 수집되지 않았다.
+    # NY Fed API 는 /rp/{operationType}/{method}/results/… 형식으로 보여 method(all) 를 넣은 주소를 먼저 시도하고,
+    # 결과는 FETCH_DIAG["rprp"] 에 남겨 Actions 한 번으로 확인한다.
+    urls = [f"{NYFED_BASE}/rp/{kind}/all/results/lastTwoWeeks.json",
+            f"{NYFED_BASE}/rp/{kind}/results/lastTwoWeeks.json"]
+    diag = FETCH_DIAG.setdefault("rprp", {}).setdefault(kind, [])
+    data = None
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers=NYFED_HEADERS)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = resp.read().decode("utf-8")
+            js = json.loads(body)
+            top = js.get("repo", js) if isinstance(js, dict) else {}
+            n = len((top.get("operations") or top.get("propositions") or []) if isinstance(top, dict) else [])
+            diag.append({"url": url.replace(NYFED_BASE, ""), "status": 200, "ops": n,
+                         "keys": list(js.keys())[:5] if isinstance(js, dict) else None})
+            if n:
+                data = js
+                break
+        except urllib.error.HTTPError as e:
+            diag.append({"url": url.replace(NYFED_BASE, ""), "status": e.code})
+        except Exception as e:  # noqa: BLE001
+            diag.append({"url": url.replace(NYFED_BASE, ""), "error": str(e)[:120]})
     if not data:
-        log.warning(f"[{kind.upper()}] API 응답 없음")
+        log.warning(f"[{kind.upper()}] API 응답 없음 — {diag}")
         return None
 
     # 응답 구조 탐색: repo.operations 또는 최상위 operations

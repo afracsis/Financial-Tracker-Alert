@@ -679,16 +679,51 @@ def _equity_frame(mcap: dict, per: dict, buff: dict) -> dict:
 
 
 # ── ④ 부채 부담 (2026-12-18 점검 PR #64 로 확인한 코드) ─────────────
+BIS_DSR_URLS = [
+    "https://stats.bis.org/api/v1/data/WS_DSR/Q.KR.{sec}/all?format=csv",
+    "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/Q.KR.{sec}?format=csv",
+    "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/Q.KR.{sec}/all?format=csv",
+    "https://stats.bis.org/api/v1/data/BIS,WS_DSR,1.0/Q.KR.{sec}/all?format=csv",
+]
+DSR_DIAG: dict = {}
+
+
+def _status_of(url: str) -> str:
+    """http_get 이 None 을 돌려줬을 때 원인(HTTP 코드·오류)만 다시 확인한다."""
+    import urllib.request
+    import urllib.error
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return f"200 ({len(r.read())} bytes)"
+    except urllib.error.HTTPError as e:
+        return f"HTTP {e.code}"
+    except Exception as e:  # noqa: BLE001
+        return str(e)[:80]
+
+
 def _bis_dsr_obs(http_get, sec: str) -> dict:
-    """BIS 부채상환비율(DSR) 분기. sec: H 가계, N 비금융기업, P 민간."""
-    for url in (f"https://stats.bis.org/api/v1/data/WS_DSR/Q.KR.{sec}/all?format=csv",
-                f"https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/Q.KR.{sec}?format=csv"):
-        lines = [ln for ln in (_get(http_get, url, 60) or "").splitlines() if ln.strip()]
+    """BIS 부채상환비율(DSR) 분기. sec: H 가계, N 비금융기업, P 민간.
+    2026-12-23 부터 0건 → 시도한 주소별 결과를 DSR_DIAG 에 남기고 notes 로 노출한다."""
+    tried = DSR_DIAG.setdefault(sec, [])
+    for tmpl in BIS_DSR_URLS:
+        url = tmpl.format(sec=sec)
+        body = _get(http_get, url, 60)
+        lines = [ln for ln in (body or "").splitlines() if ln.strip()]
+        rec = {"url": url.split("stats.bis.org")[1], "lines": len(lines)}
+        if body is None:
+            rec["status"] = _status_of(url)
+        elif len(lines) <= 2:
+            rec["head"] = body[:160]
+        tried.append(rec)
         if len(lines) <= 2:
             continue
         hdr = [h.strip('"') for h in lines[0].split(",")]
         ti = next((i for i, h in enumerate(hdr) if h.upper() in ("TIME_PERIOD", "TIME")), None)
         vi = next((i for i, h in enumerate(hdr) if h.upper() in ("OBS_VALUE", "VALUE")), None)
+        if ti is None or vi is None:
+            rec["head"] = lines[0][:160]
+            continue
         out = {}
         for ln in lines[1:]:
             c = [x.strip('"') for x in ln.split(",")]
@@ -698,6 +733,7 @@ def _bis_dsr_obs(http_get, sec: str) -> dict:
             except (TypeError, ValueError, IndexError):
                 continue
         if out:
+            rec["n"] = len(out)
             return out
     return {}
 
@@ -774,7 +810,15 @@ def _burden_frame(S: dict) -> dict:
             why.append(f"{nm} 1년 {'+' if c > 0 else ''}{c:g}{'%p' if k != 'tighten' else ''}")
     if now["tighten"]["value"] is not None:
         why.append(f"서베이 가계 신용위험 {now['tighten']['value']:+g} ({'위험 증가' if now['tighten']['value'] > 0 else '위험 감소'} 응답 우세)")
-    return {"now": now, "current": key, "name": verdicts[key][0], "text": verdicts[key][1], "why": why,
+    missing = [nm for k, nm in [("stack", "가계신용/GDP"), ("burden", "가계 DSR"), ("rate", "대출금리"),
+                                ("tighten", "서베이"), ("arrears", "연체율")] if now[k]["value"] is None]
+    name, text = verdicts[key]
+    if len(missing) >= 3:
+        name, text = "판정 보류", f"{', '.join(missing)} 자료가 없어 판정하지 않습니다."
+    elif missing:  # 감사 B4: 빠진 칸이 있으면 판정이 불완전하다는 것을 밝힌다
+        name += " (자료 부족)"
+        text = f"{', '.join(missing)} 자료가 없어 나머지로만 판정했습니다. " + text
+    return {"now": now, "current": key, "name": name, "text": text, "why": why, "missing": missing,
             "steps": [list(r) for r in BURDEN_ROWS]}
 
 
@@ -855,8 +899,13 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
     for name, sid in [("bis_hh", "QKRHAM770A"), ("bis_corp", "QKRNAM770A")]:
         safe(name, lambda sid=sid: {date(d.year, d.month, 1): v for d, v in get_fred(sid, "1960-01-01")})
     # ── BIS DSR (stats.bis.org, 키 불필요) ──
+    DSR_DIAG.clear()
     for name, sec in [("dsr_hh", "H"), ("dsr_corp", "N"), ("dsr_pnfs", "P")]:
         safe(name, lambda sec=sec: _bis_dsr_obs(http_get, sec))
+    if not S.get("dsr_hh"):
+        t = DSR_DIAG.get("H", [])
+        notes.append("BIS DSR 0건: " + " | ".join(
+            f"주소{i + 1} → {r.get('status') or ('%d줄' % r['lines'])}" for i, r in enumerate(t)) + " (주소는 dsr_diag)")
 
     # ── 파생 ──
     # 버핏지표: 월말 시총 ÷ 직전 4분기 명목 GDP 합 (분기 GDP 는 약 2개월 늦게 나옴 → 있는 최신 4분기 사용)
@@ -953,6 +1002,7 @@ def build_korea(get_fred, http_get, env=os.environ) -> dict:
         "counts": {k: len(v) for k, v in S.items() if not k.startswith("_")},
         "unsold_sido": S.get("_unsold_sido"),
         "notes": notes,
+        "dsr_diag": DSR_DIAG,
     }
 
 
