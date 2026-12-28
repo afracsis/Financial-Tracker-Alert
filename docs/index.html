@@ -1046,7 +1046,7 @@
         <!-- Single-B OAS -->
         <div class="nyfed-card" id="credit-sb-card">
             <div class="nyfed-card-accent" style="background:#f6ad55;"></div>
-            <div class="nyfed-label">Single-B OAS <span style="font-size:9px;color:#718096;">Layer 2 · 7pt</span></div>
+            <div class="nyfed-label">Single-B OAS <span style="font-size:9px;color:#718096;">L2 · cap 6</span></div>
             <div class="nyfed-value loading" id="credit-sb-val">—<span class="nyfed-unit">bp</span></div>
             <div class="nyfed-sub" id="credit-sb-sub">로딩 중...</div>
             <div style="font-size:10px;color:#718096;margin-top:4px;">임계: 350 / 450 / 600 bp</div>
@@ -1055,7 +1055,7 @@
         <!-- IG OAS -->
         <div class="nyfed-card" id="credit-ig-card">
             <div class="nyfed-card-accent" style="background:#63b3ed;"></div>
-            <div class="nyfed-label">IG OAS <span style="font-size:9px;color:#718096;">Layer 2 · 3pt</span></div>
+            <div class="nyfed-label">IG OAS <span style="font-size:9px;color:#718096;">L2 · cap 3</span></div>
             <div class="nyfed-value loading" id="credit-ig-val">—<span class="nyfed-unit">bp</span></div>
             <div class="nyfed-sub" id="credit-ig-sub">로딩 중...</div>
             <div style="font-size:10px;color:#718096;margin-top:4px;">임계: 100 / 130 / 180 bp</div>
@@ -1064,7 +1064,7 @@
         <!-- LQD ETF 일간 변화율 -->
         <div class="nyfed-card" id="credit-lqd-card">
             <div class="nyfed-card-accent" style="background:#9ae6b4;"></div>
-            <div class="nyfed-label">LQD 일간 변화율 <span style="font-size:9px;color:#718096;">Layer 2 · 2pt</span></div>
+            <div class="nyfed-label">LQD 일간 변화율 <span style="font-size:9px;color:#718096;">L2 · cap 2</span></div>
             <div class="nyfed-value loading" id="credit-lqd-val">—<span class="nyfed-unit">%</span></div>
             <div class="nyfed-sub" id="credit-lqd-sub">로딩 중...</div>
             <div style="font-size:10px;color:#718096;margin-top:4px;">임계: -0.5 / -1.0 / -2.0 %</div>
@@ -1077,7 +1077,7 @@
         <!-- HYG ETF 일간 변화율 -->
         <div class="nyfed-card" id="credit-hyg-daily-card">
             <div class="nyfed-card-accent" style="background:#b794f4;"></div>
-            <div class="nyfed-label">HYG 일간 변화율 <span style="font-size:9px;color:#718096;">Layer 2 · 4pt · Stage 2</span></div>
+            <div class="nyfed-label">HYG 일간 변화율 <span style="font-size:9px;color:#718096;">참고 · 점수는 HYG 20일 낙폭(cap 4)</span></div>
             <div class="nyfed-value loading" id="credit-hyg-daily-val">—<span class="nyfed-unit">%</span></div>
             <div class="nyfed-sub" id="credit-hyg-daily-sub">로딩 중...</div>
             <div style="font-size:10px;color:#718096;margin-top:4px;">임계: -0.3 / -0.7 / -1.5 %</div>
@@ -1086,7 +1086,7 @@
         <!-- HYG ETF 5일 변화율 -->
         <div class="nyfed-card" id="credit-hyg-5day-card">
             <div class="nyfed-card-accent" style="background:#d6bcfa;"></div>
-            <div class="nyfed-label">HYG 5일 변화율 <span style="font-size:9px;color:#718096;">Layer 2 · 3pt · Stage 2</span></div>
+            <div class="nyfed-label">HYG 5일 변화율 <span style="font-size:9px;color:#718096;">참고 · 점수 미반영</span></div>
             <div class="nyfed-value loading" id="credit-hyg-5day-val">—<span class="nyfed-unit">%</span></div>
             <div class="nyfed-sub" id="credit-hyg-5day-sub">로딩 중...</div>
             <div style="font-size:10px;color:#718096;margin-top:4px;">임계: ±1.0 / ±2.5 / ±5.0 %</div>
@@ -1153,7 +1153,7 @@
         <!-- SOFR - EFFR Spread -->
         <div class="nyfed-card">
             <div class="nyfed-card-accent" style="background:#f6ad55;"></div>
-            <div class="nyfed-label">SOFR − EFFR Spread <span style="color:#4a5568;font-size:10px;">· 양수=스트레스 (0bp Watch / 3bp Stress / 8bp Crisis)</span></div>
+            <div class="nyfed-label">SOFR − EFFR Spread <span style="color:#4a5568;font-size:10px;">· 참고 (점수는 SOFR−IORB 기준)</span></div>
             <div class="nyfed-value loading" id="nyfed-spread">—<span class="nyfed-unit">%p</span></div>
             <div class="nyfed-sub" id="nyfed-spread-sub">로딩 중...</div>
         </div>
@@ -1251,7 +1251,7 @@
             <div class="nyfed-label" style="display:flex;align-items:center;gap:6px;">
                 Discount Window (Primary Credit)
                 <span style="font-size:10px;background:rgba(252,129,129,0.15);color:#fc8181;
-                             border:1px solid rgba(252,129,129,0.3);padding:1px 6px;border-radius:10px;">긴급 차입</span>
+                             border:1px solid rgba(252,129,129,0.3);padding:1px 6px;border-radius:10px;">주간 증가폭으로 판정</span>
             </div>
             <div class="nyfed-value loading" id="fedop-dw-val">—</div>
             <div class="nyfed-sub" id="fedop-dw-sub">로딩 중...</div>
@@ -1425,10 +1425,8 @@
 
 <!-- 알람 임계치 안내 -->
 <div style="background:#1a2540;border:1px solid #2d3748;border-radius:10px;padding:14px 18px;font-size:12px;color:#718096;">
-    <strong style="color:#a0aec0;">알람 기준</strong> &nbsp;·&nbsp;
-    MOVE Index ±5% 이상 변동 시 텔레그램 알람 발송 &nbsp;|&nbsp;
-    HY OAS ±3% 이상 변동 시 텔레그램 알람 발송 &nbsp;|&nbsp;
-    SKEW ≥145 스트레스 / MOVE/VIX ≥5 채권발 위기 주의
+    <strong style="color:#a0aec0;">참고 기준</strong> &nbsp;·&nbsp;
+    SKEW ≥145 스트레스 / MOVE/VIX ≥5 채권발 위기 주의 (알람 발송 없음 · 매일 아침 화면으로 확인)
 </div>
 
 </main>
@@ -1897,11 +1895,21 @@ async function loadKorea() {
         const cls = x => x && x.chg1y != null ? (x.chg1y > 0 ? 'up' : x.chg1y < 0 ? 'dn' : '') : '';
         const step = (t, s, val, m, c) => `<div class="kr-step ${c}"><div class="t">${t}</div><div class="s">${s}</div><div class="v">${val}</div><div class="m">${m}</div></div>`;
         const fv = (x, nd, u) => x && x.value != null ? `${nf(x.value, nd)}${u}` : '—';
+        // 서베이 참고 고점: 데이터에서 계산 (이력 최고 · 최근 5년 최고). 예전엔 문구를 직접 적어 둠(감사 지적)
+        const svyPeaks = (ser) => {
+            if (!ser || !ser.length) return '참고 고점: 자료 없음';
+            const q = d => `${d.slice(0, 4)}Q${Math.floor((+d.slice(5, 7) - 1) / 3) + 1}`;
+            const top = arr => arr.reduce((a, b) => (b[1] > a[1] ? b : a));
+            const all = top(ser), cut = `${+ser[ser.length - 1][0].slice(0, 4) - 5}${ser[ser.length - 1][0].slice(4)}`;
+            const rec = ser.filter(p => p[0] > cut);
+            const r = rec.length ? top(rec) : null;
+            return `참고 고점: 이력 최고 ${q(all[0])} +${all[1]}` + (r && r[0] !== all[0] ? ` · 최근 5년 최고 ${q(r[0])} +${r[1]}` : '');
+        };
         document.getElementById('kr-bd-chain').innerHTML =
             step('① 쌓임', '가계신용 / GDP (BIS)', fv(n.stack, 1, '%'), meta(n.stack, '%p', 1), cls(n.stack)) +
             step('② 부담', '가계 DSR (BIS) · 대출금리', fv(n.burden, 1, '%'), meta(n.burden, '%p', 1) + `<br>가계 신규금리 ${fv(n.rate, 2, '%')} ${arrow(n.rate.chg1y)} ${sg(n.rate.chg1y, 2)}%p`, cls(n.burden)) +
             step('③ 조임', '서베이 가계 신용위험', n.tighten && n.tighten.value != null ? sg(n.tighten.value, 0) : '—',
-                 `＋면 은행이 위험 증가로 봄 · ${pc(n.tighten)} · ${ym(n.tighten)}<br><span style="color:#94a3b8;">참고 고점: 2003 카드사태 +44 · 2022~23 금리 급등 +39</span><br>대출태도 ${n.attitude && n.attitude.value != null ? sg(n.attitude.value, 0) : '—'} (－면 조임)`, n.tighten && n.tighten.value > 0 ? 'up' : 'dn') +
+                 `＋면 은행이 위험 증가로 봄 · ${pc(n.tighten)} · ${ym(n.tighten)}<br><span style="color:#94a3b8;">${svyPeaks(G.svy_risk_hh)}</span><br>대출태도 ${n.attitude && n.attitude.value != null ? sg(n.attitude.value, 0) : '—'} (－면 조임)`, n.tighten && n.tighten.value > 0 ? 'up' : 'dn') +
             step('④ 연체', '은행 가계대출 연체율', fv(n.arrears, 2, '%'), meta(n.arrears, '%p', 2) + `<br>카드 ${fv(n.arr_card, 2, '%')} ${arrow(n.arr_card.chg1y)} · 기업 ${fv(n.arr_corp, 2, '%')} ${arrow(n.arr_corp.chg1y)}`, cls(n.arrears));
         document.getElementById('kr-bd-verdict').innerHTML =
             `<div style="font-size:14px;font-weight:800;color:#0f172a;">→ ${F.name}</div><div style="margin-top:2px;color:#475569;">${F.text}</div>`
@@ -2064,7 +2072,8 @@ async function loadData() {
         }
 
         if (data.next_schedule) {
-            document.getElementById('next-schedule').textContent = '다음 자동 갱신: ' + data.next_schedule;
+            // 예약 실행 없음(2026-12-12~): 매일 07:15 KST Claude 루틴이 그날 실행이 없으면 대신 실행 (감사 B10)
+            document.getElementById('next-schedule').textContent = '갱신: 매일 아침 07:15 KST 무렵';
         }
 
         // HY OA 카드
@@ -2074,18 +2083,15 @@ async function loadData() {
             document.getElementById('card-date').textContent = '기준일: ' + data.current.date;
         }
 
-        if (data.change_pct !== null && data.change_pct !== undefined) {
-            const sign = data.change_pct >= 0 ? '+' : '';
-            const cls  = data.change_pct > 0 ? 'up' : data.change_pct < 0 ? 'down' : 'neutral';
-            document.getElementById('card-change-badge').innerHTML =
-                `<span class="card-change-badge ${cls}">${sign}${data.change_pct}% 전일 대비</span>`;
+        if (data.change !== null && data.change !== undefined) {
+            document.getElementById('card-change-badge').innerHTML = bpChangeBadge(data.change);
         }
 
         if (data.alert) {
             document.getElementById('alert-banner').classList.remove('hidden');
             const sign = data.change_pct >= 0 ? '+' : '';
             document.getElementById('alert-text').textContent =
-                `HY OA Index 전일 대비 ${sign}${data.change_pct}% 변동 (기준: ±5%). 텔레그램 알람 뼈대 준비 완료.`;
+                `HY OAS 전일 대비 ${sign}${(data.change * 100).toFixed(0)}bp 변동 (금리 수준 대비 ±5% 이상).`;
         }
 
         // CP 금리 카드
@@ -2096,11 +2102,8 @@ async function loadData() {
             document.getElementById('cp-card-date').textContent = '기준일: ' + cp.current.date;
         }
 
-        if (cp && cp.change_pct !== null && cp.change_pct !== undefined) {
-            const cpSign = cp.change_pct >= 0 ? '+' : '';
-            const cpCls  = cp.change_pct > 0 ? 'up' : cp.change_pct < 0 ? 'down' : 'neutral';
-            document.getElementById('cp-card-change-badge').innerHTML =
-                `<span class="card-change-badge ${cpCls}">${cpSign}${cp.change_pct}% 전일 대비</span>`;
+        if (cp && cp.change !== null && cp.change !== undefined) {
+            document.getElementById('cp-card-change-badge').innerHTML = bpChangeBadge(cp.change);
         }
 
         // ── AA 카드 렌더링 (서버 데이터 없으면 localStorage 사용) ──
@@ -2123,11 +2126,8 @@ async function loadData() {
                 document.getElementById('aa-card-current').textContent = '—';
             }
         }
-        if (aa && aa.change_pct !== null && aa.change_pct !== undefined) {
-            const aaSign = aa.change_pct >= 0 ? '+' : '';
-            const aaCls  = aa.change_pct > 0 ? 'up' : aa.change_pct < 0 ? 'down' : 'neutral';
-            document.getElementById('aa-card-change-badge').innerHTML =
-                `<span class="card-change-badge ${aaCls}">${aaSign}${aa.change_pct}% 전일 대비</span>`;
+        if (aa && aa.change !== null && aa.change !== undefined) {
+            document.getElementById('aa-card-change-badge').innerHTML = bpChangeBadge(aa.change);
         }
         // 입력 폼: 오늘 날짜 기본값 설정
         const aaDateInput = document.getElementById('aa-input-date');
@@ -2152,17 +2152,8 @@ async function loadData() {
 
             // 임계값 배지 및 카드 경고 스타일
             const spreadCard = document.getElementById('spread-card');
-            let threshBadge = '', threshCls = '';
-            if (spVal >= 50) {
-                threshCls = 'danger'; threshBadge = '⚠️ 50bp 임계 초과';
-                spreadCard.classList.add('spread-alert');
-            } else if (spVal >= 30) {
-                threshCls = 'warning'; threshBadge = '주의 (30~50bp)';
-                spreadCard.classList.remove('spread-alert');
-            } else {
-                threshCls = 'safe'; threshBadge = '정상 (< 30bp)';
-                spreadCard.classList.remove('spread-alert');
-            }
+            const [threshCls, threshBadge] = cpSpreadBadge(spVal);
+            spreadCard.classList.toggle('spread-alert', spVal >= CP_SPREAD_TH[1]);
             const spDate = (sp.records && sp.records.length) ? sp.records[0].date : '';
             document.getElementById('spread-card-date').innerHTML =
                 `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span>` + (spDate ? ` <span style="font-size:10px;color:#718096;">기준일: ${spDate}</span>` : '');
@@ -2817,7 +2808,7 @@ const IND_SOURCE = {
     move:           { src:'Yahoo Finance (^MOVE)', freq:'일간', series:'MOVE Index' },
     move_vix_ratio: { src:'CBOE/Yahoo',           freq:'일간', series:'MOVE ÷ VIX' },
     skew:           { src:'CBOE (^SKEW)',          freq:'일간', series:'CBOE SKEW' },
-    net_credit_ratio:{ src:'Fed H.8 (FRED)',      freq:'주간', series:'순신용 / 총자산' },
+    net_credit_ratio:{ src:'FINRA 마진 통계',      freq:'월간', series:'(현금+신용 잔고) ÷ 마진부채' },
     term_premium:   { src:'FRED (THREEFYTP10, Kim-Wright)', freq:'일간(주 1회 공표)', series:'10Y Term Premium' },
     auction:        { src:'Treasury FiscalData (auctions_query)', freq:'입찰 시', series:'이표채 입찰 결과' },
     ccc_oas:        { src:'ICE/FRED (BAMLH0A3HYC)', freq:'일간', series:'CCC & Lower OAS' },
@@ -3095,6 +3086,22 @@ function updateRegimeMap(l1Norm, valComposite, quadrant, ySource, trail, frag) {
     }
 }
 
+// 금리·스프레드(% 단위)의 전일 변화를 bp 로 표시 (감사 B7: 예전엔 금리의 상대 변화율 %를 보여 줌)
+function bpChangeBadge(chgPctPoint) {
+    const bp = Math.round(chgPctPoint * 1000) / 10;
+    const cls = bp > 0 ? 'up' : bp < 0 ? 'down' : 'neutral';
+    return `<span class="card-change-badge ${cls}">${bp > 0 ? '+' : ''}${bp.toFixed(bp % 1 ? 1 : 0)}bp 전일 대비</span>`;
+}
+
+// CP 스프레드(A2/P2 − AA) 등급 — Signal Desk cp_aa_spread 와 같은 기준 (app.py, 감사 B3)
+const CP_SPREAD_TH = [20, 35, 50];
+function cpSpreadBadge(v) {
+    if (v >= CP_SPREAD_TH[2]) return ['danger',  `🚨 위기 (≥ ${CP_SPREAD_TH[2]}bp)`];
+    if (v >= CP_SPREAD_TH[1]) return ['danger',  `🔴 스트레스 (${CP_SPREAD_TH[1]}~${CP_SPREAD_TH[2]}bp)`];
+    if (v >= CP_SPREAD_TH[0]) return ['warning', `주의 (${CP_SPREAD_TH[0]}~${CP_SPREAD_TH[1]}bp)`];
+    return ['safe', `정상 (< ${CP_SPREAD_TH[0]}bp)`];
+}
+
 function renderTmrsChart(history) {
     const sorted = [...history].reverse();
     const dates  = sorted.map(r => r.calculated_at ? r.calculated_at.slice(0,16) : '');
@@ -3190,17 +3197,8 @@ function _recalcSpreadUI(cpRecords) {
 
     const spreadCard = document.getElementById('spread-card');
     const dateEl = document.getElementById('spread-card-date');
-    let threshBadge = '', threshCls = '';
-    if (spVal >= 50) {
-        threshCls = 'danger'; threshBadge = '⚠️ 50bp 임계 초과';
-        if (spreadCard) spreadCard.classList.add('spread-alert');
-    } else if (spVal >= 30) {
-        threshCls = 'warning'; threshBadge = '주의 (30~50bp)';
-        if (spreadCard) spreadCard.classList.remove('spread-alert');
-    } else {
-        threshCls = 'safe'; threshBadge = '정상 (< 30bp)';
-        if (spreadCard) spreadCard.classList.remove('spread-alert');
-    }
+    const [threshCls, threshBadge] = cpSpreadBadge(spVal);
+    if (spreadCard) spreadCard.classList.toggle('spread-alert', spVal >= CP_SPREAD_TH[1]);
     if (dateEl) dateEl.innerHTML = `<span class="spread-threshold-badge ${threshCls}">${threshBadge}</span> <span style="font-size:10px;color:#718096;">기준일: ${spreadRecs[0].date}</span>`;
 
     // 스프레드 차트 재렌더링
@@ -3221,12 +3219,8 @@ function _aaApplyToCard(records) {
     document.getElementById('aa-card-current').textContent = parseFloat(latest.value).toFixed(4);
     document.getElementById('aa-card-current').classList.remove('loading');
     document.getElementById('aa-card-date').textContent = '마지막 입력: ' + latest.date + ' (로컬)';
-    if (prev && prev.value) {
-        const chgPct = ((latest.value - prev.value) / prev.value * 100).toFixed(2);
-        const sign = chgPct >= 0 ? '+' : '';
-        const cls  = chgPct > 0 ? 'up' : chgPct < 0 ? 'down' : 'neutral';
-        document.getElementById('aa-card-change-badge').innerHTML =
-            `<span class="card-change-badge ${cls}">${sign}${chgPct}% 전일 대비</span>`;
+    if (prev && prev.value != null) {
+        document.getElementById('aa-card-change-badge').innerHTML = bpChangeBadge(latest.value - prev.value);
     }
 }
 async function submitAaInput() {
@@ -3349,18 +3343,9 @@ async function loadNyfed() {
             const spreadBp = spread * 100;       // bp 단위로 변환
             const sign     = spread >= 0 ? '+' : '';
 
-            // 방향성 티어: 음수=정상(SOFR<EFFR), 양수=스트레스
-            let tier, tierLabel, cls;
-            if (spreadBp < 0) {
-                tier = 'normal'; tierLabel = '정상 (SOFR < EFFR)'; cls = 'nyfed-spread-neg';
-            } else if (spreadBp < 3) {
-                tier = 'watch';  tierLabel = '⚠️ Watch (0~3bp)';   cls = 'nyfed-spread-pos';
-            } else if (spreadBp < 8) {
-                tier = 'stress'; tierLabel = '🔴 Stress (3~8bp)';  cls = 'spread-alert';
-            } else {
-                tier = 'crisis'; tierLabel = '🚨 Crisis (>8bp)';   cls = 'spread-alert';
-            }
-
+            // 참고 표시만 — 점수는 SOFR−IORB 로 판정 (TMRS v2, 감사 B3). 이 카드는 등급을 매기지 않는다
+            const cls = spreadBp > 0 ? 'nyfed-spread-pos' : 'nyfed-spread-neg';
+            const tierLabel = '참고 · 판정은 Signal Desk SOFR−IORB';
             spreadEl.innerHTML = `<span class="${cls}">${sign}${spread.toFixed(2)}</span><span class="nyfed-unit">%p</span>`;
             spreadEl.classList.remove('loading');
             const effrRate = d.effr?.rate?.toFixed(2) ?? '—';
@@ -3381,12 +3366,8 @@ async function loadNyfed() {
         if (termEl && d.term_spread !== null && d.term_spread !== undefined) {
             const ts   = d.term_spread;  // bp
             const sign = ts >= 0 ? '+' : '';
-            let tsCls, tsTier;
-            const tsAbs = Math.abs(ts);
-            if (tsAbs < 5)       { tsCls = 'nyfed-spread-neg'; tsTier = '정상'; }
-            else if (tsAbs < 15) { tsCls = 'nyfed-spread-pos'; tsTier = '⚠️ Watch'; }
-            else if (tsAbs < 30) { tsCls = 'spread-alert';     tsTier = '🔴 Stress'; }
-            else                 { tsCls = 'spread-alert';     tsTier = '🚨 Crisis'; }
+            // 참고 표시만 (cap 0, 2026-12-28): 금리 인상·인하 뒤 90일 평균이 늦게 따라와 생기는 차이
+            const tsCls = 'nyfed-spread-zero', tsTier = '참고 · 점수 미반영 (금리 경로 흔적)';
             termEl.innerHTML = `<span class="${tsCls}">${sign}${ts.toFixed(1)}</span><span class="nyfed-unit">bp</span>`;
             termEl.classList.remove('loading');
             const s90Rate   = d.sofr_90d?.rate?.toFixed(2)  ?? '—';
@@ -3651,12 +3632,19 @@ async function loadFedOp() {
                     dwSub.innerHTML = `<span style="color:#68d391;">✓ 정상 — 차입 없음</span> · H.4.1 기준일: ${dw.date}`;
                     if (dwCard) dwCard.style.borderColor = 'rgba(104,211,145,0.3)';
                 } else {
+                    // 판정은 Signal Desk srf_dw 와 같은 기준: 잔액이 아니라 주간 증가폭 (감사 B2)
                     const bil = (mil / 1000).toFixed(1);
-                    dwEl.innerHTML = `<span style="color:#fc8181;font-size:28px;font-weight:700;">$${mil >= 1000 ? bil + 'B' : mil.toLocaleString() + 'M'}</span>`;
+                    const incB = dw.change_mil != null ? Math.max(0, dw.change_mil) / 1000 : null;
+                    const lv = incB == null ? 'unk' : incB >= 20 ? 'crisis' : incB >= 5 ? 'stress' : incB >= 0.5 ? 'watch' : 'normal';
+                    const LV = { normal:['#68d391','✓ 평상 잔액 — 주간 증가 $0.5B 미만'], watch:['#f6ad55','⚠️ 주간 증가 $0.5B 이상 (주의)'],
+                                 stress:['#fc8181','🔴 주간 증가 $5B 이상 (스트레스)'], crisis:['#9b2c2c','🚨 주간 증가 $20B 이상 (위기)'],
+                                 unk:['#94a3b8','전주 값 없음 — 증가폭 판정 불가'] }[lv];
+                    dwEl.innerHTML = `<span style="color:${LV[0]};font-size:28px;font-weight:700;">$${mil >= 1000 ? bil + 'B' : mil.toLocaleString() + 'M'}</span>`;
                     dwEl.classList.remove('loading');
                     const chgStr = dw.change_mil != null ? ` · 전주 대비 ${dw.change_mil >= 0 ? '+' : ''}${(dw.change_mil/1000).toFixed(1)}B` : '';
-                    dwSub.innerHTML = `<span style="color:#fc8181;">⚠️ 긴급 차입 발생!</span>${chgStr} · H.4.1 기준일: ${dw.date}`;
-                    if (dwCard) { dwCard.style.borderColor = 'rgba(252,129,129,0.5)'; dwCard.style.background = 'rgba(252,129,129,0.04)'; }
+                    dwSub.innerHTML = `<span style="color:${LV[0]};">${LV[1]}</span>${chgStr} · H.4.1 기준일: ${dw.date}`;
+                    if (dwCard && (lv === 'stress' || lv === 'crisis')) { dwCard.style.borderColor = 'rgba(252,129,129,0.5)'; dwCard.style.background = 'rgba(252,129,129,0.04)'; }
+                    else if (dwCard && lv === 'watch') dwCard.style.borderColor = 'rgba(246,173,85,0.5)';
                 }
             } else {
                 dwEl.textContent = '수집 중';
@@ -3837,13 +3825,13 @@ async function loadVolatility() {
         const mvChange = document.getElementById('vol-mv-change');
         if (data.move_vix_ratio && data.move_vix_ratio.value != null) {
             const r = data.move_vix_ratio.value;
-            const move_v = data.move?.latest?.value?.toFixed(1) ?? '—';
-            const vix_v  = (r > 0 && data.move?.latest?.value)
-                           ? (data.move.latest.value / r).toFixed(1) : '—';
+            const MV = data.move_vix_ratio;
+            const move_v = MV.move != null ? MV.move.toFixed(1) : (data.move?.latest?.value?.toFixed(1) ?? '—');
+            const vix_v  = MV.vix  != null ? MV.vix.toFixed(1)  : '—';
             mvEl.textContent = r.toFixed(2);
             mvEl.classList.remove('loading');
             mvEl.style.color = r >= 5 ? '#fc8181' : r >= 4 ? '#f6ad55' : '#68d391';
-            mvDetail.textContent = `MOVE(${move_v}) ÷ VIX(${vix_v})`;
+            mvDetail.textContent = `MOVE(${move_v}) ÷ VIX(${vix_v})` + (MV.date ? ` · ${MV.date} 같은 날짜` : '');
             let rTierTxt, rTierBg, rTierCol;
             if      (r < 4) { rTierTxt='정상';       rTierBg='rgba(104,211,145,0.15)'; rTierCol='#68d391'; }
             else if (r < 5) { rTierTxt='⚠️ 주의';    rTierBg='rgba(246,173,85,0.15)';  rTierCol='#f6ad55'; }

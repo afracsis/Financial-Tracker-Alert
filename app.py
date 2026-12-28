@@ -772,7 +772,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "hyg_dd20":       "HYG 20거래일 고점 대비 낙폭. 일간 노이즈 대신 누적 하락 — HY 시장 유동성 압박의 지속성.",
     "cp_aa_spread":   "A2/P2 CP − AA 금리차. 확대 시 비은행 기업의 단기 조달 비용 급등 — CP 시장 경색.",
     "rrp":            "[참고 · cap=0] Fed RRP 잔고. QT 이후 0 근처가 새로운 정상이라 점수에서 제외하고 표시만 한다.",
-    "sofr_term":      "[참고 · cap=0] SOFR 90일 평균 − 당일 SOFR. 금리 인상·인하 뒤 90일 평균이 늦게 따라오며 벌어지는 값이라 점수에서 제외하고 표시만 한다.",
+    "sofr_term":      "[참고 · cap=0] SOFR 90일 평균 − 당일 SOFR. 금리 수준이 옮겨 가면 90일 평균이 늦게 따라오며 벌어지는 값이라 점수에서 제외하고 표시만 한다.",
     "discount_window": "Fed 긴급 창구 이용액. 급증 시 은행 시스템의 구조적 자금 조달 문제 — 최후 수단 사용.",
     "tga":            "재무부 현금 계좌(TGA) 주간 변화. 증가 = 시중 지준 흡수(점수 반영), 감소 = 유동성 공급(0점).",
     "hy_oas":         "고수익채권 OAS. 상승 시 Credit 시장 전반의 위험 회피 심화 — Funding stress 의 Credit 전이 신호.",
@@ -828,15 +828,21 @@ INDICATOR_THRESHOLDS: dict[str, list] = {
     "move_vix_ratio": ["< 4",      "4 ~ 5",      "5 ~ 6",        "> 6"],
     # Stage 3.5 Valuation
     "erp":     ["> 3.0%",    "1.5 ~ 3.0%",  "0.0 ~ 1.5%",   "< 0.0%"],
-    "buffett": ["< 50th %ile","50~75th %ile","75~90th %ile", "> 90th %ile"],
-    "cape":    ["< 20",      "20 ~ 28",     "28 ~ 36",       "> 36"],
-    # Stage 3.7 Leverage / Speculation
-    "margin_gdp":       ["< 2.5%",   "2.5 ~ 3.0%",  "3.0 ~ 3.8%",   "> 3.8%"],
-    "net_credit_ratio": ["> 0.40",   "0.30 ~ 0.40", "0.20 ~ 0.30",  "< 0.20"],
     "put_call":         ["≥ 0.60",   "0.50 ~ 0.60", "0.40 ~ 0.50",  "< 0.40"],
 }
+# Fragility 지표(버핏·CAPE·Margin/GDP·Net Credit 등)는 값 구간이 아니라 Fragility 점수(장기 백분위+속도)로
+# 등급을 매긴다(_frag_tier). 카드 임계표도 같은 기준을 보여 준다(감사 B9: 표 '위기' vs 등급 '스트레스' 불일치).
+_FRAG_TH_ROW = ["점수 < 0.25", "0.25 ~ 0.50", "0.50 ~ 0.75", "≥ 0.75"]
 
 # LDS v2 는 아래 LDS_V2_SPEC / calculate_composite_lds 참고.
+
+
+def _frag_keys() -> list:
+    try:
+        import fragility as _fr
+        return list(_fr.FRAG_SPEC.keys())
+    except Exception:
+        return ["buffett", "cape", "margin_gdp", "net_credit_ratio"]
 
 
 def _coverage_from_snapshot(snapshot: dict) -> dict:
@@ -1137,6 +1143,25 @@ def _tier(value: float, bounds: list) -> str:
 LAYER_WEIGHTS = {1: 45.0, 2: 30.0, 3: 15.0}
 
 # TMRS 점수에 들어가는 지표 정의 (key → layer, cap). 커버리지 계산 기준.
+
+def move_vix_same_day(conn=None, n: int = 2) -> list:
+    """MOVE ÷ VIX 를 두 지수가 모두 있는 날짜끼리 계산 (최근 n일, 최신 먼저).
+    Signal Desk 와 Volatility 탭이 같은 함수를 써서 같은 값을 보이게 한다(감사 B1)."""
+    own = conn is None
+    conn = conn or get_db()
+    try:
+        rows = conn.execute(
+            "SELECT m.date AS date, m.value AS move, v.value AS vix FROM move_index m "
+            "JOIN vix_index v ON v.date = m.date WHERE v.value > 0 ORDER BY m.date DESC LIMIT ?",
+            (n,)).fetchall()
+    except Exception as e:
+        log.warning(f"[MOVE/VIX] 같은 날짜 조회 실패: {e}")
+        rows = []
+    finally:
+        if own:
+            conn.close()
+    return [{"date": r["date"], "move": r["move"], "vix": r["vix"], "ratio": r["move"] / r["vix"]} for r in rows]
+
 TMRS_SPEC: dict = {
     # L1 자금·금리 배관
     "sofr_iorb":     {"layer": 1, "cap": 6},
@@ -1330,7 +1355,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _lin_score(drain, 30, 150), tga_rows[0]["date"], freq="W")
 
     # 1-f. SOFR 90일 평균 괴리 (SOFR90DAYAVG − SOFR, bp) — 참고 표시만(cap 0, 2026-12-28 감사 A4)
-    #      금리 인하·인상기엔 90일 평균이 늦게 따라와 벌어지는 값이라 조달 스트레스 신호가 아니다.
+    #      금리 수준이 옮겨 가면 90일 평균이 늦게 따라와 벌어지는 값이라 조달 스트레스 신호가 아니다.
     sofr_90 = conn.execute("SELECT date, value FROM sofr_90d ORDER BY date DESC LIMIT 1").fetchone()
     if sofr and sofr_90:
         v = round((sofr_90["value"] - sofr["rate"]) * 100, 2)
@@ -1546,12 +1571,13 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             _lin_score(-v, 3, 15), kre[0]["date"],
             note=[f"지역은행 ETF가 S&P500 대비 20영업일간 {v:+.2f}%"])
 
-    # 참고: MOVE/VIX 비율 — Divergence 보조 표시 (cap 0)
-    if _vix_val and "move" in inds and inds["move"]["value"]:
-        ratio = round(inds["move"]["value"] / _vix_val, 2)
+    # 참고: MOVE/VIX 비율 — Divergence 보조 표시 (cap 0). 같은 날짜끼리 나눈다(감사 B1, Volatility 탭과 같은 값)
+    _mv = move_vix_same_day()
+    if _mv:
+        ratio = round(_mv[0]["ratio"], 2)
         add("move_vix_ratio", "MOVE/VIX 비율", 3, 0, ratio, "",
             _tier(ratio, [(4, "normal"), (5, "watch"), (6, "stress"), (None, "crisis")]),
-            0.0, inds["move"]["date"])
+            0.0, _mv[0]["date"])
 
     # ── Fragility 축 (layer "F", cap 0 — TMRS 합계 미반영, IT 승수·Regime Map 용) ──
     frag = _compute_fragility_axis(_c)
@@ -1755,11 +1781,16 @@ def _tmrs_interpret(total, tier, l1, l2, l3, div, inv_turkey, inds) -> str:
     l1_sev = l1 / 45
     l2_sev = l2 / 30
     l3_sev = l3 / 15 if l3 > 0 else 0.0
-    dom = max([("자금시장(Layer 1)", l1_sev),
-               ("신용시장(Layer 2)", l2_sev),
-               ("주식·변동성(Layer 3)", l3_sev)], key=lambda x: x[1])
-    stressed = [v["name"] for v in inds.values()
-                if v["tier"] in ("stress", "crisis") and (v.get("cap") or 0) > 0 and not v.get("stale")]
+    dom = max([("자금시장(Layer 1)", l1_sev, 1),
+               ("신용시장(Layer 2)", l2_sev, 2),
+               ("주식·변동성(Layer 3)", l3_sev, 3)], key=lambda x: x[1])
+    # 우세 레이어의 지표만, 점수 높은 순 (감사 B11: 'Layer 2' 라면서 Layer 1 지표를 나열하던 문제)
+    _live = [v for v in inds.values()
+             if v.get("layer") == dom[2] and (v.get("cap") or 0) > 0 and not v.get("stale")]
+    _live.sort(key=lambda v: v.get("score") or 0, reverse=True)
+    stressed = [v["name"] for v in _live if v["tier"] in ("stress", "crisis")]
+    if not stressed and tier == "watch":
+        stressed = [v["name"] for v in _live if v["tier"] == "watch"]
 
     if inv_turkey:
         return (
@@ -1781,12 +1812,11 @@ def _tmrs_interpret(total, tier, l1, l2, l3, div, inv_turkey, inds) -> str:
     if tier == "stress":
         s = f"🔴 스트레스 구간 (TMRS {total:.0f}점): "
         s += f"{', '.join(stressed[:3])} 등에서 명확한 이상 신호가 확인됩니다. " if stressed else ""
-        s += f"{dom[0]}이 주요 스트레스 원인입니다. 포지션 및 리스크 점검을 권장합니다."
+        s += f"{dom[0]}이 주요 스트레스 원인입니다."
         return s
     return (
         f"🚨 위기 구간 (TMRS {total:.0f}점): "
-        "복합적인 위기 신호가 다수 레이어에서 동시 감지됩니다. "
-        "즉각적인 리스크 관리 행동이 필요합니다."
+        "복합적인 위기 신호가 다수 레이어에서 동시 감지됩니다."
     )
 
 
@@ -4736,7 +4766,7 @@ def signal_desk_data():
             "week_snapshot":     week_snapshot,
             "tier_meta":         _TIER_META,
             "interpretations":   INDICATOR_INTERPRETATIONS,
-            "thresholds":        INDICATOR_THRESHOLDS,
+            "thresholds":        {**INDICATOR_THRESHOLDS, **{k: _FRAG_TH_ROW for k in _frag_keys()}},
             "layer_weights":     {str(k): v for k, v in LAYER_WEIGHTS.items()},
             "tmrs_spec":         TMRS_SPEC,
             "fetch_diag":        FETCH_DIAG,
@@ -5184,32 +5214,19 @@ def get_volatility():
     hy_data    = _vol_payload("hy_index")
     skew_data  = _vol_payload("skew_index")
 
-    # MOVE/VIX 비율 계산
+    # MOVE/VIX 비율 — 같은 날짜끼리 (감사 B1: 예전엔 MOVE 12-24 ÷ VIX 최신일로 날짜가 어긋났음)
     move_vix_ratio = None
-    move_latest = conn.execute("SELECT value FROM move_index ORDER BY date DESC LIMIT 1").fetchone()
-    vix_latest  = conn.execute("SELECT value FROM vix_index  ORDER BY date DESC LIMIT 1").fetchone()
-    move_prev   = conn.execute("SELECT value FROM move_index ORDER BY date DESC LIMIT 1 OFFSET 1").fetchone()
-    vix_prev    = conn.execute("SELECT value FROM vix_index  ORDER BY date DESC LIMIT 1 OFFSET 1").fetchone()
-    # vix_index DB 비어있으면 yfinance ^VIX 실시간 fallback
-    if not vix_latest and _yf_available:
-        try:
-            import yfinance as _yf_vol
-            _vh = _yf_vol.Ticker("^VIX").history(period="3d", interval="1d")
-            if not _vh.empty:
-                vix_latest = {"value": round(float(_vh["Close"].iloc[-1]), 2)}
-                if len(_vh) >= 2:
-                    vix_prev = {"value": round(float(_vh["Close"].iloc[-2]), 2)}
-        except Exception as _ve:
-            log.debug(f"[Volatility] yfinance ^VIX fallback 실패: {_ve}")
-    if move_latest and vix_latest and vix_latest["value"] and vix_latest["value"] > 0:
-        ratio_val  = round(move_latest["value"] / vix_latest["value"], 3)
-        ratio_prev = None
-        if move_prev and vix_prev and vix_prev["value"] and vix_prev["value"] > 0:
-            ratio_prev = round(move_prev["value"] / vix_prev["value"], 3)
+    _mv = move_vix_same_day(conn)
+    if _mv:
+        ratio_val  = round(_mv[0]["ratio"], 3)
+        ratio_prev = round(_mv[1]["ratio"], 3) if len(_mv) > 1 else None
         move_vix_ratio = {
             "value":      ratio_val,
             "prev_value": ratio_prev,
             "change":     round(ratio_val - ratio_prev, 3) if ratio_prev is not None else None,
+            "date":       _mv[0]["date"],
+            "move":       _mv[0]["move"],
+            "vix":        _mv[0]["vix"],
         }
 
     conn.close()
