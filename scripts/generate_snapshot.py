@@ -233,6 +233,11 @@ def _update_score_history() -> None:
         'l1': sd.get('l1_score'), 'l2': sd.get('l2_score'),
         'l3': sd.get('l3_score'), 'div': sd.get('div_score'),
         'inverse_turkey': sd.get('inverse_turkey'),
+        # 감사 A2: 그날 점수가 몇 % 의 지표로 만들어졌는지 함께 남긴다 (cap 기준, 레이어별)
+        'coverage': {k: round((c.get('cap_valid') or 0) / c['cap_defined'], 3)
+                     for k, c in (sd.get('coverage') or {}).items()
+                     if isinstance(c, dict) and c.get('cap_defined')},
+        'hold_layers': sd.get('hold_layers'),
         'it_gauge': (sd.get('it') or {}).get('gauge'),
         'it_stage': (sd.get('it') or {}).get('stage'),
         'it_under': (sd.get('it') or {}).get('under'),

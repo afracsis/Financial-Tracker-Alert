@@ -774,7 +774,7 @@
                 <svg id="sd-it-hist" viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:70px;background:#f8fafc;border-radius:6px;margin-top:4px;"></svg>
                 <div style="font-size:10px;color:#64748b;margin-top:10px;line-height:1.6;">
                     <strong>단계 기준</strong> (아래 = 배관·신용 평균, 표면 = 시장 반응)<br>
-                    관찰: 아래 ≥ 0.20 이고 아래 &gt; 표면 · 경계: 아래 ≥ 0.30, 표면 ≤ 0.35 · 감지: 아래 ≥ 0.40, 표면 ≤ 0.25<br>
+                    모든 단계는 아래 &gt; 표면일 때만 · 관찰: 아래 ≥ 0.20 · 경계: 아래 ≥ 0.30, 표면 ≤ 0.35 · 감지: 아래 ≥ 0.40, 표면 ≤ 0.25 · 한 레이어라도 지표가 cap 70% 미만이면 판정 보류<br>
                     Fragility F ≥ 0.70 이면 한 단계 상향 · 게이지 = (아래 − 표면) × (0.75 + 0.5F) × 100
                 </div>
     </div>
@@ -2507,20 +2507,23 @@ function renderSignalDesk(data) {
         return;
     }
 
-    const TIER_COLOR  = { normal:'#68d391', watch:'#f6ad55', stress:'#fc8181', crisis:'#9b2c2c' };
-    const TIER_KO     = { normal:'정상', watch:'주의', stress:'스트레스', crisis:'위기' };
+    const TIER_COLOR  = { normal:'#68d391', watch:'#f6ad55', stress:'#fc8181', crisis:'#9b2c2c', hold:'#94a3b8' };
+    const TIER_KO     = { normal:'정상', watch:'주의', stress:'스트레스', crisis:'위기', hold:'판정 보류' };
 
     // ── TMRS v2: 100점 만점 단일 점수 + 커버리지 ─────────────────
+    // 감사 A2: 값이 없으면 0점·'정상'으로 채우지 않는다
     const cov  = data.coverage || {};
-    const total = data.total_score ?? 0;
-    const tier  = data.total_tier || 'normal';
+    const total = data.total_score;
+    const tier  = data.total_tier || 'hold';
 
-    document.getElementById('sd-score').textContent = total.toFixed(1);
+    document.getElementById('sd-score').textContent = (typeof total === 'number') ? total.toFixed(1) : '—';
     const covAll = ['1','2','3'].reduce((a, k) => {
         const c = cov[k] || {}; return [a[0] + (c.valid || 0), a[1] + (c.defined || 0)];
     }, [0, 0]);
+    const holdL = data.hold_layers || [];
     document.getElementById('sd-raw-score').textContent =
-        `100점 만점 · 유효 지표 ${covAll[0]}/${covAll[1]}`;
+        `100점 만점 · 유효 지표 ${covAll[0]}/${covAll[1]}` +
+        (holdL.length ? ` · L${holdL.join(', L')} 지표 부족(cap ${Math.round((data.coverage_min || 0.7) * 100)}% 미만)으로 판정 보류` : '');
 
     const badge = document.getElementById('sd-tier-badge');
     badge.textContent = TIER_KO[tier] || tier;
@@ -2544,7 +2547,7 @@ function renderSignalDesk(data) {
     const setBar = (id, val, max, covKey) => {
         const pct = max > 0 ? Math.min((val ?? 0) / max * 100, 100) : 0;
         document.getElementById('sd-bar-' + id).style.width = pct + '%';
-        document.getElementById('sd-val-' + id).textContent = (val ?? 0).toFixed(1) + '/' + max;
+        document.getElementById('sd-val-' + id).textContent = (val === null || val === undefined ? '—' : val.toFixed(1)) + '/' + max;
         const covEl = document.getElementById('sd-cov-' + id);
         if (covEl && covKey && cov[covKey]) {
             const c = cov[covKey];
@@ -2612,7 +2615,8 @@ function renderSignalDesk(data) {
         const ST = { none:   { ko:'없음', c:'#475569', bg:'transparent', bd:'none' },
                      observe:{ ko:'관찰', c:'#b45309', bg:'rgba(234,179,8,0.10)', bd:'1px solid rgba(234,179,8,0.35)' },
                      alert:  { ko:'경계', c:'#c2410c', bg:'rgba(249,115,22,0.10)', bd:'1px solid rgba(249,115,22,0.35)' },
-                     detect: { ko:'감지', c:'#dc2626', bg:'rgba(220,38,38,0.08)', bd:'1px solid rgba(220,38,38,0.35)' } };
+                     detect: { ko:'감지', c:'#dc2626', bg:'rgba(220,38,38,0.08)', bd:'1px solid rgba(220,38,38,0.35)' },
+                     hold:   { ko:'판정 보류 (지표 부족)', c:'#64748b', bg:'rgba(148,163,184,0.10)', bd:'1px dashed #cbd5e1' } };
         const st = ST[it.stage] || ST.none;
         itEl.style.background = st.bg; itEl.style.color = st.c; itEl.style.border = st.bd; itEl.style.borderRadius = '8px';
         const days = it.days_in_stage ? ` · ${st.ko} ${it.days_in_stage}일째` : '';
@@ -2635,7 +2639,7 @@ function renderSignalDesk(data) {
         const hs = document.getElementById('sd-it-hist');
         if (hs) {
             const H = (it.history || []).filter(h => h.gauge !== null && h.gauge !== undefined);
-            const SC = { none:'#cbd5e1', observe:'#eab308', alert:'#f97316', detect:'#dc2626' };
+            const SC = { none:'#cbd5e1', observe:'#eab308', alert:'#f97316', detect:'#dc2626', hold:'#ffffff' };
             const n = Math.max(H.length, 30), w = 100 / n;
             let g = '';
             H.forEach((h, i) => {
@@ -2649,7 +2653,7 @@ function renderSignalDesk(data) {
         }
     } else if (itEl) {
         itEl.style.background = 'transparent'; itEl.style.color = '#475569'; itEl.style.border = 'none';
-        itEl.textContent = data.inverse_turkey ? '⚠️ Inverse Turkey 감지' : '🦃 Inverse Turkey: 미감지';
+        itEl.textContent = data.inverse_turkey ? '⚠️ Inverse Turkey 감지' : '🦃 Inverse Turkey: 계산 결과 없음';
     }
 
     // Fragility Regime Map
