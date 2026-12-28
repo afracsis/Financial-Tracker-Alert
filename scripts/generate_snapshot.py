@@ -495,6 +495,40 @@ try:
 except Exception as exc:
     _fail('trepp-cmbs.json', f"오류: {exc}")
 
+# ── 과거 위기 백테스트 (backtest/ 브랜치에서만 · 결과는 docs/data/backtest.json) ──────────
+def _write_backtest() -> None:
+    import backtest
+
+    def get_fred(sid):
+        rows = flask_app.fetch_fred_observations(sid, limit=100000, start=backtest.START) or []
+        out = []
+        for o in rows:
+            try:
+                out.append((o["date"][:10], float(o["value"])))
+            except (KeyError, ValueError, TypeError):
+                continue
+        return out
+
+    def get_yf(sym):
+        import yfinance as yf
+        h = yf.Ticker(sym).history(start=backtest.START, end=backtest.END, auto_adjust=False)
+        return [(ts.strftime("%Y-%m-%d"), float(r["Close"])) for ts, r in h.iterrows() if r["Close"] == r["Close"]]
+
+    S, diag = backtest.load_data(get_fred, get_yf)
+    data = backtest.run(S, flask_app)
+    data["data_diag"] = diag
+    path = OUT_DIR / 'backtest.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log.info(f"  ✓ backtest.json ({path.stat().st_size:,} bytes) · "
+             + " | ".join(f"{c['id']}: 최고 {c.get('peak', {}).get('total')}" for c in data["crises"]))
+
+
+if os.environ.get('GITHUB_REF_NAME', '').startswith('backtest/') or os.environ.get('RUN_BACKTEST') == '1':
+    try:
+        _write_backtest()
+    except Exception as exc:
+        _fail('backtest.json', f"오류: {exc}")
+
 # 메타 파일 저장 (HTML 에서 실행 시각·실패 항목 표시용)
 with open(OUT_DIR / 'meta.json', 'w', encoding='utf-8') as f:
     json.dump(meta, f, ensure_ascii=False)
