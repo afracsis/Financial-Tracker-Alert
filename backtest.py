@@ -6,6 +6,7 @@
 - 점수 함수·cap·레이어 환산·판정 보류·Inverse Turkey 는 app.py 의 것을 그대로 부른다
   (_lin_score, _tier, TMRS_SPEC, tmrs_layer_scores, inverse_turkey_v2).
 - 지표 값 계산식(임계값 포함)은 app._compute_tmrs 의 해당 부분을 옮겨 적었다. 산식이 바뀌면 여기도 같이 고친다.
+- IG OAS 는 2023-12 이전 FRED 자료가 없어 BAA10Y 로 대신한다(PROXIES, 백테스트 전용).
 - 재현 못 하는 것: 국채 입찰(만기별 과거 입찰 결과를 이 경로로 받지 않음), AI 신용 바스켓(2023 이전 회사 없음),
   SRF(2021-07 상설화 이전엔 제도 없음 → DW 주간 증가만), Fragility F(분기 장기 이력 계산은 범위 밖 → IT 승수 1.0).
 - 데이터: FRED(키 필요) + Yahoo. Actions 에서만 돈다(scripts/generate_snapshot.py 가 backtest/ 브랜치에서 호출).
@@ -31,11 +32,15 @@ CRISES = [
 ]
 
 FRED_IDS = ["SOFR", "IORB", "IOER", "RIFSPPNA2P2D30NB", "DCPN30", "WLCFLPCL", "WTREGEN",
-            "THREEFYTP10", "BAMLH0A0HYM2", "BAMLH0A2HYB", "BAMLH0A3HYC", "BAMLC0A0CM", "VIXCLS"]
+            "THREEFYTP10", "BAMLH0A0HYM2", "BAMLH0A2HYB", "BAMLH0A3HYC", "BAMLC0A0CM", "VIXCLS", "BAA10Y"]
 YF_IDS = ["^MOVE", "LQD", "HYG", "^VIX", "^VIX3M", "^VVIX", "^SKEW", "KRE", "SPY"]
 
 # L2 대용 후보(백테스트 전용) — 기준값은 실제 분포를 본 뒤 정한다. 지금은 분포만 기록하고 점수에 넣지 않는다.
 PROXY_IDS = {"BAA10Y": "1986-01-02", "AAA10Y": "1986-01-02"}
+
+# IG OAS 대용 BAA10Y 기준(bp): 정상·주의·위기 — 주의는 중간값
+BAA_PROXY = (230, 290, 350)
+PROXIES = {"ig_oas": "BAA10Y(Moody's Baa − 10년 국채) — IG OAS 가 없는 날만, 정상 230bp · 위기 350bp"}
 
 STALE = {"D": 7, "W": 14}
 UNAVAILABLE = {
@@ -153,6 +158,14 @@ def compute_inds(S: dict, day: str, app) -> dict:
         if r:
             v = round(r[0][1] * 100, 1)   # FRED 는 %, 앱은 bp
             add(key, 2, v, T(v, [(lo, "normal"), (mid, "watch"), (hi_, "stress"), (None, "crisis")]), L(v, lo, hi_), r[0][0])
+    # IG OAS 가 없는 과거(2023-12 이전)만 BAA10Y 로 대신한다 — 백테스트 전용, 앱 점수에는 쓰지 않음.
+    # 기준(TW님 12-29, PR #83 실제 분포): 정상 230bp(2006~ 중앙값 2.26%p) · 위기 350bp(상위 5% 3.47%p)
+    if "ig_oas" not in inds and "BAA10Y" in S:
+        r = S["BAA10Y"].upto(day)
+        if r:
+            v = round(r[0][1] * 100, 1)
+            add("ig_oas", 2, v, T(v, [(BAA_PROXY[0], "normal"), (BAA_PROXY[1], "watch"), (BAA_PROXY[2], "stress"), (None, "crisis")]),
+                L(v, BAA_PROXY[0], BAA_PROXY[2]), r[0][0], proxy="BAA10Y")
     lq = S["LQD"].upto(day, 2)
     if len(lq) == 2 and lq[1][1]:
         v = round((lq[0][1] / lq[1][1] - 1) * 100, 3)
@@ -235,7 +248,7 @@ def _first(rows, cond, before=None):
 
 def run(S: dict, app) -> dict:
     out = {"generated": date.today().isoformat(), "score_version": app.SCORE_VERSION,
-           "unavailable": UNAVAILABLE, "crises": []}
+           "unavailable": UNAVAILABLE, "proxies": PROXIES, "crises": []}
     for cid, name, a, b, ev, ev_ko in CRISES:
         rows = [score_day(S, d, app) for d in _bdays(a, b)]
         rows = [r for r in rows if r["cov"][1] or r["cov"][2] or r["cov"][3]]
