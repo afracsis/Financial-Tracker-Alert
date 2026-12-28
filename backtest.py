@@ -1,0 +1,266 @@
+"""과거 위기 백테스트 — 지금의 TMRS 산식(v2.2)을 2008·2020-03·2022-09·2023-03 에 그대로 적용해 본다.
+
+감사(2026-12-28) 의견 5 · TW님 결정: 과거 점수는 다시 계산하지 않되, 임계값이 위기 때 어떻게 반응했을지
+장기 이력으로 따로 확인한다. 당시 없던 지표는 '없음'으로 표시하고 점수에서 뺀다(지금의 판정 보류 규칙 그대로).
+
+- 점수 함수·cap·레이어 환산·판정 보류·Inverse Turkey 는 app.py 의 것을 그대로 부른다
+  (_lin_score, _tier, TMRS_SPEC, tmrs_layer_scores, inverse_turkey_v2).
+- 지표 값 계산식(임계값 포함)은 app._compute_tmrs 의 해당 부분을 옮겨 적었다. 산식이 바뀌면 여기도 같이 고친다.
+- 재현 못 하는 것: 국채 입찰(만기별 과거 입찰 결과를 이 경로로 받지 않음), AI 신용 바스켓(2023 이전 회사 없음),
+  SRF(2021-07 상설화 이전엔 제도 없음 → DW 주간 증가만), Fragility F(분기 장기 이력 계산은 범위 밖 → IT 승수 1.0).
+- 데이터: FRED(키 필요) + Yahoo. Actions 에서만 돈다(scripts/generate_snapshot.py 가 backtest/ 브랜치에서 호출).
+"""
+from __future__ import annotations
+
+import bisect
+import logging
+from datetime import date, datetime, timedelta
+
+log = logging.getLogger("backtest")
+
+START = "2006-06-01"
+END = "2023-07-31"
+
+# 위기 창: (id, 이름, 창 시작, 창 끝, 사건일, 사건 설명)
+CRISES = [
+    ("2008", "2008 금융위기", "2007-06-01", "2009-06-30", "2008-09-15", "리먼 파산"),
+    ("2020", "2020-03 코로나 자금시장 경색", "2019-09-01", "2020-06-30", "2020-03-16", "연준 긴급 제로금리·국채시장 경색"),
+    ("2022", "2022-09 영국 길트 사태", "2022-06-01", "2022-12-30", "2022-09-28", "영란은행 긴급 국채 매입"),
+    ("2023", "2023-03 미국 지역은행 위기", "2022-12-01", "2023-06-30", "2023-03-10", "SVB 파산"),
+    ("2017", "평시 비교 (2017)", "2017-01-02", "2017-12-29", None, "큰 사건 없음 — 오경보 확인용"),
+]
+
+FRED_IDS = ["SOFR", "IORB", "IOER", "RIFSPPNA2P2D30NB", "DCPN30", "WLCFLPCL", "WTREGEN",
+            "THREEFYTP10", "BAMLH0A0HYM2", "BAMLH0A2HYB", "BAMLH0A3HYC", "BAMLC0A0CM", "VIXCLS"]
+YF_IDS = ["^MOVE", "LQD", "HYG", "^VIX", "^VIX3M", "^VVIX", "^SKEW", "KRE", "SPY"]
+
+STALE = {"D": 7, "W": 14}
+UNAVAILABLE = {
+    "auction": "국채 입찰 — 과거 입찰 결과를 이 경로로 재구성하지 않음",
+    "ai_credit": "AI 신용 바스켓 — 2023 이전엔 대상 회사 대부분 비상장",
+}
+
+
+class Series:
+    def __init__(self, rows):
+        rows = sorted((d, v) for d, v in rows if v is not None)
+        self.d = [r[0] for r in rows]
+        self.v = [r[1] for r in rows]
+
+    def __len__(self):
+        return len(self.d)
+
+    def upto(self, day: str, n: int = 1) -> list:
+        """day 이하 마지막 n개 (최신 먼저)."""
+        i = bisect.bisect_right(self.d, day)
+        return [(self.d[j], self.v[j]) for j in range(i - 1, max(i - 1 - n, -1), -1)]
+
+    def get(self, day: str):
+        i = bisect.bisect_left(self.d, day)
+        return self.v[i] if i < len(self.d) and self.d[i] == day else None
+
+
+def _age(a: str, b: str) -> int:
+    return (datetime.strptime(b, "%Y-%m-%d") - datetime.strptime(a, "%Y-%m-%d")).days
+
+
+def load_data(fetch_fred, fetch_yf) -> tuple[dict, dict]:
+    """fetch_fred(id) → [(YYYY-MM-DD, float)], fetch_yf(sym) → [(YYYY-MM-DD, close)]."""
+    S, diag = {}, {}
+    for sid in FRED_IDS:
+        try:
+            S[sid] = Series(fetch_fred(sid) or [])
+        except Exception as exc:  # noqa: BLE001
+            S[sid] = Series([])
+            diag[sid] = f"오류 {str(exc)[:80]}"
+    for sym in YF_IDS:
+        try:
+            S[sym] = Series(fetch_yf(sym) or [])
+        except Exception as exc:  # noqa: BLE001
+            S[sym] = Series([])
+            diag[sym] = f"오류 {str(exc)[:80]}"
+    for k, s in S.items():
+        diag.setdefault(k, {"n": len(s), "first": s.d[0] if s.d else None, "last": s.d[-1] if s.d else None})
+    # IORB(2021-07~) 이전 구간은 IOER(2008-10~2021-07)로 잇는다 — 같은 '지준 부리 금리'
+    iorb = S["IORB"]
+    first = iorb.d[0] if iorb.d else "9999"
+    S["IORB*"] = Series([(d, v) for d, v in zip(S["IOER"].d, S["IOER"].v) if d < first]
+                        + list(zip(iorb.d, iorb.v)))
+    return S, diag
+
+
+def compute_inds(S: dict, day: str, app) -> dict:
+    """app._compute_tmrs 의 지표 계산을 과거 day 시점으로 재현. 값이 없거나 오래되면 그 지표는 빠진다."""
+    L, T = app._lin_score, app._tier
+    inds = {}
+
+    def add(key, layer, value, tier, score, d, freq="D", **extra):
+        if _age(d, day) > STALE[freq]:
+            return
+        inds[key] = dict(name=key, layer=layer, cap=app.TMRS_SPEC[key]["cap"], value=value, tier=tier,
+                         score=score, date=d, stale=False, **extra)
+
+    # L1 ── SOFR − IORB
+    so = S["SOFR"].upto(day)
+    if so:
+        io = S["IORB*"].upto(so[0][0])
+        if io:
+            v = round((so[0][1] - io[0][1]) * 100, 2)
+            add("sofr_iorb", 1, v, T(v, [(0, "normal"), (5, "watch"), (15, "stress"), (None, "crisis")]), L(v, 0, 15), so[0][0])
+    # CP 스프레드 — 같은 날짜끼리
+    cp = S["RIFSPPNA2P2D30NB"].upto(day, 15)
+    for d, c in cp:
+        a = S["DCPN30"].get(d)
+        if a is not None:
+            v = round((c - a) * 100, 2)
+            add("cp_aa_spread", 1, v, T(v, [(20, "normal"), (35, "watch"), (50, "stress"), (None, "crisis")]), L(v, 20, 50), d)
+            break
+    # SRF + DW 주간 증가 — SRF 는 2021-07 이전 제도 없음. 백테스트는 DW 만(이후 구간도 SRF 사용은 거의 0)
+    dw = S["WLCFLPCL"].upto(day, 2)
+    if len(dw) == 2:
+        v = round(max(0.0, (dw[0][1] - dw[1][1]) / 1_000), 2)
+        add("srf_dw", 1, v, T(v, [(0.5, "normal"), (5, "watch"), (20, "stress"), (None, "crisis")]), L(v, 0.5, 20),
+            dw[0][0], freq="W", note="SRF 제외(DW만)")
+    mv = S["^MOVE"].upto(day)
+    if mv:
+        v = mv[0][1]
+        add("move", 1, v, T(v, [(80, "normal"), (100, "watch"), (150, "stress"), (None, "crisis")]), L(v, 80, 150), mv[0][0])
+    tg = S["WTREGEN"].upto(day, 2)
+    if len(tg) == 2:
+        v = round((tg[0][1] - tg[1][1]) / 1_000, 1)
+        drain = max(0.0, v)
+        add("tga", 1, v, T(drain, [(30, "normal"), (75, "watch"), (150, "stress"), (None, "crisis")]), L(drain, 30, 150),
+            tg[0][0], freq="W")
+    tp = S["THREEFYTP10"].upto(day, 21)
+    if tp:
+        lvl = tp[0][1]
+        chg = round(lvl - tp[-1][1], 3) if len(tp) >= 21 else None
+        s = max(L(lvl, 1.0, 2.0), L(chg, 0.10, 0.40) if chg is not None else 0.0)
+        add("term_premium", 1, round(lvl, 3), app._tier_from_s(s), s, tp[0][0], freq="W")
+
+    # L2
+    hy = S["BAMLH0A0HYM2"].upto(day)
+    if hy:
+        v = hy[0][1]
+        add("hy_oas", 2, v, T(v, [(3.0, "normal"), (4.0, "watch"), (5.5, "stress"), (None, "crisis")]), L(v, 3.0, 5.5), hy[0][0])
+    for key, sid, lo, mid, hi_, top in (("single_b_oas", "BAMLH0A2HYB", 350, 450, 600, None),
+                                        ("ccc_oas", "BAMLH0A3HYC", 900, 1100, 1500, None),
+                                        ("ig_oas", "BAMLC0A0CM", 100, 130, 180, None)):
+        r = S[sid].upto(day)
+        if r:
+            v = round(r[0][1] * 100, 1)   # FRED 는 %, 앱은 bp
+            add(key, 2, v, T(v, [(lo, "normal"), (mid, "watch"), (hi_, "stress"), (None, "crisis")]), L(v, lo, hi_), r[0][0])
+    lq = S["LQD"].upto(day, 2)
+    if len(lq) == 2 and lq[1][1]:
+        v = round((lq[0][1] / lq[1][1] - 1) * 100, 3)
+        add("lqd_daily", 2, v, T(-v, [(0.5, "normal"), (1.0, "watch"), (2.0, "stress"), (None, "crisis")]), L(-v, 0.5, 2.0), lq[0][0])
+    hg = S["HYG"].upto(day, 21)
+    if len(hg) >= 21:
+        dd = round((hg[0][1] / max(x[1] for x in hg) - 1) * 100, 3)
+        add("hyg_dd20", 2, dd, T(-dd, [(1.0, "normal"), (2.5, "watch"), (5.0, "stress"), (None, "crisis")]), L(-dd, 1.0, 5.0), hg[0][0])
+
+    # L3
+    vx = S["VIXCLS"].upto(day)
+    if vx:
+        v = vx[0][1]
+        add("vix", 3, v, T(v, [(20, "normal"), (25, "watch"), (35, "stress"), (None, "crisis")]), L(v, 20, 35), vx[0][0])
+    sk = S["^SKEW"].upto(day)
+    if sk:
+        v = sk[0][1]
+        add("skew", 3, v, T(v, [(130, "normal"), (145, "watch"), (160, "stress"), (None, "crisis")]), L(v, 130, 160), sk[0][0])
+    for d, v3 in S["^VIX3M"].upto(day, 10):
+        v0 = S["^VIX"].get(d)
+        if v0 is not None and v3:
+            v = round(v0 / v3, 3)
+            add("vix_term", 3, v, T(v, [(0.90, "normal"), (1.00, "watch"), (1.10, "stress"), (None, "crisis")]), L(v, 0.90, 1.10), d)
+            break
+    vv = S["^VVIX"].upto(day)
+    if vv:
+        v = round(vv[0][1], 2)
+        add("vvix", 3, v, T(v, [(90, "normal"), (110, "watch"), (140, "stress"), (None, "crisis")]), L(v, 90, 140), vv[0][0])
+    kre = [(d, c) for d, c in S["KRE"].upto(day, 40) if S["SPY"].get(d)]
+    if len(kre) >= 21:
+        r0 = kre[0][1] / S["SPY"].get(kre[0][0])
+        r20 = kre[20][1] / S["SPY"].get(kre[20][0])
+        v = round((r0 / r20 - 1) * 100, 2)
+        add("kre_spy", 3, v, T(-v, [(3, "normal"), (7, "watch"), (15, "stress"), (None, "crisis")]), L(-v, 3, 15), kre[0][0])
+    return inds
+
+
+def score_day(S: dict, day: str, app) -> dict:
+    inds = compute_inds(S, day, app)
+    layer, hold = app.tmrs_layer_scores(inds)
+    l1, l2, l3 = (layer[k] or 0.0 for k in (1, 2, 3))
+    W = app.LAYER_WEIGHTS
+    it = app.inverse_turkey_v2((l1 / W[1] + l2 / W[2]) / 2, l3 / W[3], None, inds)
+    div = round(min(it["gauge"] / 10, 10.0), 2)
+    total = round(l1 + l2 + l3 + div, 1)
+    tier = app._tier(total, [(20, "normal"), (40, "watch"), (60, "stress"), (None, "crisis")])
+    cov = {}
+    for lyr in (1, 2, 3):
+        cdef = sum(v["cap"] for v in app.TMRS_SPEC.values() if v["layer"] == lyr)
+        cval = sum(i["cap"] for i in inds.values() if i["layer"] == lyr and i["cap"] > 0)
+        cov[lyr] = round(cval / cdef, 3) if cdef else None
+    return {
+        "date": day, "total": total, "tier": tier, "hold": hold, "tier_gated": "hold" if hold else tier,
+        "l1": layer[1], "l2": layer[2], "l3": layer[3], "div": div, "cov": cov,
+        "it_stage": it["stage"], "it_gauge": it["gauge"], "under": it["under"], "surface": it["surface"],
+        "ind": {k: {"v": i["value"], "s": i["score"], "t": i["tier"]} for k, i in inds.items() if i["cap"] > 0},
+    }
+
+
+def _bdays(a: str, b: str):
+    d, e = datetime.strptime(a, "%Y-%m-%d").date(), datetime.strptime(b, "%Y-%m-%d").date()
+    while d <= e:
+        if d.weekday() < 5:
+            yield d.isoformat()
+        d += timedelta(days=1)
+
+
+TIER_RANK = {"normal": 0, "watch": 1, "stress": 2, "crisis": 3}
+IT_RANK = {"none": 0, "observe": 1, "alert": 2, "detect": 3}
+
+
+def _first(rows, cond, before=None):
+    for r in rows:
+        if before and r["date"] > before:
+            return None
+        if cond(r):
+            return r["date"]
+    return None
+
+
+def run(S: dict, app) -> dict:
+    out = {"generated": date.today().isoformat(), "score_version": app.SCORE_VERSION,
+           "unavailable": UNAVAILABLE, "crises": []}
+    for cid, name, a, b, ev, ev_ko in CRISES:
+        rows = [score_day(S, d, app) for d in _bdays(a, b)]
+        rows = [r for r in rows if r["cov"][1] or r["cov"][2] or r["cov"][3]]
+        if not rows:
+            out["crises"].append({"id": cid, "name": name, "error": "데이터 없음"})
+            continue
+        peak = max(rows, key=lambda r: r["total"])
+        at_ev = next((r for r in rows if ev and r["date"] >= ev), None)
+        ever = {k for r in rows for k in r["ind"]}
+        summary = {
+            "id": cid, "name": name, "window": [a, b], "event": ev, "event_ko": ev_ko,
+            "peak": {k: peak[k] for k in ("date", "total", "tier", "l1", "l2", "l3", "it_stage")},
+            "at_event": ({k: at_ev[k] for k in ("date", "total", "tier", "hold", "l1", "l2", "l3", "cov", "it_stage", "it_gauge")}
+                         if at_ev else None),
+            "first_watch": _first(rows, lambda r: TIER_RANK[r["tier"]] >= 1, ev),
+            "first_stress": _first(rows, lambda r: TIER_RANK[r["tier"]] >= 2, ev),
+            "first_it_observe": _first(rows, lambda r: IT_RANK.get(r["it_stage"], 0) >= 1, ev),
+            "days": {t: sum(1 for r in rows if r["tier"] == t) for t in TIER_RANK},
+            "hold_days": sum(1 for r in rows if r["hold"]),
+            "available": sorted(ever),
+            "missing": sorted(k for k, v in app.TMRS_SPEC.items() if v["cap"] > 0 and k not in ever),
+        }
+        out["crises"].append({**summary, "series": [
+            {k: r[k] for k in ("date", "total", "tier", "hold", "l1", "l2", "l3", "div", "it_stage", "it_gauge", "cov")}
+            for r in rows]})
+        # 사건일 주변 지표 값(앞 60영업일·사건일)만 남긴다 — 파일 크기
+        if at_ev:
+            i = rows.index(at_ev)
+            out["crises"][-1]["ind_at_event"] = at_ev["ind"]
+            out["crises"][-1]["ind_60d_before"] = rows[max(0, i - 60)]["ind"]
+    return out
