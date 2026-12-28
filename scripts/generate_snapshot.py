@@ -499,8 +499,8 @@ except Exception as exc:
 def _write_backtest() -> None:
     import backtest
 
-    def get_fred(sid):
-        rows = flask_app.fetch_fred_observations(sid, limit=100000, start=backtest.START) or []
+    def get_fred(sid, start=None):
+        rows = flask_app.fetch_fred_observations(sid, limit=100000, start=start or backtest.START) or []
         out = []
         for o in rows:
             try:
@@ -517,6 +517,12 @@ def _write_backtest() -> None:
     S, diag = backtest.load_data(get_fred, get_yf)
     data = backtest.run(S, flask_app)
     data["data_diag"] = diag
+    # L2 대용 후보 분포(점수 미반영) — 기준값 결정용
+    try:
+        P = {sid: backtest.Series(get_fred(sid, st)) for sid, st in backtest.PROXY_IDS.items()}
+        data["proxy_study"] = backtest.proxy_study(P, S)
+    except Exception as exc:
+        data["proxy_study"] = {"error": str(exc)[:200]}
     path = OUT_DIR / 'backtest.json'
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     log.info(f"  ✓ backtest.json ({path.stat().st_size:,} bytes) · "
