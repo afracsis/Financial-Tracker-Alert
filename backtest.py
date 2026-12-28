@@ -34,6 +34,9 @@ FRED_IDS = ["SOFR", "IORB", "IOER", "RIFSPPNA2P2D30NB", "DCPN30", "WLCFLPCL", "W
             "THREEFYTP10", "BAMLH0A0HYM2", "BAMLH0A2HYB", "BAMLH0A3HYC", "BAMLC0A0CM", "VIXCLS"]
 YF_IDS = ["^MOVE", "LQD", "HYG", "^VIX", "^VIX3M", "^VVIX", "^SKEW", "KRE", "SPY"]
 
+# L2 대용 후보(백테스트 전용) — 기준값은 실제 분포를 본 뒤 정한다. 지금은 분포만 기록하고 점수에 넣지 않는다.
+PROXY_IDS = {"BAA10Y": "1986-01-02", "AAA10Y": "1986-01-02"}
+
 STALE = {"D": 7, "W": 14}
 UNAVAILABLE = {
     "auction": "국채 입찰 — 과거 입찰 결과를 이 경로로 재구성하지 않음",
@@ -263,4 +266,67 @@ def run(S: dict, app) -> dict:
             i = rows.index(at_ev)
             out["crises"][-1]["ind_at_event"] = at_ev["ind"]
             out["crises"][-1]["ind_60d_before"] = rows[max(0, i - 60)]["ind"]
+    return out
+
+
+def _pct(vals: list, q: float):
+    if not vals:
+        return None
+    v = sorted(vals)
+    k = (len(v) - 1) * q
+    lo, hi = int(k), min(int(k) + 1, len(v) - 1)
+    return round(v[lo] + (v[hi] - v[lo]) * (k - lo), 3)
+
+
+def proxy_study(P: dict, S: dict) -> dict:
+    """대용 후보(BAA10Y·AAA10Y, %p)의 실제 분포. 점수에는 쓰지 않는다.
+
+    - 전체(1986~)와 2006~ 백분위, 최고·최저
+    - 위기 창별: 사건 60영업일 전, 사건일, 창 안 최고(날짜)
+    - 지금 L2 OAS(IG BAMLC0A0CM, HY BAMLH0A0HYM2)와 겹치는 기간(2023-12~)의 상관·비율 — 대응 관계 참고
+    """
+    qs = (0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99)
+    out = {}
+    for sid, s in P.items():
+        if not len(s):
+            out[sid] = {"error": "데이터 없음"}
+            continue
+        allv = s.v
+        since = [v for d, v in zip(s.d, s.v) if d >= START]
+        imax = max(range(len(allv)), key=lambda i: allv[i])
+        imin = min(range(len(allv)), key=lambda i: allv[i])
+        r = {"n": len(s), "first": s.d[0], "last": s.d[-1],
+             "pct_all": {f"p{int(q*100)}": _pct(allv, q) for q in qs},
+             "pct_2006": {f"p{int(q*100)}": _pct(since, q) for q in qs},
+             "max": [s.d[imax], allv[imax]], "min": [s.d[imin], allv[imin]],
+             "last_value": allv[-1], "crises": {}}
+        for cid, _n, a, b, ev, _k in CRISES:
+            win = [(d, v) for d, v in zip(s.d, s.v) if a <= d <= b]
+            if not win:
+                continue
+            c = {"window_max": list(max(win, key=lambda x: x[1])),
+                 "window_min": list(min(win, key=lambda x: x[1]))}
+            if ev:
+                at = s.upto(ev)
+                pre = [x for x in win if x[0] < ev]
+                c["at_event"] = list(at[0]) if at else None
+                c["d60_before"] = list(pre[-60]) if len(pre) >= 60 else (list(pre[0]) if pre else None)
+            r["crises"][cid] = c
+        for oid in ("BAMLC0A0CM", "BAMLH0A0HYM2"):
+            o = S.get(oid)
+            if not o or not len(o):
+                continue
+            pairs = [(v, o.get(d)) for d, v in zip(s.d, s.v)]
+            pairs = [(a, b) for a, b in pairs if b is not None]
+            if len(pairs) < 30:
+                continue
+            xs, ys = [a for a, _ in pairs], [b for _, b in pairs]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            cov = sum((a - mx) * (b - my) for a, b in pairs)
+            vx = sum((a - mx) ** 2 for a in xs) ** 0.5
+            vy = sum((b - my) ** 2 for b in ys) ** 0.5
+            r[f"vs_{oid}"] = {"n": len(pairs), "corr": round(cov / (vx * vy), 3) if vx and vy else None,
+                              "ratio_median": _pct([b / a for a, b in pairs if a], 0.5),
+                              "proxy_range": [min(xs), max(xs)], "oas_range": [min(ys), max(ys)]}
+        out[sid] = r
     return out
