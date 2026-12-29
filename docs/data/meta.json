@@ -1,1 +1,1 @@
-{"generated_at": "2026-12-29 09:32 KST", "run_at_kst": "2026-12-29 09:32 KST", "failed": [{"file": "jpy.json", "why": "필수 값 비어 있음"}], "kept_previous": ["jpy.json"], "fred_breaker": {"fails": 0, "open": false, "skipped": 0, "opened_at": 0.0}}
+{"generated_at": "2026-12-29 09:48 KST", "run_at_kst": "2026-12-29 09:48 KST", "failed": [{"file": "jpy.json", "why": "필수 값 비어 있음"}], "kept_previous": ["jpy.json"], "fred_breaker": {"fails": 0, "open": false, "skipped": 0, "opened_at": 0.0}}
