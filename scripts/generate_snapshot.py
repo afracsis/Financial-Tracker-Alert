@@ -64,7 +64,6 @@ ENDPOINTS = {
     'fedop.json':           '/fedop',
     'fedop-history.json':   '/fedop/history',
     'volatility.json':      '/volatility',
-    'jpy.json':             '/jpy',
     'history.json':         '/history',
 }
 
@@ -96,7 +95,6 @@ REQUIRED = {
     'volatility.json':  lambda d: _nonempty((d.get('move') or {}).get('latest')),
     'nyfed-history.json': _has_data,
     'fedop-history.json': _has_data,
-    'jpy.json':         lambda d: _has_data(d.get('data')) or d.get('spot_rate') is not None,
     'history.json':     lambda d: any(isinstance(v, dict) and v.get('records') for v in d.values()),
 }
 CORE = {'signal-desk.json'}
