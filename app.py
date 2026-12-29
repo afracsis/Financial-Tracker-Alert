@@ -77,7 +77,7 @@ FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 # ── 버전 상수 ───────────────────────────────────────────────────
 THRESHOLD_TABLE_VERSION = "v1.2026-04-01"  # Stage 1 패치 bump (기존 v1.2026-04)
-SCORE_VERSION           = "v2.2"            # tmrs_scores 레코드 태깅용
+SCORE_VERSION           = "v2.3"            # tmrs_scores 레코드 태깅용
 
 # ── NY Fed API ─────────────────────────────────────────────────
 NYFED_BASE = "https://markets.newyorkfed.org/api"
@@ -809,7 +809,7 @@ INDICATOR_INTERPRETATIONS: dict[str, str] = {
     "hyg_5day":       "HYG 5거래일 누적 변화율. 단기 노이즈를 줄인 HY 채권 시장 추세 — hyg_daily 의 확증 지표.",
     "move":           "채권 내재 변동성 (TMRS v2: Layer 1 배관으로 이동). 국채 담보가치·헤지비용 불안 — 금리발 자금 스트레스의 선행 신호.",
     "vix":            "주식 내재 변동성. 자금·신용 스트레스 대비 낮으면 Inverse Turkey 패턴 (시장 미반응 위험).",
-    "skew":           "CBOE SKEW. 상승 시 꼬리 위험(tail risk) 프리미엄 급등 — 블랙스완 헤지 수요 증가.",
+    "skew":           "[참고 · cap=0] CBOE SKEW. 높을수록 외가격 풋(꼬리 헤지) 수요가 많다. VIX가 낮을 때 오르는 경향이 있어 표면(L3)에 넣으면 Inverse Turkey를 누르고, 2006~2023 백테스트에서 높은 SKEW 뒤 스트레스가 오히려 적었다(3.8% vs 21.5%). 점수에서 제외하고 표시만 한다.",
     "move_vix_ratio": "[참고 · cap=0] MOVE/VIX 비율. 채권 스트레스가 주식보다 앞설 때 상승 — Divergence 보조 지표.",
     # Stage 3.5 Valuation
     "erp":     "Equity Risk Premium = 주식 수익률(1/PE) − 10Y 국채. 낮을수록 주식이 채권 대비 비쌈. 금리 상승기 급락 경보.",
@@ -1209,7 +1209,7 @@ TMRS_SPEC: dict = {
     "vix":           {"layer": 3, "cap": 4},
     "vix_term":      {"layer": 3, "cap": 4},
     "vvix":          {"layer": 3, "cap": 3},
-    "skew":          {"layer": 3, "cap": 3},
+    "skew":          {"layer": 3, "cap": 0},   # 2026-12-29 cap 0: 높을수록 IT 표면을 부풀림, 과거 선행성 없음
     "kre_spy":       {"layer": 3, "cap": 3},
 }
 
@@ -1560,7 +1560,7 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
     _skew = _c.execute("SELECT date, value FROM skew_index ORDER BY date DESC LIMIT 1").fetchone()
     if _skew and _skew["value"]:
         v = _skew["value"]
-        add("skew", "CBOE SKEW", 3, 3, v, "",
+        add("skew", "CBOE SKEW", 3, 0, v, "",
             _tier(v, [(130, "normal"), (145, "watch"), (160, "stress"), (None, "crisis")]),
             _lin_score(v, 130, 160), _skew["date"])
 

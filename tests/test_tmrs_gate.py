@@ -13,7 +13,7 @@ SNAP = {
     "tga": (1, 3, 0.0), "sofr_term": (1, 0, 0.676), "auction": (1, 4, 0.1388), "term_premium": (1, 4, 0.0),
     "single_b_oas": (2, 6, 0.184), "ccc_oas": (2, 5, 0.72), "ai_credit": (2, 5, 0.8274), "hy_oas": (2, 4, 0.22),
     "hyg_dd20": (2, 4, 0.0), "ig_oas": (2, 3, 0.0), "lqd_daily": (2, 2, 0.0),
-    "vix": (3, 4, 0.0), "vix_term": (3, 4, 0.0), "vvix": (3, 3, 0.0), "skew": (3, 3, 0.7457), "kre_spy": (3, 3, 0.9408),
+    "vix": (3, 4, 0.0), "vix_term": (3, 4, 0.0), "vvix": (3, 3, 0.0), "skew": (3, 0, 0.7457), "kre_spy": (3, 3, 0.9408),
 }
 FRED = {"cp_aa_spread", "tga", "sofr_term", "term_premium", "single_b_oas", "ccc_oas", "hy_oas", "ig_oas"}
 YAHOO = {"move", "lqd_daily", "hyg_dd20", "ai_credit", "vix_term", "vvix", "skew", "kre_spy"}
@@ -30,7 +30,16 @@ class GateTest(unittest.TestCase):
         self.assertEqual(hold, [])
         # v2.1 게시값 26.0 (L1 11.47) → v2.2 SOFR 괴리 cap 0: L1 = 45 × 7.150/33 = 9.75
         self.assertAlmostEqual(sc[1], 9.75, delta=0.01)
-        self.assertAlmostEqual(sc[1] + sc[2] + sc[3], 24.3, delta=0.1)
+        # v2.3 SKEW cap 0 (2026-12-29): L3 = 15 × (3×0.9408)/14 = 3.02 (v2.2 4.46), 총점 24.3 → 22.9
+        self.assertAlmostEqual(sc[3], 3.02, delta=0.01)
+        self.assertAlmostEqual(sc[1] + sc[2] + sc[3], 22.9, delta=0.1)
+
+    def test_skew_is_reference_only(self):
+        self.assertEqual(app.TMRS_SPEC["skew"]["cap"], 0)
+        self.assertEqual(app.SCORE_VERSION, "v2.3")
+        # SKEW 값이 바뀌어도 레이어 점수는 같다
+        a = inds(); b = inds(); b["skew"]["score"] = 0.0
+        self.assertEqual(app.tmrs_layer_scores(a)[0], app.tmrs_layer_scores(b)[0])
 
     def test_fred_missing_is_hold_not_normal(self):
         sc, hold = app.tmrs_layer_scores(inds(FRED))
