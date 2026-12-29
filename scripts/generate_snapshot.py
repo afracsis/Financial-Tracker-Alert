@@ -207,6 +207,21 @@ except Exception as exc:
     _fail('korea-diag.json', f"오류: {exc}")
 
 
+# ── 뉴욕 연은 HHDC 90일+ 연체 비중 1단계: 수집·진단만 (hhdc-diag.json, 화면·점수 없음) ──
+def _write_hhdc_diag() -> None:
+    import hhdc
+    data = hhdc.build_hhdc_diag()
+    path = OUT_DIR / 'hhdc-diag.json'
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
+    log.info(f"  ✓ hhdc-diag.json · {data.get('summary')}")
+
+
+try:
+    _write_hhdc_diag()
+except Exception as exc:
+    _fail('hhdc-diag.json', f"오류: {exc}")
+
+
 # ── SEC EDGAR 공시 (sec-diag.json 점검, sec-filings.json 카드 메모, 점수 미반영) ──
 def _write_sec_diag() -> None:
     import sec_check
