@@ -515,6 +515,14 @@ def _write_backtest() -> None:
     S, diag = backtest.load_data(get_fred, get_yf)
     data = backtest.run(S, flask_app)
     data["data_diag"] = diag
+    # 전 기간 분석(주의 지속·SKEW 유무·IT) — 브랜치 이름에 full-period 가 있거나 RUN_BACKTEST_FULL=1 일 때만
+    if 'full-period' in os.environ.get('GITHUB_REF_NAME', '') or os.environ.get('RUN_BACKTEST_FULL') == '1':
+        try:
+            full = backtest.run_full(S, flask_app)
+            (OUT_DIR / 'backtest-full.json').write_text(json.dumps(full, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            log.info(f"  ✓ backtest-full.json · {len(full['dates'])}일")
+        except Exception as exc:
+            _fail('backtest-full.json', f"오류: {exc}")
     # L2 대용 후보 분포(점수 미반영) — 기준값 결정용
     try:
         P = {sid: backtest.Series(get_fred(sid, st)) for sid, st in backtest.PROXY_IDS.items()}

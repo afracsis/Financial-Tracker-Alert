@@ -203,8 +203,10 @@ def compute_inds(S: dict, day: str, app) -> dict:
     return inds
 
 
-def score_day(S: dict, day: str, app) -> dict:
-    inds = compute_inds(S, day, app)
+def score_day(S: dict, day: str, app, drop: tuple = (), inds: dict | None = None) -> dict:
+    inds = dict(inds if inds is not None else compute_inds(S, day, app))
+    for k in drop:   # 변형 실험: 특정 지표를 뺀 채 점수 (예: SKEW)
+        inds.pop(k, None)
     layer, hold = app.tmrs_layer_scores(inds)
     l1, l2, l3 = (layer[k] or 0.0 for k in (1, 2, 3))
     W = app.LAYER_WEIGHTS
@@ -342,4 +344,133 @@ def proxy_study(P: dict, S: dict) -> dict:
                               "ratio_median": _pct([b / a for a, b in pairs if a], 0.5),
                               "proxy_range": [min(xs), max(xs)], "oas_range": [min(ys), max(ys)]}
         out[sid] = r
+    return out
+
+
+# ── 전 기간 분석 (TW님 12-29): '주의' 지속 구간의 이후 결과 · SKEW 유무 · Inverse Turkey ──────────
+FULL_START, FULL_END = "2006-07-03", END
+VARIANTS = {"base": (), "noskew": ("skew",)}
+EP_GAP = 3            # 주의 사이 '정상'이 3영업일 이하면 같은 구간으로 본다 (12-10 같은 하루 빠짐)
+HORIZONS = (63, 126)  # 3개월·6개월 (영업일)
+DUR_LEVELS = (5, 10, 13, 20, 40, 60)
+CALM_YEARS = ("2013", "2014", "2017", "2019", "2021")  # 큰 위기 창 밖 비교용 해(2019는 9월 레포 포함)
+
+
+def _episodes(dates, ranks):
+    """주의 이상(rank≥1) 구간. 사이 정상이 EP_GAP 이하면 잇는다. [(i0, i1)] 포함 인덱스."""
+    eps, i, n = [], 0, len(ranks)
+    while i < n:
+        if ranks[i] >= 1:
+            j, last = i, i
+            while j + 1 < n:
+                k = j + 1
+                if ranks[k] >= 1:
+                    last = j = k
+                    continue
+                # 정상 구간 길이
+                g = k
+                while g < n and ranks[g] == 0:
+                    g += 1
+                if g < n and g - k <= EP_GAP:
+                    j = g
+                    last = g
+                else:
+                    break
+            eps.append((i, last))
+            i = last + 1
+        else:
+            i += 1
+    return eps
+
+
+def _variant_stats(dates, totals, ranks, it_stages, events):
+    n = len(dates)
+    eps = _episodes(dates, ranks)
+    ep_rows = []
+    for i0, i1 in eps:
+        r = {"start": dates[i0], "end": dates[i1], "len": i1 - i0 + 1,
+             "max_total": max(totals[i0:i1 + 1]),
+             "max_rank": max(ranks[i0:i1 + 1])}
+        for h in HORIZONS:
+            seg = ranks[i0:min(n, i0 + h)]
+            r[f"stress_{h}"] = max(seg) >= 2 if seg else None
+            r[f"complete_{h}"] = i0 + h <= n
+        r["event_6m"] = next((ev for ev in events if dates[i0] <= ev <= (dates[min(n - 1, i0 + 126)])), None)
+        ep_rows.append(r)
+    # '이미 L일 지속된 시점'에서 앞으로 3·6개월 안에 스트레스 이상이 나왔나 (그 시점 이후만 봄)
+    dur = {}
+    for L in DUR_LEVELS:
+        rows = []
+        for i0, i1 in eps:
+            if i1 - i0 + 1 < L:
+                continue
+            t = i0 + L - 1
+            row = {"start": dates[i0], "at": dates[t], "already_stress": max(ranks[i0:t + 1]) >= 2}
+            for h in HORIZONS:
+                seg = ranks[t + 1:min(n, t + 1 + h)]
+                row[f"stress_next_{h}"] = (max(seg) >= 2) if seg else None
+                row[f"complete_{h}"] = t + 1 + h <= n
+            rows.append(row)
+        def share(h, only_not_yet=False):
+            rr = [x for x in rows if x[f"complete_{h}"] and (not only_not_yet or not x["already_stress"])]
+            return {"n": len(rr), "hit": sum(1 for x in rr if x[f"stress_next_{h}"])}
+        dur[str(L)] = {"episodes": len(rows), **{f"next_{h}": share(h) for h in HORIZONS},
+                       **{f"next_{h}_not_yet": share(h, True) for h in HORIZONS}, "list": rows}
+    # 기준선: 아무 날에서나 앞으로 3·6개월 안 스트레스 이상 비율
+    base = {}
+    for h in HORIZONS:
+        ok = [i for i in range(n) if i + 1 + h <= n]
+        base[str(h)] = round(sum(1 for i in ok if max(ranks[i + 1:i + 1 + h]) >= 2) / len(ok), 3) if ok else None
+    calm = {y: {"days": sum(1 for d in dates if d[:4] == y),
+                "watch_plus": sum(1 for d, r in zip(dates, ranks) if d[:4] == y and r >= 1),
+                "stress_plus": sum(1 for d, r in zip(dates, ranks) if d[:4] == y and r >= 2)} for y in CALM_YEARS}
+    crises = {}
+    for cid, _n, a, b, ev, _k in CRISES:
+        if not ev:
+            continue
+        idx = [i for i, d in enumerate(dates) if a <= d < ev]
+        crises[cid] = {"first_watch": next((dates[i] for i in idx if ranks[i] >= 1), None),
+                       "first_stress": next((dates[i] for i in idx if ranks[i] >= 2), None),
+                       "first_it": next((dates[i] for i in idx if IT_RANK.get(it_stages[i], 0) >= 1), None),
+                       "at_event": next((totals[i] for i, d in enumerate(dates) if d >= ev), None)}
+    it_days = {k: sum(1 for x in it_stages if x == k) for k in IT_RANK}
+    it_calm = {y: sum(1 for d, x in zip(dates, it_stages) if d[:4] == y and IT_RANK.get(x, 0) >= 1) for y in CALM_YEARS}
+    return {"n_days": n, "days": {t: sum(1 for x in ranks if x == r) for t, r in TIER_RANK.items()},
+            "episodes": ep_rows, "duration": dur, "base_rate_stress": base, "calm_years": calm,
+            "crises": crises, "it_days": it_days, "it_calm_years": it_calm}
+
+
+def run_full(S: dict, app) -> dict:
+    events = sorted(ev for *_x, ev, _k in [(c[0], c[1], c[2], c[3], c[4], c[5]) for c in CRISES] if ev)
+    dates = list(_bdays(FULL_START, FULL_END))
+    cols = {v: {"t": [], "r": [], "it": [], "g": []} for v in VARIANTS}
+    keep, skew_s = [], []
+    for d in dates:
+        inds = compute_inds(S, d, app)
+        if not inds:
+            continue
+        keep.append(d)
+        sk = inds.get("skew")
+        skew_s.append(round(sk["score"], 3) if sk else None)
+        for v, drop in VARIANTS.items():
+            r = score_day(S, d, app, drop=drop, inds=inds)
+            c = cols[v]
+            c["t"].append(r["total"]); c["r"].append(TIER_RANK[r["tier"]])
+            c["it"].append(r["it_stage"]); c["g"].append(r["it_gauge"])
+    out = {"window": [FULL_START, FULL_END], "events": events, "ep_gap": EP_GAP, "horizons": HORIZONS,
+           "dates": keep, "skew_s": skew_s, "variants": {}}
+    for v, c in cols.items():
+        st = _variant_stats(keep, c["t"], c["r"], c["it"], events)
+        st["series"] = {"total": c["t"], "it": c["it"]}
+        out["variants"][v] = st
+    # SKEW 자체: 점수 0.5 이상인 날 뒤 3·6개월 스트레스 비율 vs 기준선 (base 변형 등급 기준)
+    rk = cols["base"]["r"]
+    n = len(keep)
+    sk = {}
+    for h in HORIZONS:
+        hi = [i for i, s in enumerate(skew_s) if s is not None and s >= 0.5 and i + 1 + h <= n]
+        lo = [i for i, s in enumerate(skew_s) if s is not None and s < 0.5 and i + 1 + h <= n]
+        f = lambda ix: round(sum(1 for i in ix if max(rk[i + 1:i + 1 + h]) >= 2) / len(ix), 3) if ix else None
+        sk[str(h)] = {"skew_hi_n": len(hi), "skew_hi_rate": f(hi), "skew_lo_n": len(lo), "skew_lo_rate": f(lo)}
+    out["skew_forward"] = sk
     return out
