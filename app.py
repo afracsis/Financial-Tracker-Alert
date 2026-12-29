@@ -5845,15 +5845,7 @@ def _startup_full_refresh() -> None:
     except Exception as exc:
         log.error(f"[Startup] NYFed 갱신 오류: {exc}")
 
-    # 3. JPY 갱신 + 알람
-    try:
-        refresh_jpy()
-    except Exception as exc:
-        log.error(f"[Startup] JPY 갱신 오류: {exc}")
-
-    # 4. Portfolio — startup 시 즉시 실행 생략 (Playwright OOM 방지)
-    # 첫 수집은 스케줄러 15분 주기 잡이 담당
-    log.info("[Startup] Portfolio 초기 수집 생략 — 스케줄러 첫 실행 시 자동 수집")
+    # 3·4. JPY Swap·Portfolio 탭은 2026-12-29 화면에서 삭제 → 스냅샷 수집 안 함
 
     # 5. MOVE Index 갱신 + 알람 (DB 비어있으면 3개월치 초기 로드)
     try:
