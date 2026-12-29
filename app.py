@@ -1645,6 +1645,8 @@ def _compute_tmrs(trigger: str = "manual") -> dict:
             line = f"이력 {worst} {fmt(rv)} ({rd_s}, {it_['hist_from'][:4]}년 이후)"
             line += " ← 현재가 기록" if it_["rec_date"] == it_["date"] else f" · 현재 {fmt(it_['value'])}"
             note.append(line)
+        if it_.get("memo"):
+            note.append("⚠ " + it_["memo"])
         add(key, it_["name"], "F", 0, it_["value"], it_.get("unit", ""),
             _frag_tier(it_["s"]), it_["s"], it_["date"], freq=it_.get("freq", "M"),
             percentile=it_.get("pct_30y"), note=note, frag_stale=bool(it_.get("stale")))
@@ -3563,6 +3565,21 @@ def refresh_fragility_fred() -> int:
         r = conn.execute("SELECT COUNT(*) AS n, MIN(date) AS first, MAX(date) AS last FROM fred_series "
                          "WHERE series_id=?", (sid,)).fetchone()
         diag[sid] = {"fetched": fetched, "n": r["n"], "first": r["first"], "last": r["last"]}
+    # 뉴욕 연은 HHDC 90일+ 연체 비중 (분기 엑셀) — fred_series 에 "NYFED:<key>" 로 저장, 참고 카드용
+    try:
+        import hhdc as _hh
+        ser, hd = _hh.fetch_series(now_kst().date())
+        for k, rows in ser.items():
+            for d, v in rows:
+                conn.execute("INSERT OR REPLACE INTO fred_series (series_id, date, value) VALUES (?,?,?)",
+                             ("NYFED:" + k, d, float(v)))
+        conn.commit()
+        FETCH_DIAG["nyfed_hhdc"] = {"url": hd.get("url"), "summary": hd.get("summary"), "keys": hd.get("keys"),
+                                    "sheet": (hd.get("table") or {}).get("sheet"),
+                                    "tried": [(t["url"].rsplit("/", 1)[-1], t["status"]) for t in hd.get("tried", [])]}
+    except Exception as exc:  # noqa: BLE001
+        log.error(f"[Fragility] 뉴욕 연은 HHDC 수집 오류: {exc}")
+        FETCH_DIAG["nyfed_hhdc"] = {"error": str(exc)[:200]}
     conn.close()
     FETCH_DIAG["fragility_fred"] = diag
     log.info(f"[Fragility] FRED {len(diag)}개 시리즈 갱신, {total}건")
