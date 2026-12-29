@@ -51,6 +51,13 @@ FRAG_SPEC: dict = {
     # BOGZ1FL155035015Q = Z.1 B.101 가계 부동산 시가 (FL prefix = level in Z.1 convention)
     "home_equity_share":{"name": "주택 자기자본 비율 (Equity÷시가)", "group": "참고", "src": ("ratio", "OEHRENWBSHNO", "BOGZ1FL155035015Q", 100.0), "unit": "%", "dir": -1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "price_rent":       {"name": "주택가격 / 임대료 (Case-Shiller ÷ CPI Shelter)", "group": "참고", "src": ("ratio", "CSUSHPISA", "CUSR0000SEHA", 1.0), "unit": "배", "dir": 1,  "mode": "level",       "chg": "pct", "freq": "M"},
+    # 뉴욕 연은 HHDC 90일+ 연체 잔액 비중 (참고, F 미반영 — TW님 12-29). 은행 보유분만 보는 위 연체율과 달리
+    # 전 금융기관 대출(Equifax 표본). 분기, 공표 약 5~6주 뒤. 2003~.
+    "nyfed_auto_90":    {"name": "오토론 90일+ 연체 비중 (뉴욕 연은)", "group": "참고", "src": ("fred", "NYFED:auto"),     "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "nyfed_card_90":    {"name": "카드 90일+ 연체 비중 (뉴욕 연은)",   "group": "참고", "src": ("fred", "NYFED:card"),     "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
+    "nyfed_student_90": {"name": "학자금 90일+ 연체 비중 (뉴욕 연은)", "group": "참고", "src": ("fred", "NYFED:student"),  "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q",
+                         "memo": "2020 2분기~2025 1분기는 상환 유예로 연체가 거의 보고되지 않아 값이 인위적으로 낮음 — 백분위·속도 해석 주의"},
+    "nyfed_mortgage_90":{"name": "모기지 90일+ 연체 비중 (뉴욕 연은)", "group": "참고", "src": ("fred", "NYFED:mortgage"), "unit": "%", "dir": 1, "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_delinq":      {"name": "카드 연체율",               "group": "가계신용", "src": ("fred", "DRCCLACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "card_chargeoff":   {"name": "카드 상각률",               "group": "가계신용", "src": ("fred", "CORCCACBS"),                      "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
     "mortgage_delinq":  {"name": "모기지 연체율 (은행, 단독주택)", "group": "가계신용", "src": ("fred", "DRSFRMACBS"),                "unit": "%",  "dir": 1,  "mode": "level+speed", "chg": "pp", "freq": "Q"},
@@ -308,6 +315,8 @@ def compute_fragility(get_series, get_table_series, today: date | None = None) -
                 if worse:
                     r["rec_val"], r["rec_date"] = rr["rec_val"], rr["rec_date"]
         r.update(name=spec["name"], group=spec["group"], unit=spec["unit"], freq=spec["freq"])
+        if spec.get("memo"):
+            r["memo"] = spec["memo"]
         r["stale"] = (today - _d(r["date"])).days > stale_limit(key, spec["freq"])
         items[key] = r
 

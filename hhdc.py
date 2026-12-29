@@ -1,4 +1,4 @@
-"""뉴욕 연은 가계부채·신용 보고서(HHDC) 90일 이상 연체 비중 — 1단계: 수집·진단만 (화면·점수 없음).
+"""뉴욕 연은 가계부채·신용 보고서(HHDC) 90일 이상 연체 비중 — Fragility '참고' 카드용 (점수 미반영).
 
 TW님 12-29 결정: 가계신용 점수(은행 카드 연체율)에는 오토론·학자금 연체가 빠져 있어,
 뉴욕 연은의 '대출 종류별 90일+ 연체 잔액 비중'을 점수 미반영 참고 카드로 넣을 수 있는지 먼저 확인한다.
@@ -6,7 +6,9 @@ TW님 12-29 결정: 가계신용 점수(은행 카드 연체율)에는 오토론
 - 출처: https://www.newyorkfed.org/microeconomics/databank 의 'Data Underlying Report'
   파일 이름 hhd_c_report_YYYYqN.xlsx (분기 공표, 분기 끝 약 5~6주 뒤). 최신 분기부터 거꾸로 찾는다.
 - 시트 이름은 분기마다 바뀔 수 있어 제목 글자('90' + 'Delinquent' + 'Loan Type')로 찾는다.
-- 결과: docs/data/hhdc-diag.json (시도한 주소·상태, 시트 목록, 찾은 표의 머리글·최근 8분기·이력 최고).
+- 1단계(PR #84) 진단: Actions 에서 2026Q3 파일 수신·Page 12 Data 읽기 확인.
+- 2단계: app.refresh_fragility_fred 가 fetch_series() 로 받아 fred_series 에 "NYFED:<key>" 로 저장,
+  fragility.FRAG_SPEC 의 '참고' 묶음 카드(F 미반영)가 읽는다. 진단은 signal-desk.json fetch_diag.nyfed_hhdc.
 """
 from __future__ import annotations
 
@@ -18,6 +20,8 @@ from datetime import date
 
 BASE = "https://www.newyorkfed.org/medialibrary/interactives/householdcredit/data/xls/"
 NAMES = ("hhd_c_report_{y}q{q}.xlsx", "HHD_C_Report_{y}Q{q}.xlsx")
+# 엑셀 머리글 → fred_series id 접미사
+COLS = {"AUTO": "auto", "CC": "card", "STUDENT LOAN": "student", "MORTGAGE": "mortgage"}
 QROW = re.compile(r"^\s*(\d{2}):?\s*Q([1-4])\s*$", re.I)
 
 
@@ -46,7 +50,7 @@ def _cells(ws, max_rows=None):
         yield [c for c in row]
 
 
-def _find_table(wb) -> dict:
+def _find_table(wb, full: bool = False) -> dict:
     """제목에 90 + Delinquent + Loan Type 이 있는 시트를 찾아 머리글과 분기 행을 읽는다."""
     found = []
     for ws in wb.worksheets:
@@ -79,7 +83,7 @@ def _find_table(wb) -> dict:
         yy = int(m.group(1))
         return f"{2000 + yy if yy < 90 else 1900 + yy}Q{m.group(2)}"
 
-    series = {}
+    series, full_ser = {}, {}
     for j, name in enumerate(header):
         if j == 0 or not name:
             continue
@@ -89,15 +93,18 @@ def _find_table(wb) -> dict:
             if isinstance(v, (int, float)):
                 vals.append((qlabel(r[0]), round(float(v), 3)))
         if vals:
+            full_ser[name] = vals
             mx = max(vals, key=lambda x: x[1])
             series[name] = {"first": vals[0][0], "last": vals[-1], "prev_q": vals[-2] if len(vals) > 1 else None,
                             "year_ago": vals[-5] if len(vals) > 4 else None, "max": list(mx),
                             "recent8": vals[-8:]}
     out["series"] = series
+    if full:
+        out["_full"] = full_ser
     return out
 
 
-def build_hhdc_diag(today: date | None = None) -> dict:
+def build_hhdc_diag(today: date | None = None, full: bool = False) -> dict:
     today = today or date.today()
     tried, data, url_ok = [], None, None
     for y, q in _quarters(today):
@@ -121,7 +128,7 @@ def build_hhdc_diag(today: date | None = None) -> dict:
         out["summary"] = f"엑셀 열기 실패: {e}"
         return out
     out["sheets"] = wb.sheetnames
-    t = _find_table(wb)
+    t = _find_table(wb, full)
     out["table"] = t
     if t.get("series"):
         last = {k: v["last"] for k, v in t["series"].items()}
@@ -129,3 +136,23 @@ def build_hhdc_diag(today: date | None = None) -> dict:
     else:
         out["summary"] = t.get("error", "표 없음")
     return out
+
+
+def _qstart(label: str) -> str:
+    """'2026Q3' → '2026-07-01' (다른 분기 자료처럼 분기 시작일)."""
+    y, q = int(label[:4]), int(label[-1])
+    return f"{y}-{3 * (q - 1) + 1:02d}-01"
+
+
+def fetch_series(today: date | None = None) -> tuple[dict, dict]:
+    """{'auto': [(YYYY-MM-DD, %)...], 'card': ..., 'student': ..., 'mortgage': ...}, 진단."""
+    d = build_hhdc_diag(today, full=True)
+    out = {}
+    for col, key in COLS.items():
+        ser = ((d.get("table") or {}).get("_full") or {}).get(col)
+        if ser:
+            out[key] = [(_qstart(q), v) for q, v in ser]
+    if d.get("table"):
+        d["table"].pop("_full", None)
+    d["keys"] = {k: len(v) for k, v in out.items()}
+    return out, d
